@@ -1,3 +1,4 @@
+import { changeFamily, type FamilyChange } from "./family-changes.js";
 import { reconcileFamilyRoles } from "./family-roles.js";
 import { writeFamilyMetadata } from "./family-exchange.js";
 import { Conflicts } from "./conflicts.js";
@@ -39,7 +40,7 @@ export interface GroupAccessChange {
 }
 
 /** A serializable step within a roster scenario. */
-export type Operation = EmailChange | UsernameChange | UserIdReplacement | GradeAdvancement | Graduation | DistrictDeparture | StaffRoleChange | SchoolCreation | CreationOperation | CreateSchoolYear | CopyClassSchedule | AccessChange | GroupAccessChange | SettingsChange | SchoolTransfer | ClassPlacement | ClassEnrollmentChange | RecordDeletion;
+export type Operation = FamilyChange | EmailChange | UsernameChange | UserIdReplacement | GradeAdvancement | Graduation | DistrictDeparture | StaffRoleChange | SchoolCreation | CreationOperation | CreateSchoolYear | CopyClassSchedule | AccessChange | GroupAccessChange | SettingsChange | SchoolTransfer | ClassPlacement | ClassEnrollmentChange | RecordDeletion;
 
 /** An ordered, atomic batch against one district revision. */
 export interface Scenario {
@@ -98,6 +99,10 @@ const groupAccess = access.omit({ userId: true }).extend({ users: z.unknown() })
 
 function execute(context: OperationContext, operation: Operation) {
   switch (operation.kind) {
+    case "change-surname":
+    case "link-sibling":
+    case "remove-family-link":
+    case "set-family-link": return changeFamily(context, operation);
     case "replace-user-id":
     case "change-email":
     case "change-username": return changeIdentity(context, operation);

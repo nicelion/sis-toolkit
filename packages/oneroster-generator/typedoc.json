@@ -15,7 +15,7 @@
     "district",
     "school",
     "ResolvedSettings",
-    "Dates", "family", "relationship", "familySettings", "explicitFamily"
+    "Dates", "family", "relationship", "familySettings", "explicitFamily", "familyChange"
   ],
   "externalSymbolLinkMappings": {
     "@nicelion/oneroster": {
