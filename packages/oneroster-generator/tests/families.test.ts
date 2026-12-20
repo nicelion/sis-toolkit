@@ -15,7 +15,7 @@ const schools = [
 
 it("reopens a shared family and exports a single parent with a role at each school", () => {
   const original = unwrap(createDistrict({
-    schools, families: { mode: "realistic", familySizeWeights: { 3: 1 }, compositionWeights: { singleParent: 1 }, studentsWithoutContacts: 0 }
+    schools, families: { mode: "realistic", staffParents: 0, familySizeWeights: { 3: 1 }, compositionWeights: { singleParent: 1 }, studentsWithoutContacts: 0 }
   })).current;
   const saved = unwrap(openDistrict(JSON.parse(JSON.stringify(original)))).current;
   expect(saved).toEqual(original);

@@ -25,6 +25,9 @@ export function reserveFamilies(settings: FamilySettings, schools: SchoolConfig[
   const adults = new Set<string>();
   const users = new Set<string>();
   for (const school of schools) {
+    for (const group of [school.overrides?.teachers, school.overrides?.admins]) {
+      for (const staff of group ?? []) if (staff.sourcedId) adults.add(staff.sourcedId);
+    }
     for (const group of Object.values(school.overrides ?? {})) {
       for (const person of group ?? []) if (person.sourcedId) users.add(person.sourcedId);
     }
