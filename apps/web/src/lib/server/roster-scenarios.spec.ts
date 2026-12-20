@@ -284,3 +284,14 @@ test('reopens shared families from SQLite and downloads their validated bulk ZIP
 		dataset.users.find((user) => user.sourcedId === family.adultIds[0])?.agentSourcedIds
 	).toEqual(family.studentIds);
 });
+
+test('shows the generator population report for a reopened roster revision', async () => {
+	const { familyReport } = await import('@nicelion/oneroster-generator');
+	const { load } = await import('../../routes/districts/[id]/scenarios/+page.server.js');
+	const { id, baseline } = createBaseline('realistic');
+	const page = await load({
+		params: { id },
+		url: new URL('http://localhost/?revision=1')
+	} as Parameters<typeof load>[0]);
+	expect(page).toMatchObject({ familyReport: familyReport(baseline.snapshot) });
+});

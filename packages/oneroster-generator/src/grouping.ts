@@ -23,7 +23,7 @@ export const groupingDefaults = {
 };
 type Preferences = z.infer<typeof groupingSettings>;
 
-function gap(a: string, b: string) {
+export function gap(a: string, b: string) {
   if (a === b) return "0";
   const rank = (key: string) => key === "EC" ? -2 : key === "PK" ? -1 : key === "KG" ? 0 : Number(key);
   const distance = Math.abs(rank(a) - rank(b));
