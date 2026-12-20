@@ -1,5 +1,6 @@
 import { adultRows, familyConnections } from './adults';
 import { activeOn, type Snapshot } from '@nicelion/oneroster-generator';
+import { staffRows, staffProfile } from './staff';
 import { browseDirectory, countRows } from './directory';
 import { isCalendarDate } from '#lib/calendar-date.js';
 import type { Roster } from '#lib/roster.js';
@@ -20,7 +21,8 @@ export function browseRoster(
 	const asOf = requested && isCalendarDate(requested) ? requested : (effectiveDate ?? firstTerm);
 	const directories = [
 		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) },
-		{ key: 'adults', label: 'Parents & Guardians', rows: adultRows(roster, schools, asOf) }
+		{ key: 'adults', label: 'Parents & Guardians', rows: adultRows(roster, schools, asOf) },
+		{ key: 'staff', label: 'Staff', rows: staffRows(roster, asOf) }
 	];
 	const counts = directories.map(({ key, label, rows }) => countRows(key, label, rows));
 	const key = query.get('directory');
@@ -41,7 +43,11 @@ export function browseRoster(
 					school?.sourcedId
 				)
 			: undefined;
-	return { schools, school, asOf, counts, directory, student, connections };
+	const staff =
+		key === 'staff' && query.has('record')
+			? staffProfile(roster, query.get('record')!, asOf, school?.sourcedId)
+			: undefined;
+	return { schools, school, asOf, counts, directory, student, connections, staff };
 }
 
 function studentProfile(roster: Roster, id: string, schools: Roster['orgs'], asOf: string) {
