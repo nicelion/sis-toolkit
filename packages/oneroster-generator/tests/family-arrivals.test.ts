@@ -99,3 +99,12 @@ it("rolls back earlier joins if the selected family is missing or conflicts with
     expect(session.current).toBe(before);
   }
 });
+
+it("keeps a primary family for explicit parent counts, including contact-free students", () => {
+  for (const parentsPerStudent of [0, 1, 3]) {
+    const after = arrive(district(), { parentsPerStudent });
+    expect(after.families).toHaveLength(2);
+    expect(after.families![1]!.adultIds).toHaveLength(parentsPerStudent);
+    expect(after.families![1]!.relationships).toHaveLength(parentsPerStudent);
+  }
+});

@@ -1,5 +1,4 @@
-import { familyComposer } from "./composition.js";
-import { assignSurnames, groupingDefaults } from "./grouping.js";
+import { familyArrivals } from "./family-arrivals.js";
 import type { Family } from "./families.js";
 import { ensureFamilyRole } from "./family-roles.js";
 import { classTerms, classTermEndOn } from "./assignments.js";
@@ -257,17 +256,21 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
   }
   const pendingAddresses: (() => void)[] = [];
   const preferences = settings.families;
-  const familyNames = new Faker({ locale: [en] });
-  familyNames.seed([settings.seed, schoolIndex, users.length, 14]);
-  const selection = new Faker({ locale: [en] });
-  selection.seed([settings.seed, schoolIndex, users.length, 22]);
-  const compose = preferences && familyComposer(() => allocate("parent", "1"), preferences, familyNames, familyNames);
-  const familyIds = new Set(families?.map(family => family.id));
-  let ordinal = familyIds.size;
+  const join = op.group === "student" && families && preferences?.mode === "realistic"
+    ? familyArrivals(families, preferences, people, [settings.seed, schoolIndex, users.length], () => allocate("parent", "1"),
+      (id, random) => {
+        const adult = createUser(random, { schoolIndex, role: "parent", address, id, orgId: op.school,
+          status: undefined, dateLastModified: undefined, grade: "", agentSourcedIds: [], pendingAddresses });
+        users.push(adult);
+        return adult;
+      })
+    : undefined;
   function add(id: string, role: "parent" | "student" | StaffArrival["role"], agentSourcedIds: string[], grade = "", override?: z.infer<typeof studentOverride>) {
-    users.push(createUser(faker, { schoolIndex, role, address, id, orgId: op.school,
-      status: undefined, dateLastModified: undefined, grade, agentSourcedIds, override }));
+    const person = createUser(faker, { schoolIndex, role, address, id, orgId: op.school, pendingAddresses: join ? pendingAddresses : undefined,
+      status: undefined, dateLastModified: undefined, grade, agentSourcedIds, override });
+    users.push(person);
     roles.push({ ...createRole(id, role, op.school, undefined, undefined, user => allocate("role", user)), beginDate: effectiveDate });
+    return person;
   }
   try {
     const kind = op.group === "staff" ? (op.role === "teacher" ? "teacher" : "admin") : op.group;
@@ -283,47 +286,11 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
         add(user, "parent", [...op.studentIds], "", override);
       } else if (op.group === "staff") {
         add(user, op.role, [], "", override);
-      } else if (preferences?.mode === "realistic" && compose && families && op.parentsPerStudent === undefined) {
+      } else if (join) {
         const grade = override?.grade ?? op.grade ?? school.grades[i % school.grades.length]!;
-        const choice = op.family;
-        let links;
-        const student = createUser(faker, { schoolIndex, role: "student", address, id: user, orgId: op.school,
-          status: undefined, dateLastModified: undefined, grade, agentSourcedIds: [], override, pendingAddresses });
-        people.set(user, student);
-        users.push(student);
-        roles.push({ ...createRole(user, "student", op.school, undefined, undefined, id => allocate("role", id)), beginDate: effectiveDate });
-        const automatic = !choice || choice.strategy === "automatic";
-        const candidates = automatic && selection.datatype.boolean(preferences.existingFamilyProbability ?? groupingDefaults.existingFamilyProbability)
-          ? families.filter(item => item.studentIds.length > 0 && item.studentIds.length < 8) : [];
-        const selected = choice?.strategy === "existing" ? families.find(item => item.id === choice.familyId)
-          : candidates.length ? selection.helpers.arrayElement(candidates) : undefined;
-        if (choice?.strategy === "existing" || selected) {
-          const family = selected;
-          const sibling = family && people.get(family.studentIds[0]!);
-          if (!family || !sibling) return failure("family.familyId", "invalid_family", "Choose an existing family with a student.");
-          if (!override?.familyName) student.familyName = sibling.familyName;
-          links = family.relationships.filter(row => row.studentId === sibling.sourcedId && row.role)
-            .map(pair => ({ ...pair, studentId: user }));
-          family.studentIds.push(user);
-          family.relationships.push(...links);
-        } else {
-          while (familyIds.has(`family-${++ordinal}`)) continue;
-          const family = compose(`family-${ordinal}`, [{ studentId: user, schoolIndex, grade }]);
-          const reserved = new Set(override?.familyName ? [user] : []);
-          for (const id of family.adultIds) {
-            if (people.has(id)) {
-              reserved.add(id);
-              continue;
-            }
-            const adult = createUser(familyNames, { schoolIndex, role: "parent", address, id, orgId: op.school,
-              status: undefined, dateLastModified: undefined, grade: "", agentSourcedIds: [], pendingAddresses });
-            people.set(id, adult);
-            users.push(adult);
-          }
-          assignSurnames(family, people, reserved, preferences, familyNames);
-          families.push(family);
-          links = family.relationships;
-        }
+        const student = add(user, "student", [], grade, override);
+        const links = join({ studentId: user, schoolIndex, grade }, student, !!override?.familyName, op);
+        if (!links) return failure("family.familyId", "invalid_family", "Choose an existing family with a student.");
         for (const pair of links) {
           const adult = people.get(pair.adultId);
           if (!adult || !pair.role) return failure("family.familyId", "invalid_family");
