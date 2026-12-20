@@ -1,3 +1,4 @@
+import { peopleConditions } from './conditions';
 import { assignments, enrollmentRows } from './enrollments';
 import { adultRows, familyConnections } from './adults';
 import { browseOfferings } from './offerings';
@@ -32,8 +33,17 @@ export function browseRoster(
 		visible,
 		snapshot
 	);
+	const students = studentRows(roster, schools, asOf);
+	const conditions = peopleConditions(
+		roster,
+		asOf,
+		students,
+		items,
+		snapshot?.families ?? [],
+		school?.sourcedId
+	);
 	const directories = [
-		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) },
+		{ key: 'students', label: 'Students', rows: students },
 		{ key: 'adults', label: 'Parents & Guardians', rows: adultRows(roster, schools, asOf) },
 		{ key: 'courses', label: 'Courses', rows: courseRows },
 		{ key: 'sections', label: 'Sections', rows: sectionRows },
@@ -44,7 +54,14 @@ export function browseRoster(
 	const key = query.get('directory');
 	const selected = directories.find((item) => item.key === key);
 	const directory =
-		selected && browseDirectory(selected.rows, query, school?.sourcedId, pagination);
+		selected &&
+		browseDirectory(
+			selected.rows,
+			query,
+			school?.sourcedId,
+			pagination,
+			conditions.filter((item) => item.directory === key)
+		);
 	const student =
 		key === 'students' && query.has('record')
 			? studentProfile(roster, query.get('record')!, schools, asOf)
@@ -69,6 +86,7 @@ export function browseRoster(
 			? items.find((item) => item.row.sourcedId === query.get('record'))
 			: undefined;
 	return {
+		indicators: conditions.map(({ ids, ...condition }) => ({ ...condition, total: ids.size })),
 		enrollment,
 		schools,
 		school,

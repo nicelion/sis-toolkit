@@ -1,3 +1,4 @@
+import type { Condition } from './conditions';
 export type DirectoryRow = {
 	id: string;
 	schools: string[];
@@ -18,7 +19,8 @@ export function browseDirectory(
 	rows: DirectoryRow[],
 	query: URLSearchParams,
 	scope?: string,
-	pagination: 'page' | 'all' = 'page'
+	pagination: 'page' | 'all' = 'page',
+	conditions: Condition[] = []
 ) {
 	const scoped = rows.filter((row) => !scope || row.schools.includes(scope));
 	const school = scope ? null : query.get('school');
@@ -31,8 +33,12 @@ export function browseDirectory(
 			selected: query.get(key)
 		})
 	);
+	const selected = query.get('condition');
+	const condition = conditions.find((item) => item.label === selected);
+
 	const matches = scoped.filter(
 		(row) =>
+			(!condition || condition.ids.has(row.id)) &&
 			(!query.has('sectionId') || row.links?.Section?.record === query.get('sectionId')) &&
 			(!school || row.schools.includes(school)) &&
 			filters.every(({ key, selected }) => !selected || row.filters?.[key]?.includes(selected)) &&
@@ -41,6 +47,8 @@ export function browseDirectory(
 					value.toLowerCase().includes(q)
 				))
 	);
+	if (conditions.length)
+		filters.push({ key: 'condition', options: conditions.map((item) => item.label), selected });
 	const columns = Object.keys(scoped[0]?.values ?? {}).filter(
 		(key) => key !== 'sourcedId' || query.has('technical')
 	);

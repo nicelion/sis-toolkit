@@ -30,8 +30,9 @@
 	let active = $derived(
 		browser?.counts.find((item) => item.key === page.url.searchParams.get('directory'))
 	);
-	function directoryLink(key: string, scope?: string) {
-		return resolve(`/districts/[id]?${selection(scope)}&directory=${key}`, { id });
+	function directoryLink(key: string, scope?: string, condition?: string) {
+		const filter = condition ? '&condition=' + encodeURIComponent(condition) : '';
+		return resolve(`/districts/[id]?${selection(scope)}&directory=${key}${filter}`, { id });
 	}
 	function changeSelection(scope?: string, date?: string, selected?: number) {
 		const next = new SvelteURLSearchParams(selection(scope, date, selected));
@@ -221,6 +222,26 @@
 						</a>
 					{/each}
 				</div>
+				<section class="grid gap-3">
+					<h2 class="text-lg font-semibold">Roster checks</h2>
+					<div class="grid gap-2 sm:grid-cols-2">
+						{#each browser.indicators as indicator (indicator.label)}
+							<a
+								class="rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold hover:border-teal-700"
+								href={directoryLink(indicator.directory, school?.sourcedId, indicator.label)}
+							>
+								<span
+									class="mb-1 block text-xs"
+									class:text-amber-800={!indicator.informational && indicator.total > 0}
+									class:text-slate-600={indicator.informational || !indicator.total}
+								>
+									{indicator.informational ? 'Information' : indicator.total ? 'Review' : 'Clear'}
+								</span>
+								{indicator.label} ({indicator.total})
+							</a>
+						{/each}
+					</div>
+				</section>
 				{#if school}
 					<div class="rounded-xl border border-slate-200 bg-white p-5">
 						<h2 class="font-semibold">School details</h2>
