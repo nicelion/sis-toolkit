@@ -1,7 +1,7 @@
 import { activeOn } from "./assignments.js";
 import type { OperationContext } from "./scenario.js";
 import { z } from "zod";
-import type { AuthoredFileSet } from "@nicelion/oneroster-ts";
+import type { AuthoredFileSet } from "@nicelion/oneroster";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
 import type { Result } from "./config.js";

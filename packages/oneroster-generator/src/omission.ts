@@ -1,4 +1,4 @@
-import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicelion/oneroster";
 import { compareRosters, type ChangeCounts, type RecordChange } from "./changes.js";
 import type { Result } from "./config.js";
 import { removeRecord } from "./deletion.js";

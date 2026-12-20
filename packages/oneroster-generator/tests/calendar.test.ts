@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { generateFileSet, resolveConfig } from "../src/index.js";
 
 const spring = { title: "Spring", startDate: "2028-01-05", endDate: "2028-06-01" };

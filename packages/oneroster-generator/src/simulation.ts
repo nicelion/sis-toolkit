@@ -1,8 +1,8 @@
 import { z } from "zod";
 import generator from "../package.json" with { type: "json" };
-import csvBinding from "@nicelion/oneroster-ts/package.json" with { type: "json" };
+import csvBinding from "@nicelion/oneroster/package.json" with { type: "json" };
 import faker from "@faker-js/faker/package.json" with { type: "json" };
-import type { DataFilename } from "@nicelion/oneroster-ts";
+import type { DataFilename } from "@nicelion/oneroster";
 import type { DistrictConfig, GeneratorDiagnostic, Result } from "./config.js";
 import type { ChangeCounts } from "./changes.js";
 import { generateBaseline, validateSnapshot, type Snapshot } from "./snapshot.js";

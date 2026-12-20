@@ -1,5 +1,5 @@
 import { runSimulation } from '@nicelion/oneroster-generator';
-import { createOneRoster } from '@nicelion/oneroster-ts';
+import { createOneRoster } from '@nicelion/oneroster';
 import { expect, test } from 'vitest';
 import transfer from '../../../../packages/oneroster-generator/examples/transfer.json';
 

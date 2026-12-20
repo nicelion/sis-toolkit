@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createOneRoster, type Diagnostic, type Mode } from "@nicelion/oneroster-ts";
+import { createOneRoster, type Diagnostic, type Mode } from "@nicelion/oneroster";
 import {
   runSimulation,
   generateFileSet,

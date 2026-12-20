@@ -48,12 +48,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@nicelion/oneroster':
+        specifier: workspace:^
+        version: link:../../packages/oneroster
       '@nicelion/oneroster-generator':
         specifier: workspace:^
         version: link:../../packages/oneroster-generator
-      '@nicelion/oneroster-ts':
-        specifier: workspace:^
-        version: link:../../packages/oneroster-ts
       '@tanstack/svelte-table':
         specifier: ^9
         version: 9.3.2(svelte@5.60.2(@typescript-eslint/types@8.75.0))
@@ -137,45 +137,8 @@ importers:
         specifier: ^3.1.0
         version: 3.1.0(svelte@5.60.2(@typescript-eslint/types@8.75.0))(vitest@5.1.2)
 
-  packages/oneroster-cli:
+  packages/oneroster:
     dependencies:
-      '@nicelion/oneroster-generator':
-        specifier: workspace:^
-        version: link:../oneroster-generator
-      '@nicelion/oneroster-ts':
-        specifier: workspace:^
-        version: link:../oneroster-ts
-    devDependencies:
-      '@types/adm-zip':
-        specifier: ^0.5.7
-        version: 0.5.8
-      '@types/node':
-        specifier: ^22.10.0
-        version: 22.19.19
-      adm-zip:
-        specifier: ^0.5.16
-        version: 0.5.17
-      tsup:
-        specifier: ^8.3.5
-        version: 8.5.1(jiti@2.7.0)(postcss@8.5.34)(typescript@5.9.3)(yaml@2.9.1)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-      vitest:
-        specifier: ^2.1.8
-        version: 2.1.9(@types/node@22.19.19)(lightningcss@1.33.0)(terser@5.51.4)
-
-  packages/oneroster-generator:
-    dependencies:
-      '@faker-js/faker':
-        specifier: 9.9.0
-        version: 9.9.0
-      '@nicelion/oneroster-ts':
-        specifier: workspace:*
-        version: link:../oneroster-ts
-      '@noble/hashes':
-        specifier: 1.8.0
-        version: 1.8.0
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -205,8 +168,45 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.19.19)(lightningcss@1.33.0)(terser@5.51.4)
 
-  packages/oneroster-ts:
+  packages/oneroster-cli:
     dependencies:
+      '@nicelion/oneroster':
+        specifier: workspace:^
+        version: link:../oneroster
+      '@nicelion/oneroster-generator':
+        specifier: workspace:^
+        version: link:../oneroster-generator
+    devDependencies:
+      '@types/adm-zip':
+        specifier: ^0.5.7
+        version: 0.5.8
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.19.19
+      adm-zip:
+        specifier: ^0.5.16
+        version: 0.5.17
+      tsup:
+        specifier: ^8.3.5
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.34)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.19.19)(lightningcss@1.33.0)(terser@5.51.4)
+
+  packages/oneroster-generator:
+    dependencies:
+      '@faker-js/faker':
+        specifier: 9.9.0
+        version: 9.9.0
+      '@nicelion/oneroster':
+        specifier: workspace:*
+        version: link:../oneroster
+      '@noble/hashes':
+        specifier: 1.8.0
+        version: 1.8.0
       fflate:
         specifier: ^0.8.3
         version: 0.8.3

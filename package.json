@@ -1,5 +1,5 @@
 {
-  "name": "oneroster-workspace",
+  "name": "sis-toolkit",
   "private": true,
   "packageManager": "pnpm@9.14.4",
   "engines": {

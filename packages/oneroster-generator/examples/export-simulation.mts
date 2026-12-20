@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateDelta, runSimulation } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 const simulation = JSON.parse(readFileSync("simulation.json", "utf8"));
 const run = runSimulation(simulation);

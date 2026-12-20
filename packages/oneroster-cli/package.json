@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@nicelion/oneroster-generator": "workspace:^",
-    "@nicelion/oneroster-ts": "workspace:^"
+    "@nicelion/oneroster": "workspace:^"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.7",

@@ -1,4 +1,4 @@
-import type { Kind } from '@nicelion/oneroster-ts';
+import type { Kind } from '@nicelion/oneroster';
 
 export const exportFiles = [
 	'academicSessions',

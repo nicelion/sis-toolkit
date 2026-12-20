@@ -1,5 +1,5 @@
 import { generateFileSet } from '@nicelion/oneroster-generator';
-import { createOneRoster } from '@nicelion/oneroster-ts';
+import { createOneRoster } from '@nicelion/oneroster';
 import { expect, test } from 'vitest';
 
 test('round-trips a synthetic roster through the workspace package', () => {

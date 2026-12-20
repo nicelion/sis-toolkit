@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import * as esm from "@nicelion/oneroster-generator";
 
 // Node 20.0 cannot parse import attributes or load bare JSON imports.
@@ -13,7 +13,7 @@ for (const entry of [esm, require("@nicelion/oneroster-generator")]) {
   assert.equal("generateOneRosterFileSet" in entry, false);
   assert.deepEqual(entry.simulationVersions, {
     generator: require("../package.json").version,
-    csvBinding: require("@nicelion/oneroster-ts/package.json").version,
+    csvBinding: require("@nicelion/oneroster/package.json").version,
     faker: require("@faker-js/faker/package.json").version
   });
   const replay = entry.runSimulation(example);

@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "paths": { "@nicelion/oneroster-ts": ["../oneroster-ts/src/index.ts"] }
+    "paths": { "@nicelion/oneroster": ["../oneroster/src/index.ts"] }
   },
   "include": ["src/index.ts"]
 }

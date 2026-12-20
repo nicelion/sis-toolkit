@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
 import { generateFileSet, importBaseline, openDistrict, type Result } from "../src/index.js";
 
 function unwrap<T>(result: Result<T>) {

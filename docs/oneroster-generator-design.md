@@ -9,7 +9,7 @@ A district created in the web harness should be reproducible in a TypeScript tes
 The common path is a single call. A caller that needs another revision starts a district instead. Both paths use the same baseline builder.
 
 ```ts
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import {
   createDistrict, generateOneRosterFileSet, type DistrictConfig, type Result
 } from "@nicelion/oneroster-generator";
@@ -86,7 +86,7 @@ Export from `@nicelion/oneroster-generator`. Keep the package usable in a browse
 
 `District.current` is a read-only snapshot. `preview(input)` calls the pure transition. `commit(preview)` verifies the source revision and content, rechecks the proposal, and advances the session only on success. `apply(input)` combines both for callers without a review step. `deltaSince(snapshot)` delegates to `generateDelta`. No method writes to a database. The harness can use the pure functions directly inside its existing preview and save workflow.
 
-Use the [CSV binding's public types](../packages/oneroster-ts/src/public.ts) for rows and file sets. Return immutable snapshots and provide detached export values suitable for `createOneRoster(...).write`. Avoid a second public set of OneRoster row interfaces.
+Use the [CSV binding's public types](../packages/oneroster/src/public.ts) for rows and file sets. Return immutable snapshots and provide detached export values suitable for `createOneRoster(...).write`. Avoid a second public set of OneRoster row interfaces.
 
 For example, an application can load a supplied ZIP and supplement its records without inventing a baseline from counts. Settings for an imported school are keyed by its existing ID. Imported records take precedence over creation defaults.
 
@@ -169,7 +169,7 @@ Select people by explicit IDs or criteria such as school, active role, and grade
 
 Apply to a private working copy in declared order. Check conflicts and validate the complete resulting roster before returning success. A failure leaves the source, settings and allocation history untouched. If a deletion affects a relationship the generator cannot safely repair, reject the entire operation and identify the affected file. Never silently drop an additional file.
 
-For a transfer back to a former school, retain the ended role and its dates. When a new primary role is needed, demote the historical primary for that user and organization to secondary. Include the update in the preview. The [binding](../packages/oneroster-ts/src/binding/identity.ts) checks primary-role uniqueness even for ended roles.
+For a transfer back to a former school, retain the ended role and its dates. When a new primary role is needed, demote the historical primary for that user and organization to secondary. Include the update in the preview. The [binding](../packages/oneroster/src/binding/identity.ts) checks primary-role uniqueness even for ended roles.
 
 ## 6. Previews, deltas and testing
 

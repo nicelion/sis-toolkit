@@ -8,19 +8,19 @@ Run either command from the workspace root.
 
 ```sh
 # Run the regular regression tests for the official cases only
-pnpm --filter @nicelion/oneroster-ts test tests/conformance.test.ts
+pnpm --filter @nicelion/oneroster test tests/conformance.test.ts
 
 # Build and compare directly with the official labels
-pnpm --filter @nicelion/oneroster-ts test:conformance
+pnpm --filter @nicelion/oneroster test:conformance
 ```
 
-The [test loader](../packages/oneroster-ts/tests/official-fixtures.ts) reads the original [1EdTech archive](../packages/oneroster-ts/tests/fixtures/1edtech/README.md) from the checkout and checks its SHA-256 before unpacking. A missing or altered archive fails the suite. No download or cache is needed.
+The [test loader](../packages/oneroster/tests/official-fixtures.ts) reads the original [1EdTech archive](../packages/oneroster/tests/fixtures/1edtech/README.md) from the checkout and checks its SHA-256 before unpacking. A missing or altered archive fails the suite. No download or cache is needed.
 
-The library build and `prepack` hook run [the package check](../packages/oneroster-ts/checks/pack.mjs). It inspects npm’s proposed file list and rejects test directories, fixture files, and ZIP archives even under `dist/`.
+The library build and `prepack` hook run [the package check](../packages/oneroster/checks/pack.mjs). It inspects npm’s proposed file list and rejects test directories, fixture files, and ZIP archives even under `dist/`.
 
-The [tests](../packages/oneroster-ts/tests/conformance.test.ts) pair each original nested ZIP with the separate CSV folder of the same name. They pass the ZIP bytes and the folder's original filenames and bytes independently to `parse` and `validate`. The inventory covers 1,347 ZIPs and 15,262 CSVs, including VRb001 through VRb008, which the supplied HTML descriptions omit.
+The [tests](../packages/oneroster/tests/conformance.test.ts) pair each original nested ZIP with the separate CSV folder of the same name. They pass the ZIP bytes and the folder's original filenames and bytes independently to `parse` and `validate`. The inventory covers 1,347 ZIPs and 15,262 CSVs, including VRb001 through VRb008, which the supplied HTML descriptions omit.
 
-The **strict command** reads the expected verdict from `ValidFileSet` or `InvalidFileSet`. It reports every disagreement as a failure and writes per-case results and diagnostics to `packages/oneroster-ts/tmp/conformance-results.json`. Valid examples run standalone. Invalid examples run both standalone and with an explicitly empty receiver, using the latter verdict for comparison so missing external targets can be detected.
+The **strict command** reads the expected verdict from `ValidFileSet` or `InvalidFileSet`. It reports every disagreement as a failure and writes per-case results and diagnostics to `packages/oneroster/tmp/conformance-results.json`. Valid examples run standalone. Invalid examples run both standalone and with an explicitly empty receiver, using the latter verdict for comparison so missing external targets can be detected.
 
 The **regular tests**, included in `pnpm check`, run the same files against the source entry point. They verify that the exact 23 disagreements and 38 receiver-dependent cases documented below remain unchanged. A new disagreement or a newly matching case triggers review. The library itself has no fixture-specific exceptions.
 
@@ -37,10 +37,10 @@ All 317 accepted standalone file sets also wrote and reparsed successfully. This
 
 ## Configuration compatibility
 
-Run the [configuration suite](../packages/oneroster-ts/tests/configuration/) from the workspace root.
+Run the [configuration suite](../packages/oneroster/tests/configuration/) from the workspace root.
 
 ```sh
-pnpm --filter @nicelion/oneroster-ts test:compatibility
+pnpm --filter @nicelion/oneroster test:compatibility
 ```
 
 These offline tests also run in `pnpm check`. They check the behavior of the library's configuration options separately from the strict comparison with 1EdTech labels.
@@ -98,7 +98,7 @@ Each data file contains one record. The Resources and Gradebook examples include
 After building, run this command with a new empty output directory.
 
 ```sh
-node packages/oneroster-ts/checks/exports.mjs /path/to/empty-directory
+node packages/oneroster/checks/exports.mjs /path/to/empty-directory
 ```
 
 The generator validates each ZIP locally and checks the SHA-256 of its uncompressed members concatenated in filename order against the six reviewed archives. This comparison ignores variable ZIP timestamps. To repeat the independent check, upload one generated synthetic ZIP at a time to the validator, choose Run Conformance Checks, verify the filename, processing version and status, then choose Start Over. The script makes no network requests.

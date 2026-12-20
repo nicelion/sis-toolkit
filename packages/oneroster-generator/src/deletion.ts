@@ -1,5 +1,5 @@
 import { activeOn } from "./assignments.js";
-import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
 import { z } from "zod";
 import type { RosterRow } from "./changes.js";
 import { resolveConfig, type Result } from "./config.js";

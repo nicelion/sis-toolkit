@@ -10,7 +10,7 @@ import { deleteRecord, type RecordDeletion } from "./deletion.js";
 import { resolveUsers, type UserSelection } from "./selection.js";
 import { updateSettings, type SettingsChange } from "./settings.js";
 import { z } from "zod";
-import type { DataFilename } from "@nicelion/oneroster-ts";
+import type { DataFilename } from "@nicelion/oneroster";
 import { compareRosters, type ChangeCounts, type RecordChange } from "./changes.js";
 import type { GeneratorDiagnostic, Result } from "./config.js";
 import { IdError, IdAllocator, identitySpaces, type IdReservations } from "./identity.js";

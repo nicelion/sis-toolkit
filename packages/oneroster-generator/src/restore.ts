@@ -1,4 +1,4 @@
-import type { AuthoredFileSet } from "@nicelion/oneroster-ts";
+import type { AuthoredFileSet } from "@nicelion/oneroster";
 import { compareRosters } from "./changes.js";
 import { resolveConfig, type DistrictConfig, type Result } from "./config.js";
 import { identitySpaces } from "./identity.js";

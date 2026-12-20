@@ -2,7 +2,7 @@ import { classTerms, classTermEndOn } from "./assignments.js";
 import type { TemporaryReference } from "./references.js";
 import { appendEntity, type EntityOperation } from "./entities.js";
 import { Faker, en } from "@faker-js/faker";
-import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
 import { z } from "zod";
 import { AddressRegistry } from "./addresses.js";
 import { checkOverrides, invalidConfig, personOverride, studentOverride, type GeneratorDiagnostic, type ResolvedDistrictConfig, type Result } from "./config.js";

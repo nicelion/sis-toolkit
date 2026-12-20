@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 const config = JSON.parse(readFileSync("district.json", "utf8"));
 const plan = resolveConfig(config);

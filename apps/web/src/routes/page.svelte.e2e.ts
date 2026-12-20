@@ -1,4 +1,4 @@
-import { createOneRoster } from '@nicelion/oneroster-ts';
+import { createOneRoster } from '@nicelion/oneroster';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { runSimulation, type Simulation } from '@nicelion/oneroster-generator';

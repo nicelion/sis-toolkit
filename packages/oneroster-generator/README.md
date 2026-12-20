@@ -6,7 +6,7 @@ Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records fo
 
 1. `resolveConfig` checks a district configuration and shows the settings each school inherits. This optional preview creates no records.
 2. `generateFileSet` creates and validates linked records in memory. With the same settings, seed and package versions, you get the same records.
-3. `createOneRoster` from `@nicelion/oneroster-ts` gives you the CSV writer and parser. The writer produces ZIP bytes. Your application decides where to save them.
+3. `createOneRoster` from `@nicelion/oneroster` gives you the CSV writer and parser. The writer produces ZIP bytes. Your application decides where to save them.
 
 Check `valid` before reading `data` at each step. Inspect `diagnostics` for errors and warnings. If a test only needs records, stop after generation and use `roster.data.files`. For a district that changes over time, start with `createDistrict` and save its snapshot.
 
@@ -17,7 +17,7 @@ To see how a roster changes over time, [export the same simulation in bulk and d
 This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.
 
 ```sh
-pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster-ts
+pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster
 ```
 
 **Working from this repository?** Run `pnpm install` and `pnpm build` at the workspace root, then `cd packages/oneroster-generator`. You can skip typing out the files in steps 2 and 3 by running these commands in that package directory.
@@ -57,7 +57,7 @@ Save the following as `generate.mts` beside `district.json`. Run it from that di
 ```ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 const config = JSON.parse(readFileSync("district.json", "utf8"));
 const plan = resolveConfig(config);
@@ -147,7 +147,7 @@ Open `export-simulation.mts` to follow the steps below. The script runs the simu
 ```ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateDelta, runSimulation } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 const simulation = JSON.parse(readFileSync("simulation.json", "utf8"));
 const run = runSimulation(simulation);
@@ -289,7 +289,7 @@ Use `generateBulkOmission` to test how a receiver treats a user missing from one
 
 ```ts
 import { generateBulkOmission, type Snapshot } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 function omissionZip(source: Snapshot, publishedUserId: string) {
   const result = generateBulkOmission(source, publishedUserId);

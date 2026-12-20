@@ -1,6 +1,6 @@
 import type { RecordChange } from "./changes.js";
 import type { DeletionFact } from "./deletion.js";
-import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicelion/oneroster";
 import { z } from "zod";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";

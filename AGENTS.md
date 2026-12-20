@@ -1,6 +1,6 @@
-# OneRoster TypeScript
+# SIS Toolkit
 
-The library lives in `packages/oneroster-ts` and the CLI in `packages/oneroster-cli`. Preserve their public behavior when building the local test harness in `apps/web`. Use the [`@nicelion/oneroster-ts` exports](packages/oneroster-ts/src/index.ts) for parsing, validation, and packaging. Use [`@nicelion/oneroster-generator`](packages/oneroster-generator/src/index.ts) for synthetic roster generation. Run `pnpm check` from the workspace root to verify library or CLI changes.
+The library lives in `packages/oneroster` and the CLI in `packages/oneroster-cli`. Preserve their public behavior when building the local test harness in `apps/web`. Use the [`@nicelion/oneroster` exports](packages/oneroster/src/index.ts) for parsing, validation, and packaging. Use [`@nicelion/oneroster-generator`](packages/oneroster-generator/src/index.ts) for synthetic roster generation. Run `pnpm check` from the workspace root to verify library or CLI changes.
 
 ## Local ingestion test harness
 

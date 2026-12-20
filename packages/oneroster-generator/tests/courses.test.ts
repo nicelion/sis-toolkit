@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { generateFileSet, resolveConfig } from "../src/index.js";
 
 it("previews inherited allocations and adjusts only overridden courses", () => {

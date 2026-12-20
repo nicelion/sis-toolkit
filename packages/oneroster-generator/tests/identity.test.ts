@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { generateFileSet, resolveConfig, type DistrictConfig } from "../src/index.js";
 
 const counts = { students: 1, parentsPerStudent: 1, teachers: 1, admins: 1, courses: 1, classes: 1 };

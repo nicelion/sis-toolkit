@@ -1,4 +1,4 @@
-import type { AuthoredFileSet } from "@nicelion/oneroster-ts";
+import type { AuthoredFileSet } from "@nicelion/oneroster";
 import { generateDelta } from "./delta.js";
 import { applyScenario, type Preview, type Scenario } from "./scenario.js";
 import type { DistrictConfig, Result } from "./config.js";

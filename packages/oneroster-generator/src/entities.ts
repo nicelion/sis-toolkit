@@ -1,4 +1,4 @@
-import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
 import { planCourses } from "./courses.js";
 import type { Result } from "./config.js";
 import type { CreationContext } from "./creation.js";

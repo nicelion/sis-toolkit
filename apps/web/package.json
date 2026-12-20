@@ -24,7 +24,7 @@
 	},
 	"dependencies": {
 		"@nicelion/oneroster-generator": "workspace:^",
-		"@nicelion/oneroster-ts": "workspace:^",
+		"@nicelion/oneroster": "workspace:^",
 		"@tanstack/svelte-table": "^9"
 	},
 	"devDependencies": {

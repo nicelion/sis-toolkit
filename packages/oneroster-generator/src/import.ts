@@ -1,4 +1,4 @@
-import { createOneRoster, type AuthoredFileSet, type ParsedFileSet } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet, type ParsedFileSet } from "@nicelion/oneroster";
 import { generationSettings, invalidConfig, resolveConfig, type GenerationSettings, type Result } from "./config.js";
 import { identitySpaces, type IdReservations } from "./identity.js";
 import { idReservations, observedIds, sealSnapshot, type Snapshot } from "./snapshot.js";

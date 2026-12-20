@@ -1,6 +1,6 @@
 import { AddressRegistry, addressRole } from "./addresses.js";
 import { IdAllocator, IdError } from "./identity.js";
-import { createOneRoster, type AuthoredFileSet, type Mode } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet, type Mode } from "@nicelion/oneroster";
 import { z } from "zod";
 import { invalidConfig, resolveConfig, type GeneratorDiagnostic, type DistrictConfig, type Result, type ResolvedDistrictConfig } from "./config.js";
 import { buildRoster, type UserAddress, type GeneratedDataFile } from "./engine.js";

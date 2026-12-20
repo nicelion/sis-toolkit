@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
 import { runCli } from "../src/cli.js";
 

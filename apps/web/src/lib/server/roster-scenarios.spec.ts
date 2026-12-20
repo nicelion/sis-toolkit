@@ -1,4 +1,4 @@
-import { createOneRoster } from '@nicelion/oneroster-ts';
+import { createOneRoster } from '@nicelion/oneroster';
 import { exportSimulation } from './simulation';
 import { applyScenario, generateBaseline, runSimulation } from '@nicelion/oneroster-generator';
 import { mkdtempSync, rmSync } from 'node:fs';

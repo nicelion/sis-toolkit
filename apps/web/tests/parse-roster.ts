@@ -1,4 +1,4 @@
-import { createOneRoster } from '@nicelion/oneroster-ts';
+import { createOneRoster } from '@nicelion/oneroster';
 import { rosterRows } from '../src/lib/roster';
 
 export function parseRoster(zip: Uint8Array) {

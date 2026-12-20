@@ -2,8 +2,8 @@ import type { Config } from "@docusaurus/types";
 import type { Options, ThemeConfig } from "@docusaurus/preset-classic";
 
 const config: Config = {
-  title: "OneRoster TypeScript",
-  tagline: "Generate, validate, and test OneRoster 1.2 CSV exports",
+  title: "SIS Toolkit",
+  tagline: "TypeScript tools for OneRoster and SCED",
   url: "http://127.0.0.1:3000",
   baseUrl: "/",
   onBrokenLinks: "throw",
@@ -30,7 +30,7 @@ const config: Config = {
   ],
   themeConfig: {
     navbar: {
-      title: "OneRoster TypeScript",
+      title: "SIS Toolkit",
       items: [
         {
           href: "https://github.com/nicelion/oneroster-ts",

@@ -2,7 +2,7 @@
 
 The web harness rewrites generated emails and assigns different IDs and emails to midyear arrivals, so the same district follows different conventions depending on when a student joins. Give `@nicelion/oneroster-generator` ownership of baseline generation, dated roster scenarios, and the rules for all current and future synthetic fields through one configuration shared by the web harness, CLI, and TypeScript callers. Callers supply settings, seeds, dates, and any preceding snapshot so the generator can preserve existing identities and apply district conventions to new records without depending on a UI or storage.
 
-The harness owns editing, visualization, persistence, and delivery. `@nicelion/oneroster-ts` owns CSV parsing, validation, and writing.
+The harness owns editing, visualization, persistence, and delivery. `@nicelion/oneroster` owns CSV parsing, validation, and writing.
 
 ## Scope and compatibility
 

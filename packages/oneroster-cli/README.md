@@ -156,7 +156,7 @@ Use `replay` for the final bulk ZIP. For a delta containing only the changes sin
 1. In a Node.js 22.17+ project with the CLI installed, install the matching generator and CSV library. Copy the transfer and arrival example into your project. Run these steps in a directory where the example files and ZIPs can be replaced.
 
    ```sh
-   pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster-ts
+   pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster
    cp node_modules/@nicelion/oneroster-generator/examples/transfer.json simulation.json
    cp node_modules/@nicelion/oneroster-generator/examples/export-simulation.mts .
    ```

@@ -4,7 +4,7 @@ import {
 	generateBaseline,
 	type DistrictConfig
 } from '@nicelion/oneroster-generator';
-import { createOneRoster, type Diagnostic } from '@nicelion/oneroster-ts';
+import { createOneRoster, type Diagnostic } from '@nicelion/oneroster';
 import { bulkFiles, type Roster } from '#lib/roster.js';
 import { defaultSchoolGrades, type DistrictProfile } from '#lib/district-profile.js';
 

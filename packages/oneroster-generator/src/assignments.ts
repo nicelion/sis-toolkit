@@ -1,4 +1,4 @@
-import type { AuthoredFileSet } from "@nicelion/oneroster-ts";
+import type { AuthoredFileSet } from "@nicelion/oneroster";
 import type { EntityFields } from "./entities.js";
 import type { OperationContext } from "./scenario.js";
 

@@ -1,6 +1,6 @@
 # OneRoster web app
 
-This private SvelteKit app uses the public exports of the local `@nicelion/oneroster-ts` and `@nicelion/oneroster-generator` packages. Run the following commands from the workspace root.
+This private SvelteKit app uses the public exports of the local `@nicelion/oneroster` and `@nicelion/oneroster-generator` packages. Run the following commands from the workspace root.
 
 ```sh
 pnpm install

@@ -1,4 +1,4 @@
-import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicelion/oneroster";
 import { compareRosters, type RosterRow } from "./changes.js";
 import type { Result } from "./config.js";
 import { validateSnapshot, type Snapshot } from "./snapshot.js";

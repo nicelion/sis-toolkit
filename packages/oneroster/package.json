@@ -1,0 +1,56 @@
+{
+  "name": "@nicelion/oneroster",
+  "version": "0.1.0",
+  "description": "Type-safe OneRoster CSV parsing, validation, and writing for TypeScript.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "browser": {
+        "types": "./dist/browser.d.ts",
+        "default": "./dist/browser.js"
+      },
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup && node checks/package.mjs && node --conditions=browser checks/package.mjs && node checks/types.mjs && node checks/pack.mjs",
+    "prepack": "node checks/pack.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "docs:api": "typedoc",
+    "test:compatibility": "vitest run tests/configuration",
+    "test:conformance": "pnpm build && vitest run tests/conformance.test.ts --mode conformance"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typedoc": "0.28.20",
+    "typedoc-docusaurus-theme": "1.4.3",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

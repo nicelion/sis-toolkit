@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { createDistrict, generateStudents, openDistrict, type Result, type Scenario } from "../src/index.js";
 
 function unwrap<T>(result: Result<T>) {

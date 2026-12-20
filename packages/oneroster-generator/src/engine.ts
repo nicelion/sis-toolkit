@@ -2,7 +2,7 @@ import type { GenerationOptions } from "./generate.js";
 import type { IdAllocator, IdKind } from "./identity.js";
 import type { ResolvedDistrictConfig, SchoolConfig } from "./config.js";
 import { Faker, en } from "@faker-js/faker";
-import type { AuthoredFileSet } from "@nicelion/oneroster-ts";
+import type { AuthoredFileSet } from "@nicelion/oneroster";
 
 type Row<F extends keyof AuthoredFileSet["files"]> = NonNullable<AuthoredFileSet["files"][F]>["rows"][number];
 type AcademicSessionRow = Row<"academicSessions.csv">;

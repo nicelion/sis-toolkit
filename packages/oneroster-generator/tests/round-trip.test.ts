@@ -1,4 +1,4 @@
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { describe, expect, it } from "vitest";
 import { generateFileSet, type FileSetConfig } from "../src/index.js";
 

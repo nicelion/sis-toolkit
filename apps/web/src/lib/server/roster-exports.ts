@@ -1,5 +1,5 @@
 import { generateDelta, type Snapshot } from '@nicelion/oneroster-generator';
-import { createOneRoster, type AuthoredFileSet } from '@nicelion/oneroster-ts';
+import { createOneRoster, type AuthoredFileSet } from '@nicelion/oneroster';
 import { randomUUID } from 'node:crypto';
 import { bulkFiles, rosterRows, type Roster } from '#lib/roster.js';
 import {

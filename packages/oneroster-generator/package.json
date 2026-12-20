@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@faker-js/faker": "9.9.0",
-    "@nicelion/oneroster-ts": "workspace:*",
+    "@nicelion/oneroster": "workspace:*",
     "@noble/hashes": "1.8.0",
     "fflate": "^0.8.3",
     "zod": "^4.0.0"

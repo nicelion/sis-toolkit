@@ -1,4 +1,4 @@
-import { createOneRoster, type AuthoredFileSet, type CsvResult } from "@nicelion/oneroster-ts";
+import { createOneRoster, type AuthoredFileSet, type CsvResult } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
 import { createInvalidExport } from "../src/index.js";
 

@@ -1,4 +1,4 @@
-# OneRoster documentation site
+# SIS Toolkit documentation site
 
 From the workspace root, install the workspace dependencies with `pnpm install`, then run:
 
@@ -10,7 +10,7 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
 ## Package API references
 
-Starting or building the site runs TypeDoc against the public entry points of the CSV library and synthetic roster generator. Each package owns its guide and generated reference. TypeDoc replaces the [CSV library reference](../../packages/oneroster-ts/docs/api/index.md) and [generator reference](../../packages/oneroster-generator/docs/api/index.md) on each run. Keep hand-written guides outside each package’s `docs/api/` directory.
+Starting or building the site runs TypeDoc against the public entry points of the CSV library and synthetic roster generator. Each package owns its guide and generated reference. TypeDoc replaces the [CSV library reference](../../packages/oneroster/docs/api/index.md) and [generator reference](../../packages/oneroster-generator/docs/api/index.md) on each run. Keep hand-written guides outside each package’s `docs/api/` directory.
 
 Edit the JSDoc on the source declarations, then regenerate the pages from the workspace root with `pnpm --filter @nicelion/oneroster-docs docs:api`. Run this again after source changes while the dev server is running. Commit the generated Markdown with the source changes. The CSV library reference uses the Node signature and explains the browser difference on `createOneRoster`. Keep both entry points in sync.
 

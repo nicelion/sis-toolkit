@@ -1,4 +1,4 @@
-import type { AuthoredFileSet, DataFilename } from "@nicelion/oneroster-ts";
+import type { AuthoredFileSet, DataFilename } from "@nicelion/oneroster";
 import { canonicalJson } from "./snapshot.js";
 
 /** One authored row of any supported file. */

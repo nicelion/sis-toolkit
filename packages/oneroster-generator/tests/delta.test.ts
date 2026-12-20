@@ -1,4 +1,4 @@
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
 import { generateParents, importBaseline, generateBaseline, generateDelta, openDistrict, restoreRevision, type Operation, type Result, type Snapshot } from "../src/index.js";
 

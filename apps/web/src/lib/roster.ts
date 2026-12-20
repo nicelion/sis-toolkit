@@ -1,4 +1,4 @@
-import type { AuthoredFileSet } from '@nicelion/oneroster-ts';
+import type { AuthoredFileSet } from '@nicelion/oneroster';
 import { exportFiles, type ExportFile } from './export-selection.js';
 
 type Row<K extends ExportFile> = NonNullable<AuthoredFileSet['files'][`${K}.csv`]>['rows'][number];

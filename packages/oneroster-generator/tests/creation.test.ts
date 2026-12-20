@@ -1,6 +1,6 @@
 import { createSchool, createSchoolYear, createTerm, createCourse, createClass, createRole, createEnrollment, type CreationContext } from "../src/index.js";
 import { expect, it } from "vitest";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { createRecords, generateStudents, generateParents, generateStaff, generateFileSet, resolveConfig, type Result } from "../src/index.js";
 
 function unwrap<T>(result: Result<T>) {

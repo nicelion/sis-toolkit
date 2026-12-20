@@ -1,5 +1,5 @@
 {
-  "extends": "../oneroster-ts/typedoc.json",
+  "extends": "../oneroster/typedoc.json",
   "entryPoints": [
     "src/index.ts"
   ],
@@ -18,7 +18,7 @@
     "Dates"
   ],
   "externalSymbolLinkMappings": {
-    "@nicelion/oneroster-ts": {
+    "@nicelion/oneroster": {
       "Mode": "/library/api/type-aliases/Mode",
       "AuthoredFileSet": "/library/api/type-aliases/AuthoredFileSet"
     }

@@ -8,7 +8,7 @@ import {
   type NamedCsv,
   type ParsedFileSet,
   type ReceiverSnapshot
-} from "@nicelion/oneroster-ts";
+} from "@nicelion/oneroster";
 
 type Preview = NonNullable<ParsedFileSet["csv"]>;
 

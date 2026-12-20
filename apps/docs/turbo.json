@@ -12,10 +12,10 @@
         "$TURBO_ROOT$/packages/oneroster-generator/typedoc*",
         "$TURBO_ROOT$/packages/oneroster-generator/tsconfig.json",
         "$TURBO_ROOT$/packages/oneroster-generator/package.json",
-        "$TURBO_ROOT$/packages/oneroster-ts/src/**",
-        "$TURBO_ROOT$/packages/oneroster-ts/typedoc*",
-        "$TURBO_ROOT$/packages/oneroster-ts/tsconfig.json",
-        "$TURBO_ROOT$/packages/oneroster-ts/package.json"
+        "$TURBO_ROOT$/packages/oneroster/src/**",
+        "$TURBO_ROOT$/packages/oneroster/typedoc*",
+        "$TURBO_ROOT$/packages/oneroster/tsconfig.json",
+        "$TURBO_ROOT$/packages/oneroster/package.json"
       ]
     }
   }

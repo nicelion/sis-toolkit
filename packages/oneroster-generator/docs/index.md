@@ -12,7 +12,7 @@ Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records fo
 
 1. `resolveConfig` checks a district configuration and shows the settings each school inherits. This optional preview creates no records.
 2. `generateFileSet` creates and validates linked records in memory. With the same settings, seed and package versions, you get the same records.
-3. `createOneRoster` from `@nicelion/oneroster-ts` gives you the CSV writer and parser. The writer produces ZIP bytes. Your application decides where to save them.
+3. `createOneRoster` from `@nicelion/oneroster` gives you the CSV writer and parser. The writer produces ZIP bytes. Your application decides where to save them.
 
 Check `valid` before reading `data` at each step. Inspect `diagnostics` for errors and warnings. If a test only needs records, stop after generation and use `roster.data.files`. For a district that changes over time, start with `createDistrict` and save its snapshot.
 
@@ -25,7 +25,7 @@ To see how a roster changes over time, [export the same simulation in bulk and d
 This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.
 
 ```sh
-pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster-ts
+pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster
 ```
 
 **Working from this repository?** Run `pnpm install` and `pnpm build` at the workspace root, then `cd packages/oneroster-generator`. You can skip typing out the files in steps 2 and 3 by running these commands in that package directory.
@@ -65,7 +65,7 @@ Save the following as `generate.mts` beside `district.json`. Run it from that di
 ```ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 const config = JSON.parse(readFileSync("district.json", "utf8"));
 const plan = resolveConfig(config);
@@ -115,7 +115,7 @@ Use [generateBaseline](./api/functions/generateBaseline.md) for a single immutab
 
 ```ts
 import { createDistrict, openDistrict } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 const district = createDistrict({ schools: [{ name: "East", sourcedId: "001" }] });
 if (!district.valid) throw Error(JSON.stringify(district.diagnostics));
@@ -134,7 +134,7 @@ Pass a successful parse or an authored file set to [importBaseline](./api/functi
 
 ```ts
 import { importBaseline, openDistrict } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 function resume(bytes: Uint8Array) {
   const parsed = createOneRoster({ version: "1.2" }).parse(bytes);
@@ -373,7 +373,7 @@ Open `export-simulation.mts` to follow the steps below. The script runs the simu
 ```ts
 import { readFileSync, writeFileSync } from "node:fs";
 import { generateDelta, runSimulation } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 const simulation = JSON.parse(readFileSync("simulation.json", "utf8"));
 const run = runSimulation(simulation);
@@ -438,7 +438,7 @@ Use [generateDelta](./api/functions/generateDelta.md) for two saved snapshots or
 
 ```ts
 import { generateDelta, type Snapshot } from "@nicelion/oneroster-generator";
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 
 function exportChanges(previous: Snapshot, current: Snapshot) {
   const delta = generateDelta(previous, current);
@@ -457,7 +457,7 @@ Identical, reverted and newly added then removed rows contribute nothing. An omi
 Generate a baseline and a second file set using identical district settings. Supply the baseline as a receiver snapshot so references to omitted classes and schools can resolve.
 
 ```ts
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { generateFileSet } from "@nicelion/oneroster-generator";
 
 const settings = { seed: 17, defaults: { counts: { students: 5 } } };
@@ -484,7 +484,7 @@ Generated deltas include **every generated row in the selected files**, marked `
 Use [`createInvalidExport`](./api/functions/createInvalidExport.md) only for tests. Start with the named CSVs or ZIP bytes returned by a successful binding write. The generator checks that exchange, changes a separate copy of its serialized cells, and parses the new artifact with the same reference policy.
 
 ```ts
-import { createOneRoster } from "@nicelion/oneroster-ts";
+import { createOneRoster } from "@nicelion/oneroster";
 import { createInvalidExport } from "@nicelion/oneroster-generator";
 
 const binding = createOneRoster({ version: "1.2" });
