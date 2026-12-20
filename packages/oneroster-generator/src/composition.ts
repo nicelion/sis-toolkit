@@ -5,14 +5,15 @@ import type { StudentPosition } from "./grouping.js";
 /** Reserve a fraction of new adults for a second family with the same relationship.
  * Delay availability until the family is complete so two parents cannot become one. */
 export function familyComposer(allocateAdult: (schoolIndex: number) => string,
-  settings: FamilySettings, random: Faker, overlap: Faker) {
+  settings: FamilySettings, random: Faker, overlap: Faker, staff: string[]) {
   const available = new Map<string, string[]>();
   return (id: string, students: StudentPosition[]) => {
     const pending: [string, string][] = [];
     const family = composeFamily(id, students, settings, random, (schoolIndex, label) => {
       const reused = available.get(label)?.pop();
       if (reused) return reused;
-      const adult = allocateAdult(schoolIndex);
+      const parent = resolveFamilyRole({ relationship: label, guardian: true }, settings.relationshipRoles) === "parent";
+      const adult = (parent ? staff.pop() : undefined) ?? allocateAdult(schoolIndex);
       if (overlap.datatype.boolean(settings.overlappingAdults ?? 0.03)) pending.push([label, adult]);
       return adult;
     });

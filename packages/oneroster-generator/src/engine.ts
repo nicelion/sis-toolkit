@@ -328,8 +328,9 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     }
     const surnameSource = nameStream(14);
     const assigned = new Set<string>();
-    const primary = new Set<string>();
-    const composeFamily = familyComposer(allocateAdult, plan.families, nameStream(20), nameStream(21));
+    const staff = roles.filter(row => row.role === "teacher" || row.role === "siteAdministrator");
+    const primary = new Set(staff
+      .map(row => JSON.stringify([row.userSourcedId, row.orgSourcedId])));
     const schoolByStudent = new Map(positions.map(student => [student.studentId, student.schoolIndex]));
     const districtFamilies = explicitFamilies(plan.families);
     const reserved = new Set(districtFamilies.flatMap(family => family.studentIds));
@@ -341,6 +342,12 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
         allocateAdult(child ? schoolByStudent.get(child)! : fixture.students[0]!.schoolIndex, { ...adult, index: 0 });
       }
     }
+    // Sample once per staff member. Reserved contacts keep only their explicit links.
+    const reservedAdults = new Set(districtFamilies.flatMap(family => family.adultIds));
+    const sample = nameStream(22);
+    const candidates = sample.helpers.shuffle(staff.map(row => row.userSourcedId)
+      .filter(id => !reservedAdults.has(id) && sample.datatype.boolean(plan.families!.staffParents ?? 0.15)));
+    const composeFamily = familyComposer(allocateAdult, plan.families, nameStream(20), nameStream(21), candidates);
     const remaining = positions.filter(position => !reserved.has(position.studentId));
     let ordinal = 0;
     for (const { group, deviations } of groupStudents(remaining, plan.families, nameStream(13))) {

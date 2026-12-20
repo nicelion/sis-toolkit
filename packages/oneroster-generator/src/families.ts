@@ -27,6 +27,7 @@ export const familySettings = z.strictObject({
   compositionWeights: z.partialRecord(composition, z.number().nonnegative())
     .refine(weights => Object.values(weights).some(weight => weight > 0), "Expected a positive composition weight").optional(),
   studentsWithoutContacts: probability.optional(),
+  staffParents: probability.optional(),
   overlappingAdults: probability.optional(),
   relationshipRoles: z.record(z.string().trim().min(1), role).optional()
 });
