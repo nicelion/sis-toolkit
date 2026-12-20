@@ -8,6 +8,7 @@ const positive = (values: Record<string, number | undefined>) => Object.values(v
 export const groupingSettings = z.strictObject({
   familySizeWeights: z.partialRecord(z.enum(["1", "2", "3", "4", "5+"]), weight).refine(positive, "Include a positive weight").optional(),
   gradeGapWeights: z.partialRecord(z.enum(["0", "1", "2", "3", "4", "5-6", "7+"]), weight).refine(positive, "Include a positive weight").optional(),
+  existingFamilyProbability: z.number().min(0).max(1).optional(),
   sameSchoolProbability: z.number().min(0).max(1).optional(),
   sharedSurnameProbability: z.number().min(0).max(1).optional(),
   hyphenatedSurnameProbability: z.number().min(0).max(1).optional(),
@@ -15,6 +16,7 @@ export const groupingSettings = z.strictObject({
 export const groupingDefaults = {
   familySizeWeights: { 1: 50, 2: 32, 3: 13, 4: 4, "5+": 1 },
   gradeGapWeights: { 0: 3, 1: 15, 2: 30, 3: 25, 4: 15, "5-6": 8, "7+": 4 },
+  existingFamilyProbability: 0.2,
   sameSchoolProbability: 0.95,
   sharedSurnameProbability: 0.95,
   hyphenatedSurnameProbability: 0.03,

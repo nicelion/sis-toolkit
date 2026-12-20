@@ -118,7 +118,10 @@ function execute(context: OperationContext, operation: Operation) {
         const path = "operations[" + context.index + "]" + (diagnostic.path ? "." + diagnostic.path : "");
         context.diagnostics.push({ ...diagnostic, operationIndex: context.index, path });
       }
-      if (result.valid) context.draft.roster = result.data.roster;
+      if (result.valid) {
+        context.draft.roster = result.data.roster;
+        if (result.data.families) context.draft.families = result.data.families;
+      }
       return;
     }
     case "delete": return deleteRecord(context, operation);
