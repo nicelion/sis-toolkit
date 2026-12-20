@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import FamilyConnections from './FamilyConnections.svelte';
 	import Directory from './Directory.svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -186,6 +187,13 @@
 							</p>
 						</div>
 					{/each}
+					{#if browser.connections}<FamilyConnections
+							connections={browser.connections}
+							{id}
+							{query}
+						/>{/if}
+				{:else if browser.connections}
+					<FamilyConnections connections={browser.connections} {id} {query} />
 				{:else}
 					<h2 class="text-xl font-semibold">{active.label}</h2>
 					<Directory

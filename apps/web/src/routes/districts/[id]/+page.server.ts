@@ -51,7 +51,13 @@ export const load: PageServerLoad = ({ params, url }) => {
 				})),
 				revision: source?.revision,
 				browser:
-					source && browseRoster(source.dataset, url.searchParams, source.snapshot.effectiveDate)
+					source &&
+					browseRoster(
+						source.dataset,
+						url.searchParams,
+						source.snapshot.effectiveDate,
+						source.snapshot
+					)
 			}
 		};
 	}

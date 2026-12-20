@@ -1,9 +1,15 @@
-import { activeOn } from '@nicelion/oneroster-generator';
+import { adultRows, familyConnections } from './adults';
+import { activeOn, type Snapshot } from '@nicelion/oneroster-generator';
 import { browseDirectory, countRows } from './directory';
 import { isCalendarDate } from '#lib/calendar-date.js';
 import type { Roster } from '#lib/roster.js';
 
-export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDate?: string) {
+export function browseRoster(
+	roster: Roster,
+	query: URLSearchParams,
+	effectiveDate?: string,
+	snapshot?: Snapshot
+) {
 	const schools = roster.orgs.filter((row) => row.type === 'school');
 	const school = schools.find((row) => row.sourcedId === query.get('scope'));
 	const firstTerm = roster.academicSessions
@@ -13,7 +19,8 @@ export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDa
 	const requested = query.get('asOf');
 	const asOf = requested && isCalendarDate(requested) ? requested : (effectiveDate ?? firstTerm);
 	const directories = [
-		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) }
+		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) },
+		{ key: 'adults', label: 'Parents & Guardians', rows: adultRows(roster, schools, asOf) }
 	];
 	const counts = directories.map(({ key, label, rows }) => countRows(key, label, rows));
 	const key = query.get('directory');
@@ -23,7 +30,18 @@ export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDa
 		key === 'students' && query.has('record')
 			? studentProfile(roster, query.get('record')!, schools, asOf)
 			: undefined;
-	return { schools, school, asOf, counts, directory, student };
+	const connections =
+		(student || key === 'adults') && query.has('record')
+			? familyConnections(
+					roster,
+					snapshot?.families ?? [],
+					query.get('record')!,
+					key === 'adults',
+					asOf,
+					school?.sourcedId
+				)
+			: undefined;
+	return { schools, school, asOf, counts, directory, student, connections };
 }
 
 function studentProfile(roster: Roster, id: string, schools: Roster['orgs'], asOf: string) {
