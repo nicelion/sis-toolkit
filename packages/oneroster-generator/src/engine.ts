@@ -1,3 +1,4 @@
+import { explicitFamilies } from "./explicit.js";
 import type { Family } from "./families.js";
 import { assignSurnames, groupStudents } from "./grouping.js";
 import { familyComposer } from "./composition.js";
@@ -314,12 +315,13 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       studentId: user.sourcedId, schoolIndex, grade: user.grades![0]!
     })));
     const people = new Map(users.map(user => [user.sourcedId, user]));
-    function allocateAdult(schoolIndex: number) {
-      const id = allocate("parent", `${prefixes.parent}-${++parentOrdinal}`, schoolIndex);
-      const user = createUser(parentNames, { pendingAddresses,
+    function allocateAdult(schoolIndex: number, override?: Override) {
+      const id = override?.sourcedId ?? allocate("parent", `${prefixes.parent}-${++parentOrdinal}`, schoolIndex);
+      const user = createUser(parentNames, { pendingAddresses, override,
         id, schoolIndex, role: "parent", address, orgId: schools[schoolIndex]!.sourcedId,
         status, dateLastModified, grade: "", agentSourcedIds: []
       });
+      if (override?.familyName) reservedNames.add(id);
       users.push(user);
       people.set(id, user);
       return id;
@@ -328,12 +330,28 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     const assigned = new Set<string>();
     const primary = new Set<string>();
     const composeFamily = familyComposer(allocateAdult, plan.families, nameStream(20), nameStream(21));
-    for (const [index, { group, deviations }] of groupStudents(positions, plan.families, nameStream(13)).entries()) {
-      const family = composeFamily(`family-${index + 1}`, group);
+    const schoolByStudent = new Map(positions.map(student => [student.studentId, student.schoolIndex]));
+    const districtFamilies = explicitFamilies(plan.families);
+    const reserved = new Set(districtFamilies.flatMap(family => family.studentIds));
+    const familyIds = new Set(districtFamilies.map(family => family.id));
+    for (const fixture of plan.families.explicit ?? []) {
+      for (const adult of fixture.adults) {
+        if ("ref" in adult) continue;
+        const child = fixture.relationships.find(link => link.adultId === adult.sourcedId)?.studentId;
+        allocateAdult(child ? schoolByStudent.get(child)! : fixture.students[0]!.schoolIndex, { ...adult, index: 0 });
+      }
+    }
+    const remaining = positions.filter(position => !reserved.has(position.studentId));
+    let ordinal = 0;
+    for (const { group, deviations } of groupStudents(remaining, plan.families, nameStream(13))) {
+      do { ordinal++; } while (familyIds.has(`family-${ordinal}`));
+      const family = composeFamily(`family-${ordinal}`, group);
       if (deviations.length) family.deviations = deviations;
+      districtFamilies.push(family);
+    }
+    for (const family of districtFamilies) {
       assignSurnames(family, people, reservedNames, plan.families, surnameSource);
       families.push(family);
-      const schoolByStudent = new Map(group.map(student => [student.studentId, student.schoolIndex]));
       for (const { studentId, adultId, role } of family.relationships) {
         people.get(studentId)!.agentSourcedIds!.push(adultId);
         people.get(adultId)!.agentSourcedIds!.push(studentId);

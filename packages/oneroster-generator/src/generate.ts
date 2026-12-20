@@ -96,6 +96,9 @@ export function generateRoster(input: FileSetConfig, options: GenerationOptions 
   try {
     for (const [index, plan] of plans.entries()) {
       if (plan.district?.sourcedId) ids.reserve("district", plan.district.sourcedId, location(index) + "district.sourcedId");
+      plan.families?.explicit?.forEach((family, i) => family.adults.forEach((adult, j) => {
+        if ("sourcedId" in adult) ids.reserve("parent", adult.sourcedId, location(index) + `families.explicit[${i}].adults[${j}].sourcedId`);
+      }));
       plan.schools.forEach((school, i) => {
         for (const [group, overrides] of Object.entries(school.overrides ?? {})) {
           overrides?.forEach(({ sourcedId, email, username }, j) => {
