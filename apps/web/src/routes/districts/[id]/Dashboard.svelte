@@ -1,5 +1,7 @@
 <script lang="ts">
+	import Offering from './Offering.svelte';
 	import { page } from '$app/state';
+	import FamilyConnections from './FamilyConnections.svelte';
 	import Directory from './Directory.svelte';
 	import StaffProfile from './StaffProfile.svelte';
 	import { resolve } from '$app/paths';
@@ -187,6 +189,15 @@
 							</p>
 						</div>
 					{/each}
+					{#if browser.connections}<FamilyConnections
+							connections={browser.connections}
+							{id}
+							{query}
+						/>{/if}
+				{:else if browser.connections}
+					<FamilyConnections connections={browser.connections} {id} {query} />
+				{:else if browser.course || browser.section}
+					<Offering {browser} {query} />
 				{:else if browser.staff}
 					<StaffProfile staff={browser.staff} {id} {selection} />
 				{:else}

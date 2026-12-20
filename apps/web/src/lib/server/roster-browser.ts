@@ -1,5 +1,7 @@
+import { adultRows, familyConnections } from './adults';
+import { browseOfferings } from './offerings';
+import { activeOn, type Snapshot } from '@nicelion/oneroster-generator';
 import { staffRows, staffProfile } from './staff';
-import { activeOn } from '@nicelion/oneroster-generator';
 import { browseDirectory, countRows } from './directory';
 import { isCalendarDate } from '#lib/calendar-date.js';
 import type { Roster } from '#lib/roster.js';
@@ -8,6 +10,7 @@ export function browseRoster(
 	roster: Roster,
 	query: URLSearchParams,
 	effectiveDate?: string,
+	snapshot?: Snapshot,
 	pagination: 'page' | 'all' = 'page'
 ) {
 	const schools = roster.orgs.filter((row) => row.type === 'school');
@@ -18,8 +21,12 @@ export function browseRoster(
 		.sort()[0];
 	const requested = query.get('asOf');
 	const asOf = requested && isCalendarDate(requested) ? requested : (effectiveDate ?? firstTerm);
+	const { courseRows, sectionRows, course, section } = browseOfferings(roster, query, snapshot);
 	const directories = [
 		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) },
+		{ key: 'adults', label: 'Parents & Guardians', rows: adultRows(roster, schools, asOf) },
+		{ key: 'courses', label: 'Courses', rows: courseRows },
+		{ key: 'sections', label: 'Sections', rows: sectionRows },
 		{ key: 'staff', label: 'Staff', rows: staffRows(roster, asOf) }
 	];
 	const counts = directories.map(({ key, label, rows }) => countRows(key, label, rows));
@@ -31,11 +38,22 @@ export function browseRoster(
 		key === 'students' && query.has('record')
 			? studentProfile(roster, query.get('record')!, schools, asOf)
 			: undefined;
+	const connections =
+		(student || key === 'adults') && query.has('record')
+			? familyConnections(
+					roster,
+					snapshot?.families ?? [],
+					query.get('record')!,
+					key === 'adults',
+					asOf,
+					school?.sourcedId
+				)
+			: undefined;
 	const staff =
 		key === 'staff' && query.has('record')
 			? staffProfile(roster, query.get('record')!, asOf, school?.sourcedId)
 			: undefined;
-	return { schools, school, asOf, counts, directory, student, staff };
+	return { schools, school, asOf, counts, directory, student, connections, staff, course, section };
 }
 
 function studentProfile(roster: Roster, id: string, schools: Roster['orgs'], asOf: string) {

@@ -14,6 +14,7 @@ export const GET: RequestHandler = ({ params, url }) => {
 		source.dataset,
 		query,
 		source.snapshot.effectiveDate,
+		source.snapshot,
 		'all'
 	);
 	if (!directory || (query.has('scope') && !school)) error(404, 'Directory not found.');

@@ -24,6 +24,7 @@ test('downloads only visible columns of dated school matches as spreadsheet-safe
 				roster,
 				new URLSearchParams({ directory: 'students', scope, q: 'emma', asOf: date }),
 				undefined,
+				undefined,
 				'all'
 			).directory!
 		);
