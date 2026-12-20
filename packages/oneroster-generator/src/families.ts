@@ -1,3 +1,4 @@
+import { groupingSettings } from "./grouping.js";
 import { z } from "zod";
 
 export const defaultCompositionWeights = {
@@ -8,6 +9,7 @@ const composition = z.enum(Object.keys(defaultCompositionWeights) as (keyof type
 const role = z.enum(["parent", "guardian", "relative"]);
 const probability = z.number().min(0).max(1);
 export const familySettings = z.strictObject({
+  ...groupingSettings.shape,
   mode: z.enum(["realistic", "fixed", "none"]),
   compositionWeights: z.partialRecord(composition, z.number().nonnegative())
     .refine(weights => Object.values(weights).some(weight => weight > 0), "Expected a positive composition weight").optional(),
@@ -24,6 +26,7 @@ const relationship = z.strictObject({
   guardian: z.boolean(), role
 });
 export const family = z.strictObject({
+  deviations: z.array(z.enum(["familySize", "gradeGap", "school"])).optional(),
   id, composition,
   studentIds: z.array(id), adultIds: z.array(id), relationships: z.array(relationship)
 });
