@@ -33,7 +33,7 @@ const config: Config = {
       title: "SIS Toolkit",
       items: [
         {
-          href: "https://github.com/nicelion/oneroster-ts",
+          href: "https://github.com/nicelion/sis-toolkit",
           label: "GitHub",
           position: "right",
         },

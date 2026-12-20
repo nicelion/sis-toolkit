@@ -1,6 +1,6 @@
 # GitHub issue tracker
 
-Issues and specs live in GitHub Issues for `nicelion/oneroster-ts`. Use `gh` from this checkout. Before creating the first issue in a session, verify the target with `gh repo view --json nameWithOwner`.
+Issues and specs live in GitHub Issues for `nicelion/sis-toolkit`. Use `gh` from this checkout. Before creating the first issue in a session, verify the target with `gh repo view --json nameWithOwner`.
 
 ## Ticket operations
 

@@ -25,7 +25,7 @@ Build a local web app that simulates a district publishing synthetic rosters to 
 
 ### Issue tracker
 
-Track issues and specs in GitHub Issues for `nicelion/oneroster-ts`. See `docs/agents/issue-tracker.md` for ticket operations.
+Track issues and specs in GitHub Issues for `nicelion/sis-toolkit`. See `docs/agents/issue-tracker.md` for ticket operations.
 
 ### Triage labels
 
