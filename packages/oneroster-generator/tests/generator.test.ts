@@ -188,3 +188,27 @@ it("omits files with no records for an empty school", () => {
   expect(binding.validate(roster).diagnostics).toEqual([]);
   expect(Object.keys(roster.files).sort()).toEqual(["academicSessions.csv", "orgs.csv"]);
 });
+
+it("keeps students, staff and academic assignments stable across fixed parent counts", () => {
+  function population(parentsPerStudent: number) {
+    const settings = {
+      seed: 79, defaults: { counts: { ...counts, students: 4, parentsPerStudent } },
+      schools: [{ overrides: { students: [{ index: 1, givenName: "Emma" }] } }, {}]
+    };
+    const result = generateFileSet(settings);
+    if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
+    expect(generateFileSet(settings)).toEqual(result);
+    const files = result.data.files;
+    const users = files["users.csv"]!.rows;
+    const students = users.filter(user => user.sourcedId.startsWith("student-"));
+    expect(students[1]!.givenName).toBe("Emma");
+    for (const student of students) expect(student.agentSourcedIds).toHaveLength(parentsPerStudent);
+    return {
+      students: students.map(({ sourcedId, givenName, grades, primaryOrgSourcedId }) =>
+        ({ sourcedId, givenName, grades, primaryOrgSourcedId })),
+      staff: users.filter(user => /^(teacher|admin)-/.test(user.sourcedId)),
+      classes: files["classes.csv"], enrollments: files["enrollments.csv"]
+    };
+  }
+  expect(population(3)).toEqual(population(0));
+});

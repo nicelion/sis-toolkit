@@ -90,7 +90,9 @@ export function generateFileSet(input: FileSetConfig = {}, options: GenerationOp
       if (plan.district?.sourcedId) ids.reserve("district", plan.district.sourcedId, location(index) + "district.sourcedId");
       plan.schools.forEach((school, i) => {
         for (const [group, overrides] of Object.entries(school.overrides ?? {})) {
-          overrides?.forEach(({ sourcedId }, j) => {
+          overrides?.forEach(({ sourcedId, email, username }, j) => {
+            if (email) addresses.email.reserveOverride(email);
+            if (username) addresses.username.reserveOverride(username);
             if (sourcedId) ids.reserve("student", sourcedId, location(index) + `schools[${i}].overrides.${group}[${j}].sourcedId`);
           });
         }
