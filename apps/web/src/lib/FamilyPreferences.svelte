@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { resolveConfig } from '@nicelion/oneroster-generator';
-	import { familyPreferences, parseOverrides, type DistrictProfile } from './district-profile';
+	import {
+		familyPreferences,
+		mergeFamilyPreferences,
+		type DistrictProfile
+	} from './district-profile';
 	let { initial }: { initial: DistrictProfile['familyOptions'] } = $props();
 	const options = untrack(() => initial ?? {});
 	const keys = Object.keys(familyPreferences) as (keyof typeof familyPreferences)[];
@@ -22,20 +26,12 @@
 	let defaults = $derived(resolveConfig({ families: { mode: 'realistic', preset } }));
 	let resolved = $derived.by(() => {
 		try {
-			const custom = parseOverrides(overrides);
-			const supplied = Object.fromEntries(
-				Object.entries(preferences).filter(([, value]) => value !== undefined)
-			);
-			const families = {
-				...custom,
-				...supplied,
-				mode: 'realistic',
-				preset,
-				metadata: ids || relationships ? { ids, relationships } : custom.metadata
-			};
+			const families = mergeFamilyPreferences(overrides, preset, preferences, ids, relationships);
 			// Reservations need the submitted schools and staff. Validate those on save.
-			const preview = resolveConfig({ families: { ...families, explicit: undefined } });
-			if (preview.valid) return { ...preview.data.families, explicit: custom.explicit };
+			const preview = resolveConfig({
+				families: { ...families, mode: 'realistic', explicit: undefined }
+			});
+			if (preview.valid) return { ...preview.data.families, explicit: families.explicit };
 		} catch {
 			return;
 		}

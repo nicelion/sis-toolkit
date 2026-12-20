@@ -62,7 +62,7 @@ Selected household pattern.
 
 #### deviations?
 
-> `optional` **deviations?**: (`"familySize"` \| `"gradeGap"` \| `"school"`)[]
+> `optional` **deviations?**: (`"composition"` \| `"familySize"` \| `"gradeGap"` \| `"school"`)[]
 
 Preferences that could not be satisfied during grouping.
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { createOneRoster } from "@nicelion/oneroster";
-import { createDistrict, resolveFamilyRole, type FamilySettings, type Result } from "../src/index.js";
+import { createDistrict, familyReport, resolveFamilyRole, type FamilySettings, type Result } from "../src/index.js";
 
 function unwrap<T>(result: Result<T>): T {
   if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
@@ -78,4 +78,12 @@ it("includes same-sex and adoptive parents in seeded two-parent families", () =>
     .filter(pair => pair.studentId === family.studentIds[0]).map(pair => pair.relationship));
   expect(labels.flat()).toContain("adoptiveParent");
   expect(labels.some(([a, b]) => a === b && (a === "mother" || a === "father"))).toBe(true);
+});
+
+it("redistributes composition weights within the adult limit and reports forced fallback", () => {
+  const mixed = baseline({ maxAdults: 1, compositionWeights: { singleParent: 1, twoSharedParents: 999 } });
+  expect(mixed.families![0]!.composition).toBe("singleParent");
+  const forced = baseline({ maxAdults: 1, compositionWeights: { twoSharedParents: 1 } });
+  expect(forced.families![0]!.composition).toBe("singleParent");
+  expect(familyReport(forced).notes.join(" ")).toContain("adult limit");
 });

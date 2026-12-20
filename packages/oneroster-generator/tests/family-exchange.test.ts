@@ -1,3 +1,6 @@
+import sarah from "../examples/sarah.json" with { type: "json" };
+import { generateStudents, type DistrictConfig } from "../src/index.js";
+
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
@@ -57,7 +60,7 @@ it("imports only supplied family boundaries, leaving unspecified details unknown
       expect(restored.adultIds).toEqual(family.adultIds);
       expect(new Set(restored.studentIds)).toEqual(new Set(family.studentIds));
       expect(restored.relationships).toEqual(restored.studentIds.map(studentId => ({
-        studentId, adultId: family.adultIds[0], ...(metadata.relationships ? { relationship: "parent" } : {})
+        studentId, adultId: family.adultIds[0], role: "parent", ...(metadata.relationships ? { relationship: "parent" } : {})
       })));
     }
   }
@@ -113,4 +116,65 @@ it("rejects a saved roster whose relationship label contradicts the family", () 
   delete saved.revisionId;
   saved.revisionId = createHash("sha256").update(JSON.stringify(saved)).digest("hex");
   expect(openDistrict(saved)).toMatchObject({ valid: false, diagnostics: [{ path: "families" }] });
+});
+
+const date = { effectiveDate: "2025-10-01", modifiedAt: "2025-10-01T12:00:00.000Z" };
+function importedSarah(metadata: FamilySettings["metadata"]) {
+  const config = structuredClone(sarah) as DistrictConfig;
+  config.families!.metadata = metadata;
+  return unwrap(openDistrict(unwrap(importBaseline(roundTrip(unwrap(createDistrict(config)).current.roster), {}))));
+}
+
+it("repairs supplied labels and ends the last school responsibility after ZIP import", () => {
+  const district = importedSarah({ relationships: true, ids: true });
+  const after = unwrap(district.apply({ ...date, operations: [
+    { kind: "remove-family-link", studentId: "noah", adultId: "sarah" }
+  ] }));
+  const parsed = roundTrip(after.roster);
+  expect(parsed.files["users.csv"]!.rows.find(row => row.sourcedId === "noah")![labels]).toBe("{}");
+  expect(parsed.files["roles.csv"]!.rows.find(row => row.role === "guardian")!.endDate).toBe(date.effectiveDate);
+  expect(importBaseline(parsed, { families: { staffParents: 0 } }).valid).toBe(true);
+});
+
+it("uses the first imported sibling's known contacts and rejects an ambiguous template", () => {
+  const scenario = { ...date, operations: [generateStudents({ school: "lincoln", count: 1,
+    family: { strategy: "existing", familyId: "lee" }, overrides: [{ index: 0, sourcedId: "new" }] })] };
+  const after = unwrap(importedSarah({ ids: true, relationships: true }).apply(scenario));
+  expect(after.families![0]!.relationships.find(row => row.studentId === "new")).toEqual({
+    studentId: "new", adultId: "sarah", relationship: "mother", role: "parent"
+  });
+  const district = importedSarah({ ids: true });
+  expect(district.apply(scenario).valid).toBe(false);
+  expect(district.apply({ ...date, operations: [{ kind: "remove-family-link", studentId: "emma", adultId: "sarah" }] }).valid).toBe(false);
+});
+
+it("assigns the first known primary family explicitly while leaving unrelated contacts unspecified", () => {
+  const district = importedSarah({});
+  const after = unwrap(district.apply({ ...date, operations: [
+    { kind: "set-family-link", familyId: "known", studentId: "emma", adultId: "sarah", relationship: "mother", guardian: true },
+    { kind: "link-sibling", studentId: "mia", siblingId: "emma" }
+  ] }));
+  expect(after.families).toEqual([{ id: "known", studentIds: ["emma", "mia"], adultIds: ["sarah"],
+    relationships: [{ studentId: "emma", adultId: "sarah", relationship: "mother", guardian: true, role: "parent" }] }]);
+  expect(after.roster.files["users.csv"]!.rows.find(row => row.sourcedId === "noah")!.agentSourcedIds).toEqual(["sarah"]);
+});
+
+it("preserves supplied extensions on new contacts when the district is exported and opened again", () => {
+  const district = importedSarah({ ids: true, relationships: true });
+  const after = unwrap(district.apply({ ...date, operations: [
+    generateStudents({ school: "lincoln", count: 1, family: { strategy: "existing", familyId: "lee" },
+      overrides: [{ index: 0, sourcedId: "new" }] })
+  ] }));
+  const restored = unwrap(importBaseline(roundTrip(after.roster), {}));
+  expect(restored.families![0]!.relationships).toContainEqual(expect.objectContaining({
+    studentId: "new", adultId: "sarah", relationship: "mother"
+  }));
+});
+
+it("requires a role choice before transferring a student with ambiguous imported links", () => {
+  const district = importedSarah({ ids: true });
+  const result = district.apply({ ...date, operations: [
+    { kind: "school-transfer", userId: "emma", sourceSchoolId: "lincoln", destinationSchoolId: "washington" }
+  ] });
+  expect(result).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: "ambiguous_family_role" })] });
 });

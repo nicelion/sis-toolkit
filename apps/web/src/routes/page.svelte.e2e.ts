@@ -455,6 +455,7 @@ test('downloads a two-school baseline and exports dated arrivals and rollover as
 }) => {
 	await page.goto('/districts/new');
 	await page.getByLabel('District name').fill('Maple Ridge Schools');
+	await page.getByLabel('Family contacts').selectOption('fixed');
 	await page.getByLabel('District abbreviation').fill('maple');
 	await page.getByLabel('School name').fill('Maple Elementary');
 	await page.getByLabel('School abbreviation').fill('elementary');

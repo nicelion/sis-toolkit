@@ -10,7 +10,8 @@ sidebar_label: "FamilyChange"
 
 Edit a family using existing user IDs. Use `set-family-link` to add or update
 one adult's relationship to one active student. Supply relationship and
-guardian, plus a role override for an unmapped custom label.
+guardian and, for an unassigned student, a new or existing familyId.
+Supply a role override for an unmapped custom label.
 To replace a guardian, combine `remove-family-link` and `set-family-link`
 in one scenario. Removing a link leaves adult membership intact.
 `link-sibling` moves studentId to siblingId's primary family with their own

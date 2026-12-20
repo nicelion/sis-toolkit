@@ -153,12 +153,15 @@ const district = z.strictObject({
 export const generationSettings = district.pick({
   seed: true, calendar: true, idFormats: true, idPrefixes: true, defaults: true
 }).extend({
+  families: familySettings.omit({ explicit: true }).partial().optional(),
   district: identity.pick({ abbreviation: true }).optional(),
   schools: z.record(text, school.omit({ name: true, sourcedId: true, overrides: true })).optional()
 });
 
 /** Future generation conventions, with school overrides keyed by saved sourced ID. */
 export type GenerationSettings = Pick<DistrictConfig, "seed" | "calendar" | "idFormats" | "idPrefixes" | "defaults"> & {
+  /** Future family preferences without baseline reservations. */
+  families?: Partial<Omit<FamilySettings, "explicit">>;
   /** District abbreviation for generated usernames, addresses, and IDs. */
   district?: Pick<NonNullable<DistrictConfig["district"]>, "abbreviation">;
   /** Overrides indexed by exact school sourced ID. */

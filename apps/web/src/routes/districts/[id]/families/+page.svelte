@@ -305,6 +305,11 @@
 						{#if !form.preview.changes.length}<p class="text-sm text-slate-600">
 								No exported rows change.
 							</p>{/if}
+					{:else}
+						<p class="mt-3 text-sm">
+							The new student shares {family.students[0]?.name}’s surname and contacts, including
+							their relationship labels and guardianship settings.
+						</p>
 					{/if}
 					<ScenarioChanges changes={form.preview.changes} />
 					<form method="POST" class="mt-4 flex gap-3">

@@ -579,7 +579,9 @@ const district = createDistrict({
 - `relationships` adds `metadata.familyRelationships` to students. The JSON object maps linked adult IDs to known labels, for example `{"parent-1":"mother"}`.
 - `ids` adds `metadata.familyIds` to family members. The JSON array holds one primary family ID for a student and can hold several IDs for an adult.
 
-`importBaseline` preserves links and supplied metadata. It groups users only by explicit family IDs. Labels without memberships remain on the student row. Composition, guardianship and per-child role overrides are unknown on import. Save the snapshot to retain those details.
+`importBaseline` preserves links and supplied metadata. It groups users only by explicit family IDs. Labels without memberships remain on the student row. A single school responsibility or a matching role and unambiguous label can identify a link’s role. Composition and guardianship remain unknown. Resolve ambiguous roles with `set-family-link` before changing attendance, removing the link or using that student as the template for an arrival. Save the snapshot to retain precise details.
+
+For a student without membership, supply a new or existing `familyId` on `set-family-link`, or use `link-sibling` to join a known sibling’s family. Neither operation copies other children’s links. Family preferences can also be supplied to `importBaseline` or patched with a dated `settings` operation. Explicit reservations apply only during baseline generation.
 
 ## Enroll siblings
 
