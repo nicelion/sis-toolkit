@@ -1,7 +1,13 @@
+import type { Assignment } from './enrollments';
 import type { Snapshot } from '@nicelion/oneroster-generator';
 import type { Roster } from '#lib/roster.js';
 
-export function browseOfferings(roster: Roster, query: URLSearchParams, snapshot?: Snapshot) {
+export function browseOfferings(
+	roster: Roster,
+	query: URLSearchParams,
+	items: Assignment[],
+	snapshot?: Snapshot
+) {
 	const schools = new Map(roster.orgs.map((row) => [row.sourcedId, row.name]));
 	const terms = new Map(roster.academicSessions.map((row) => [row.sourcedId, row.title]));
 	const courses = new Map(roster.courses.map((row) => [row.sourcedId, row.title]));
@@ -30,18 +36,55 @@ export function browseOfferings(roster: Roster, query: URLSearchParams, snapshot
 			}
 		};
 	});
+	const bySection = new Map<string, Assignment[]>();
+	for (const item of items) {
+		const members = bySection.get(item.row.classSourcedId) ?? [];
+		members.push(item);
+		bySection.set(item.row.classSourcedId, members);
+	}
+	const q = query.get('q')?.trim().toLowerCase();
+	const personFields = (item: Assignment) => [
+		item.name,
+		item.email,
+		item.row.userSourcedId,
+		item.row.sourcedId
+	];
 	const sectionRows = roster.classes.map((row) => {
+		const members = bySection.get(row.sourcedId) ?? [];
+		const students = new Set(
+			members
+				.filter((item) => item.row.role === 'student' && item.status === 'Current')
+				.map((item) => item.row.userSourcedId)
+		);
+		const teachers = members.filter((item) => item.row.role === 'teacher');
 		const term = row.termSourcedIds.map(termName);
 		return {
 			id: row.sourcedId,
 			schools: [row.schoolSourcedId],
 			filters: { grade: row.grades ?? [], term },
+			links: { Assignments: { directory: 'enrollments', sectionId: row.sourcedId } },
+			search: [
+				row.title,
+				row.courseSourcedId,
+				courses.get(row.courseSourcedId) ?? '',
+				...members.flatMap(personFields)
+			],
 			values: {
 				Section: row.title,
 				Course: courses.get(row.courseSourcedId) ?? row.courseSourcedId,
 				School: schools.get(row.schoolSourcedId) ?? row.schoolSourcedId,
 				Grades: row.grades?.join(', ') ?? '',
 				Terms: term.join(', '),
+				Teachers: teachers
+					.map(
+						(item) =>
+							item.name +
+							(item.row.primary ? ' (primary)' : '') +
+							(item.status === 'Current' ? '' : ' · ' + item.status)
+					)
+					.join(', '),
+				Occupancy: String(students.size),
+				Assignments: String(members.length),
 				Periods: row.periods?.join(', ') ?? '',
 				sourcedId: row.sourcedId
 			}
@@ -60,6 +103,10 @@ export function browseOfferings(roster: Roster, query: URLSearchParams, snapshot
 		sectionRows,
 		section: section && {
 			row: section,
+			members: (bySection.get(section.sourcedId) ?? []).map((item) => ({
+				...item,
+				match: !!q && personFields(item).some((field) => field.toLowerCase().includes(q))
+			})),
 			school: schools.get(section.schoolSourcedId),
 			course: courses.get(section.courseSourcedId),
 			terms: section.termSourcedIds.map(termName),

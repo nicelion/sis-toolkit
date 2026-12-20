@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test';
+
+test('follows a matching person through the section and dated assignment', async ({ page }) => {
+	await page.goto('/districts/new');
+	await page.getByLabel('District name').fill('Stone District');
+	await page.getByLabel('School name').fill('Valley');
+	await page.getByLabel('Students', { exact: true }).fill('80');
+	await page.getByRole('button', { name: 'Save district' }).click();
+	await page.getByRole('link', { name: /Stone District/ }).click();
+	await page.waitForURL('**/districts/*');
+	const district = page.url();
+	await page.getByRole('link', { name: 'Generate baseline' }).click();
+	await page.getByRole('button', { name: 'Generate baseline' }).click();
+	await expect(page.getByText('Roster revision 1 (baseline)')).toBeVisible();
+	await page.goto(district);
+	await page.getByRole('link', { name: 'Enrollments', exact: true }).click();
+	const row = page.getByRole('row').nth(1);
+	const person = await row.getByRole('link').nth(1).innerText();
+	await page.getByRole('link', { name: 'Sections', exact: true }).click();
+	await page.getByLabel('Search sections').fill(person);
+	await page.getByRole('button', { name: 'Apply' }).click();
+	await page.waitForURL(/q=.+/);
+	await row.getByRole('link').first().click();
+	await expect(page.locator('mark').first()).toHaveText(person);
+	await page.getByRole('link', { name: /View \d+ assignments/ }).click();
+	await row.getByRole('link').first().click();
+	await expect(page.getByRole('heading', { name: 'Class enrollment' })).toBeVisible();
+	await page.getByLabel('As of').fill('2040-01-01');
+	await page.waitForURL(/asOf=2040/);
+	await page.getByRole('link', { name: 'Enrollments', exact: true }).click();
+	await page.getByLabel('Include ended').check();
+	await page.getByRole('button', { name: 'Apply' }).click();
+	await expect(row).toContainText('Ended');
+});

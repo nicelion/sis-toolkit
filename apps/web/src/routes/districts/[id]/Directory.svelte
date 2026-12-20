@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AssignmentFilters from './AssignmentFilters.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -22,9 +23,17 @@
 		for (const [key, value] of Object.entries(values)) next.set(key, value);
 		return resolve(`/districts/[id]?${next}`, { id: page.params.id! });
 	}
+	function related(target: Record<string, string>) {
+		const next = new SvelteURLSearchParams(query);
+		for (const [key, value] of Object.entries(target)) next.set(key, value);
+		if (['sections', 'enrollments'].includes(target.directory)) {
+			for (const key of ['ended', 'upcoming']) if (params.has(key)) next.set(key, 'on');
+		}
+		return resolve(`/districts/[id]?${next}`, { id: page.params.id! });
+	}
 </script>
 
-{#if d.empty}
+{#if d.empty && params.get('directory') !== 'enrollments'}
 	<p>No {label.toLowerCase()} in this roster for the selected scope and date.</p>
 {:else}
 	{#key page.url.href}
@@ -45,6 +54,15 @@
 					type="search"
 				/>
 			</label>
+			{#if ['sections', 'enrollments'].includes(params.get('directory') ?? '')}
+				<AssignmentFilters />
+			{/if}
+			{#if params.has('sectionId')}
+				<input type="hidden" name="sectionId" value={params.get('sectionId')} />
+				<a class="text-teal-800 underline" href={related({ directory: 'enrollments' })}>
+					Clear section filter ({params.get('sectionId')})
+				</a>
+			{/if}
 			{#if !params.get('scope')}
 				<label>
 					School<select class="form-input" name="school">
@@ -76,7 +94,9 @@
 			<button class="primary-button">Apply</button>
 		</form>
 	{/key}
-	{#if !d.total}
+	{#if d.empty}
+		<p>No assignments for this scope and date. Try including ended or upcoming assignments.</p>
+	{:else if !d.total}
 		<p>No matches. Try changing your search or filters.</p>
 	{:else}
 		<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
@@ -106,8 +126,12 @@
 					{#each d.rows as row (row.id)}
 						<tr class="border-t border-slate-100 hover:bg-slate-50">
 							{#each d.columns as key, i (key)}
-								<td class="p-3 wrap-anywhere">
-									{#if i === 0}
+								{@const target = row.links?.[key]}<td class="p-3 wrap-anywhere">
+									{#if target}
+										<a class="font-semibold text-teal-800 hover:underline" href={related(target)}>
+											{row.values[key]}
+										</a>
+									{:else if i === 0}
 										<a
 											class="font-semibold text-teal-800 hover:underline"
 											href={link({ record: row.id })}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Assignments from './Assignments.svelte';
 	import Offering from './Offering.svelte';
 	import { page } from '$app/state';
 	import Directory from './Directory.svelte';
@@ -190,6 +191,9 @@
 					{/each}
 				{:else if browser.course || browser.section}
 					<Offering {browser} {query} />
+					{#if browser.section}<Assignments {browser} {query} />{/if}
+				{:else if browser.enrollment}
+					<Assignments {browser} {query} />
 				{:else if browser.staff}
 					<StaffProfile staff={browser.staff} {id} {selection} />
 				{:else}

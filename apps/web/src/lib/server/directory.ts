@@ -3,6 +3,7 @@ export type DirectoryRow = {
 	schools: string[];
 	filters?: Record<string, string[]>;
 	search?: string[];
+	links?: Record<string, { directory: string; record?: string; sectionId?: string }>;
 	values: Record<string, string>;
 };
 
@@ -27,6 +28,7 @@ export function browseDirectory(rows: DirectoryRow[], query: URLSearchParams, sc
 	);
 	const matches = scoped.filter(
 		(row) =>
+			(!query.has('sectionId') || row.links?.Section?.record === query.get('sectionId')) &&
 			(!school || row.schools.includes(school)) &&
 			filters.every(({ key, selected }) => !selected || row.filters?.[key]?.includes(selected)) &&
 			(!q ||
