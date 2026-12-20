@@ -56,6 +56,26 @@ A reproducible sequence of **Roster scenarios** starting from a **Baseline roste
 
 The date on which the changes in a **Roster scenario** take effect in the simulated district.
 
+**Family**
+
+A district-wide group of related students and adults who may attend different schools or live in different households. Students in a family can share some, all, or none of the same adult contacts.
+
+**Primary family**
+
+The **Family** a student belongs to for sibling grouping. An adult may belong to several families without making all their children members of the same primary family.
+
+**Family composition**
+
+The pattern of shared and individual adult relationships within a **Family**, such as a single parent or a blended family.
+
+**Family relationship**
+
+The connection between one adult and one student in a **Family**. The same adult can be a parent to one student and a stepparent to another.
+
+**Guardianship**
+
+Whether an adult is a guardian of a particular student. A **Family relationship** such as grandmother does not by itself establish guardianship.
+
 **Class enrollment**
 
 A dated association between a user and a class at a school, with a role in that class.
