@@ -2,6 +2,7 @@
 	import Offering from './Offering.svelte';
 	import { page } from '$app/state';
 	import Directory from './Directory.svelte';
+	import StaffProfile from './StaffProfile.svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -189,6 +190,8 @@
 					{/each}
 				{:else if browser.course || browser.section}
 					<Offering {browser} {query} />
+				{:else if browser.staff}
+					<StaffProfile staff={browser.staff} {id} {selection} />
 				{:else}
 					<h2 class="text-xl font-semibold">{active.label}</h2>
 					<Directory
