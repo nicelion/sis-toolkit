@@ -4,8 +4,7 @@ import type { Family, FamilySettings } from "./families.js";
 const labels = "metadata.familyRelationships";
 const ids = "metadata.familyIds";
 
-export function writeFamilyMetadata(roster: AuthoredFileSet, families: Family[], options: FamilySettings["metadata"]) {
-  if (!options) return;
+function projection(families: Family[]) {
   const memberships = new Map<string, string[]>();
   const relationships = new Map<string, Map<string, string>>();
   for (const family of families) {
@@ -19,6 +18,24 @@ export function writeFamilyMetadata(roster: AuthoredFileSet, families: Family[],
       if (pair.relationship) relationships.get(pair.studentId)!.set(pair.adultId, pair.relationship);
     }
   }
+  return { memberships, relationships };
+}
+
+export function matchesFamilyMetadata(roster: AuthoredFileSet, families: Family[], options: FamilySettings["metadata"]) {
+  if (!options) return true;
+  const { memberships, relationships } = projection(families);
+  for (const user of roster.files["users.csv"]?.rows ?? []) {
+    const list = memberships.get(user.sourcedId);
+    const pairs = relationships.get(user.sourcedId);
+    if (options.ids && list && user[ids] !== JSON.stringify(list)) return false;
+    if (options.relationships && pairs && user[labels] !== JSON.stringify(Object.fromEntries(pairs))) return false;
+  }
+  return true;
+}
+
+export function writeFamilyMetadata(roster: AuthoredFileSet, families: Family[], options: FamilySettings["metadata"]) {
+  if (!options) return;
+  const { memberships, relationships } = projection(families);
   for (const user of roster.files["users.csv"]?.rows ?? []) {
     const list = memberships.get(user.sourcedId);
     const pairs = relationships.get(user.sourcedId);
@@ -58,7 +75,7 @@ export function importFamilies(roster: AuthoredFileSet): Family[] | undefined {
         (student && memberships.length > 1)) return;
     for (const id of memberships) {
       if (typeof id !== "string" || !id) return;
-      const family = families.get(id) ?? { id, studentIds: [], adultIds: [], relationships: [] } as Family;
+      const family: Family = families.get(id) ?? { id, studentIds: [], adultIds: [], relationships: [] };
       (student ? family.studentIds : family.adultIds).push(user.sourcedId);
       families.set(id, family);
     }

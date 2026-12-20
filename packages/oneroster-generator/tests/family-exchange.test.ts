@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
 import { createDistrict, importBaseline, openDistrict, type Result, type FamilySettings } from "../src/index.js";
@@ -94,4 +95,22 @@ it("repairs shared IDs in the snapshot, bulk and delta, then removes the adult e
       }
     }
   }
+});
+
+it("rejects labels for unlinked users without dropping unrelated vendor metadata", () => {
+  const roster = structuredClone(baseline({ relationships: true }).roster);
+  const user = roster.files["users.csv"]!.rows.find(user => user[labels])!;
+  user["metadata.vendor"] = "unchanged";
+  expect(unwrap(importBaseline(roster, {})).roster.files["users.csv"]!.rows).toContainEqual(user);
+  user[labels] = JSON.stringify({ missing: "uncle" });
+  expect(importBaseline(roster, {})).toMatchObject({ valid: false, diagnostics: [{ code: "invalid_family_metadata" }] });
+});
+
+it("rejects a saved roster whose relationship label contradicts the family", () => {
+  const saved = JSON.parse(JSON.stringify(baseline({ relationships: true })));
+  const user = saved.roster.files["users.csv"].rows.find((row: Record<string, string>) => row[labels]);
+  user[labels] = JSON.stringify({ [user.agentSourcedIds[0]]: "uncle" });
+  delete saved.revisionId;
+  saved.revisionId = createHash("sha256").update(JSON.stringify(saved)).digest("hex");
+  expect(openDistrict(saved)).toMatchObject({ valid: false, diagnostics: [{ path: "families" }] });
 });
