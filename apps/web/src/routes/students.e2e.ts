@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('returns to a filtered student directory after opening a profile', async ({ page }) => {
-	await page.goto('/districts/new');
+	await page.goto('/');
+	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('River District');
 	await page.getByLabel('School name').fill('Valley');
 	await page.getByLabel('Students', { exact: true }).fill('80');

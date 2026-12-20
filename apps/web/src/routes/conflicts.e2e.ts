@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('follow a potential conflict from school dashboard to both sections', async ({ page }) => {
-	await page.goto('/districts/new');
+	await page.goto('/');
+	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Schedule checks');
 	await page.getByLabel('Teachers', { exact: true }).fill('2');
 	await page.getByLabel('School name').fill('River High');
