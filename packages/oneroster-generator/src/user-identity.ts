@@ -1,3 +1,4 @@
+import { repairLabels, repairMembership } from "./family-exchange.js";
 import { recordDeletion, validateRepairs } from "./deletion.js";
 import { AddressRegistry } from "./addresses.js";
 import { z } from "zod";
@@ -63,6 +64,8 @@ export function changeIdentity(context: OperationContext, operation: EmailChange
     context.conflicts.replace(userId, newSourcedId);
     recordDeletion(context, "users.csv", user);
     user.sourcedId = newSourcedId;
+    repairLabels(draft.roster, userId, newSourcedId);
+    repairMembership(draft.families, userId, newSourcedId);
     for (const row of users) {
       if (row.agentSourcedIds?.includes(userId))
         row.agentSourcedIds = row.agentSourcedIds.map(id => id === userId ? newSourcedId : id);

@@ -21,6 +21,8 @@ const explicitFamily = z.strictObject({
 /** Reserved family members and links. School positions use zero-based indexes. */
 export type ExplicitFamily = z.infer<typeof explicitFamily>;
 export const familySettings = z.strictObject({
+  /** Optional users.csv extensions for precise labels and family memberships. */
+  metadata: z.strictObject({ relationships: z.boolean().optional(), ids: z.boolean().optional() }).optional(),
   explicit: z.array(explicitFamily).optional(),
   ...groupingSettings.shape,
   mode: z.enum(["realistic", "fixed", "none"]),
@@ -36,12 +38,12 @@ export type FamilySettings = z.infer<typeof familySettings>;
 
 const id = z.string().min(1);
 const relationship = z.strictObject({
-  studentId: id, adultId: id, relationship: id,
-  guardian: z.boolean(), role
+  studentId: id, adultId: id, relationship: id.optional(),
+  guardian: z.boolean().optional(), role: role.optional()
 });
 export const family = z.strictObject({
+  id, composition: composition.optional(),
   deviations: z.array(z.enum(["familySize", "gradeGap", "school"])).optional(),
-  id, composition,
   studentIds: z.array(id), adultIds: z.array(id), relationships: z.array(relationship)
 });
 /** A district family. Student membership identifies the primary family. */
@@ -77,6 +79,7 @@ export function resolveFamilyRole(
 ): FamilyRelationship["role"] | undefined {
   if (pair.role) return pair.role;
   const label = pair.relationship;
+  if (!label) return undefined;
   if (Object.hasOwn(mappings, label)) return mappings[label];
   switch (label) {
     case "mother": case "father": case "parent": case "adoptiveParent":

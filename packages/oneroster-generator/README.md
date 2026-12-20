@@ -565,3 +565,18 @@ console.log(result.data.steps[0]?.resolvedOperations, result.data.final.roster);
 Pass the result of `JSON.parse` directly to `runSimulation` for a downloaded document. To branch from a saved revision, supply `start: { kind: "snapshot", snapshot: result.data.final }`. The snapshot includes effective settings, records and reserved IDs. Each step accepts a scenario, including settings changes, and optional per-file counts for `added`, `updated`, `removed` and `unchanged`. Only supplied counts are checked. An optional `expectRevisionId` checks the full snapshot digest. For group operations, include `users.resolvedIds` from the preview alongside the criteria to verify the exact ordered selection. The harness records both checks automatically.
 
 An invalid step returns diagnostics without partial state. A valid run exposes all previews and any assertion mismatches. Observations from the receiver stay in the harness. Retrieve saved ZIPs separately for byte-identical delivery.
+
+## Exchange family details
+
+Standard exports carry agent links and school roles. To include either toolkit extension in `users.csv`, enable its flag in the district configuration.
+
+```ts
+const district = createDistrict({
+  families: { mode: "realistic", metadata: { relationships: true, ids: true } }
+});
+```
+
+- `relationships` adds `metadata.familyRelationships` to students. The JSON object maps linked adult IDs to known labels, for example `{"parent-1":"mother"}`.
+- `ids` adds `metadata.familyIds` to family members. The JSON array holds one primary family ID for a student and can hold several IDs for an adult.
+
+`importBaseline` preserves links and supplied metadata. It groups users only by explicit family IDs. Labels without memberships remain on the student row. Composition, guardianship and per-child role overrides are unknown on import. Save the snapshot to retain those details.
