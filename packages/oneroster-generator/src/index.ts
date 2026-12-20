@@ -42,3 +42,4 @@ export { activeOn, activeEnrollment, classTerms, classTermEndOn } from "./assign
 export { nextGrades } from "./progression.js";
 export { familyReport } from "./family-report.js";
 export { generateFileSetWithFamilyReports } from "./generate.js";
+export type { FamilyChange } from "./family-changes.js";
