@@ -125,6 +125,13 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   if (familyMode !== undefined && familyMode !== "fixed" && familyMode !== "realistic" && familyMode !== "none") {
     throw Error("--family-mode requires realistic, fixed or none");
   }
+  const preset = flags["family-preset"];
+  if (preset !== undefined) {
+    if (preset !== "complex" && preset !== "realistic" && preset !== "minimal")
+      throw Error("--family-preset requires realistic, complex or minimal");
+    if ((familyMode !== undefined && familyMode !== "realistic") || "parents-per-student" in flags)
+      throw Error("--family-preset requires realistic mode without --parents-per-student");
+  }
   const classSizePolicy = flags["class-size-policy"];
   const scheduleConflictPolicy = flags["schedule-conflict-policy"];
   const periodsPerDay = numberFlag(flags, "periods-per-day");
@@ -147,7 +154,10 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   function apply(district: DistrictConfig): DistrictConfig {
     if (!district || typeof district !== "object" || Array.isArray(district)) return district;
     const next = { ...district };
-    if (familyMode === "fixed" || familyMode === "realistic" || familyMode === "none") next.families = { mode: familyMode };
+    if (preset === "minimal" || preset === "complex" || preset === "realistic")
+      next.families = { ...district.families, mode: "realistic", preset };
+    else if (familyMode === "fixed" || familyMode === "realistic" || familyMode === "none")
+      next.families = { ...district.families, mode: familyMode };
     else if (counts.parentsPerStudent !== undefined) next.families = { mode: "fixed" };
     if (seed !== undefined) next.seed = seed;
     if (schoolCount !== undefined) next.schoolCount = schoolCount;
@@ -273,6 +283,7 @@ Common generate flags:
   --teacher-capacity-policy error|overload|add-teachers|skip
   --admins-per-school 2
   --family-mode realistic|fixed|none
+  --family-preset realistic|complex|minimal (selects realistic mode)
   --parents-per-student 2 (selects fixed mode)
   --courses-per-school 6
   --classes-per-school 12

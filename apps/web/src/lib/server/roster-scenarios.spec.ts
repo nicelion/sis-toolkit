@@ -1,3 +1,5 @@
+import fixture from '../../../../../packages/oneroster-generator/examples/sarah.json';
+import { readDistrictProfileForm } from './district-profile-form';
 import { createOneRoster } from '@nicelion/oneroster';
 import { exportSimulation } from './simulation';
 import { applyScenario, generateBaseline, runSimulation } from '@nicelion/oneroster-generator';
@@ -283,4 +285,45 @@ test('reopens shared families from SQLite and downloads their validated bulk ZIP
 	expect(
 		dataset.users.find((user) => user.sourcedId === family.adultIds[0])?.agentSourcedIds
 	).toEqual(family.studentIds);
+});
+
+test('saves family overrides and staff reservations through the profile editor', () => {
+	const form = new FormData();
+	const { terms, ...year } = defaultCalendar;
+	for (const [key, value] of Object.entries(year)) form.set('calendar.' + key, value);
+	form.set('calendar.termTitle', terms[0].title);
+	form.set('calendar.termStartDate', terms[0].startDate);
+	form.set('calendar.termEndDate', terms[0].endDate);
+	form.set('name', 'District');
+	form.set('seed', '58');
+	form.set('familyMode', 'realistic');
+	form.set('familyPreset', 'minimal');
+	form.set('family.staffParents', '0.4');
+	form.set('family.ids', 'on');
+	form.set('familyOverrides', JSON.stringify({ explicit: fixture.families.explicit }));
+	for (const [index, school] of fixture.schools.entries()) {
+		form.append('school', String(index));
+		const prefix = 'school.' + index + '.';
+		form.set(prefix + 'name', school.name);
+		form.set(prefix + 'grade', '03');
+		form.set(prefix + 'studentsPerSchool', String(school.counts.students));
+		form.set(prefix + 'teachersPerSchool', '1');
+		form.set(prefix + 'adminsPerSchool', '0');
+		form.set(prefix + 'parentsPerStudent', '2');
+		if (school.overrides) form.set(prefix + 'overrides', JSON.stringify(school.overrides));
+	}
+	const { profile, error } = readDistrictProfileForm(form);
+	if (!profile) throw Error(error);
+	const saved = getDistrictProfile(createDistrictProfile(profile))!;
+	const baseline = generateDistrictBaseline(saved);
+	expect(baseline.settings.families).toMatchObject({
+		preset: 'minimal',
+		staffParents: 0.4,
+		metadata: { ids: true }
+	});
+	expect(baseline.families?.[0]).toMatchObject({ id: 'lee', adultIds: ['sarah'] });
+	form.set('family.staffParents', '2');
+	expect(readDistrictProfileForm(form).error).toContain('staffParents');
+	form.set('familyOverrides', '{');
+	expect(readDistrictProfileForm(form).error).toContain('JSON');
 });

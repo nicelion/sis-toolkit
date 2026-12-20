@@ -1,4 +1,4 @@
-import { groupingSettings } from "./grouping.js";
+import { groupingDefaults, groupingSettings } from "./grouping.js";
 import { z } from "zod";
 
 export const defaultCompositionWeights = {
@@ -23,6 +23,8 @@ export type ExplicitFamily = z.infer<typeof explicitFamily>;
 export const familySettings = z.strictObject({
   /** Optional users.csv extensions for precise labels and family memberships. */
   metadata: z.strictObject({ relationships: z.boolean().optional(), ids: z.boolean().optional() }).optional(),
+  preset: z.enum(["realistic", "complex", "minimal"]).optional(),
+  maxAdults: z.number().int().positive().optional(),
   explicit: z.array(explicitFamily).optional(),
   ...groupingSettings.shape,
   mode: z.enum(["realistic", "fixed", "none"]),
@@ -35,6 +37,28 @@ export const familySettings = z.strictObject({
 });
 /** How a district generates family contacts. */
 export type FamilySettings = z.infer<typeof familySettings>;
+
+const presets = {
+  realistic: {},
+  complex: {
+    compositionWeights: { ...defaultCompositionWeights, twoSharedParents: 20, blended: 37 },
+    sameSchoolProbability: 0.5, overlappingAdults: 0.2, staffParents: 0.4
+  },
+  minimal: {
+    familySizeWeights: { 1: 1 }, compositionWeights: { singleParent: 1 },
+    overlappingAdults: 0, staffParents: 0, studentsWithoutContacts: 0, existingFamilyProbability: 0
+  }
+};
+
+export function resolveFamilies(settings: FamilySettings): FamilySettings {
+  if (settings.mode !== "realistic") return settings;
+  const preset = settings.preset ?? "realistic";
+  return {
+    preset, ...groupingDefaults, compositionWeights: defaultCompositionWeights,
+    maxAdults: 6, studentsWithoutContacts: 0.01, overlappingAdults: 0.03, staffParents: 0.15,
+    ...presets[preset], ...settings
+  };
+}
 
 const id = z.string().min(1);
 const relationship = z.strictObject({

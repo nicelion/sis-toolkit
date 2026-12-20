@@ -40,7 +40,8 @@ export function familyArrivals(families: Family[], preferences: FamilySettings, 
       if (!selected) return;
     } else if (parentsPerStudent === undefined && choice?.strategy !== "new" &&
       selection.datatype.boolean(preferences.existingFamilyProbability ?? groupingDefaults.existingFamilyProbability)) {
-      const candidates = families.filter(item => item.studentIds.length > 0 && item.studentIds.length < 8);
+      const candidates = families.filter(item => item.studentIds.length > 0 && item.studentIds.length < (preferences.maxChildren ?? 8) &&
+        item.adultIds.length <= (preferences.maxAdults ?? 6));
       if (candidates.length) selected = selection.helpers.arrayElement(candidates);
     }
 

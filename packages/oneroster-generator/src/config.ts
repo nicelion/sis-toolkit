@@ -1,4 +1,3 @@
-import { groupingDefaults } from "./grouping.js";
 /**
  config.ts
  @nicelion/oneroster-generator
@@ -12,7 +11,7 @@ import { groupingDefaults } from "./grouping.js";
 */
 
 import { reserveFamilies } from "./explicit.js";
-import { familySettings, type FamilySettings } from "./families.js";
+import { familySettings, resolveFamilies, type FamilySettings } from "./families.js";
 import { planTeaching } from "./teaching.js";
 import { planSchedule, type SchoolSchedule } from "./timetable.js";
 import { planEnrollments } from "./enrollments.js";
@@ -386,7 +385,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   const legacy = defaults?.counts?.parentsPerStudent !== undefined ||
     schools?.some(school => school.counts?.parentsPerStudent !== undefined || school.overrides?.parents?.length);
   const requested: FamilySettings = config.families ?? { mode: legacy ? "fixed" : "realistic" };
-  const families = requested.mode === "realistic" ? { ...groupingDefaults, ...requested } : requested;
+  const families = resolveFamilies(requested);
   const resolved = inherit(
     { ...base, terms: year.terms.length === 1 ? [...termNames] : undefined },
     defaults,

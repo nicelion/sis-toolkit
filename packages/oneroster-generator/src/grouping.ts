@@ -6,6 +6,7 @@ import { gradeKey } from "./course-grades.js";
 const weight = z.number().nonnegative();
 const positive = (values: Record<string, number | undefined>) => Object.values(values).some(value => value);
 export const groupingSettings = z.strictObject({
+  maxChildren: z.number().int().positive().optional(),
   familySizeWeights: z.partialRecord(z.enum(["1", "2", "3", "4", "5+"]), weight).refine(positive, "Include a positive weight").optional(),
   gradeGapWeights: z.partialRecord(z.enum(["0", "1", "2", "3", "4", "5-6", "7+"]), weight).refine(positive, "Include a positive weight").optional(),
   existingFamilyProbability: z.number().min(0).max(1).optional(),
@@ -14,6 +15,7 @@ export const groupingSettings = z.strictObject({
   hyphenatedSurnameProbability: z.number().min(0).max(1).optional(),
 });
 export const groupingDefaults = {
+  maxChildren: 8,
   familySizeWeights: { 1: 50, 2: 32, 3: 13, 4: 4, "5+": 1 },
   gradeGapWeights: { 0: 3, 1: 15, 2: 30, 3: 25, 4: 15, "5-6": 8, "7+": 4 },
   existingFamilyProbability: 0.2,
@@ -43,7 +45,7 @@ export interface StudentPosition {
 }
 
 export function groupStudents(students: StudentPosition[], preferences: Preferences, random: Faker) {
-  const { familySizeWeights, gradeGapWeights, sameSchoolProbability } = { ...groupingDefaults, ...preferences };
+  const { maxChildren, familySizeWeights, gradeGapWeights, sameSchoolProbability } = { ...groupingDefaults, ...preferences };
   const pools = new Map<string, Map<number, StudentPosition[]>>();
   const order = new Map(students.map((student, index) => [student, index]));
   const shuffled = random.helpers.shuffle(students);
@@ -65,11 +67,11 @@ export function groupStudents(students: StudentPosition[], preferences: Preferen
     pools.get(grade)!.get(anchor.schoolIndex)!.pop();
     const group = [anchor];
     const deviations = new Set<NonNullable<Family["deviations"]>[number]>();
-    const remaining = students.length - used.size;
+    const remaining = Math.min(maxChildren, students.length - used.size);
     used.add(anchor.studentId);
     const bucket = choose(random, familySizeWeights, key => parseInt(key) <= remaining);
     if (!bucket) deviations.add("familySize");
-    const size = bucket === "5+" ? random.number.int({ min: 5, max: Math.min(8, remaining) }) : Number(bucket ?? remaining);
+    const size = bucket === "5+" ? random.number.int({ min: 5, max: remaining }) : Number(bucket ?? remaining);
     while (group.length < size) {
       const candidates = [...pools].flatMap(([other, schools]) => [...schools].flatMap(([school, pool]) =>
         pool.length ? [{ gap: gap(grade, other), same: school === anchor.schoolIndex, pool }] : []));

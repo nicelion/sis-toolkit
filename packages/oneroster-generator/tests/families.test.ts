@@ -64,3 +64,25 @@ it("rejects duplicate primary membership even in an otherwise intact revision", 
   saved.revisionId = createHash("sha256").update(JSON.stringify(saved)).digest("hex");
   expect(openDistrict(saved)).toMatchObject({ valid: false, diagnostics: [{ path: "families" }] });
 });
+
+it("resolves presets before caller overrides and bounds only automatic groups", () => {
+  const generate = (preset: "minimal" | "complex" | "realistic") => unwrap(createDistrict({
+    schools, families: { mode: "realistic", preset, familySizeWeights: { 3: 1 }, maxChildren: 1, maxAdults: 1, staffParents: 0 }
+  })).current;
+  const complex = generate("complex");
+  expect(complex.settings.families).toMatchObject({ preset: "complex", staffParents: 0, maxChildren: 1, maxAdults: 1 });
+  expect(complex.families).toHaveLength(3);
+  expect(complex.families!.every(group => group.adultIds.length <= 1)).toBe(true);
+  const simple = generate("minimal");
+  expect(simple.settings.families?.overlappingAdults).toBe(0);
+  expect(generate("realistic").settings.families).toMatchObject({ overlappingAdults: 0.03, compositionWeights: { blended: 12 } });
+});
+
+it("opens realistic snapshots saved before presets without changing their revision IDs", () => {
+  const saved = JSON.parse(JSON.stringify(unwrap(createDistrict({ schools })).current));
+  for (const key of ["preset", "maxChildren", "maxAdults", "compositionWeights", "overlappingAdults", "staffParents", "studentsWithoutContacts"])
+    delete saved.settings.families[key];
+  delete saved.revisionId;
+  saved.revisionId = createHash("sha256").update(JSON.stringify(saved)).digest("hex");
+  expect(unwrap(openDistrict(saved)).current).toEqual(saved);
+});
