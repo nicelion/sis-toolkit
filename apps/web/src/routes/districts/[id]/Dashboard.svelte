@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Offering from './Offering.svelte';
 	import { page } from '$app/state';
 	import Directory from './Directory.svelte';
 	import { resolve } from '$app/paths';
@@ -186,6 +187,8 @@
 							</p>
 						</div>
 					{/each}
+				{:else if browser.course || browser.section}
+					<Offering {browser} {query} />
 				{:else}
 					<h2 class="text-xl font-semibold">{active.label}</h2>
 					<Directory

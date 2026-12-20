@@ -1,9 +1,15 @@
-import { activeOn } from '@nicelion/oneroster-generator';
+import { browseOfferings } from './offerings';
+import { activeOn, type Snapshot } from '@nicelion/oneroster-generator';
 import { browseDirectory, countRows } from './directory';
 import { isCalendarDate } from '#lib/calendar-date.js';
 import type { Roster } from '#lib/roster.js';
 
-export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDate?: string) {
+export function browseRoster(
+	roster: Roster,
+	query: URLSearchParams,
+	effectiveDate?: string,
+	snapshot?: Snapshot
+) {
 	const schools = roster.orgs.filter((row) => row.type === 'school');
 	const school = schools.find((row) => row.sourcedId === query.get('scope'));
 	const firstTerm = roster.academicSessions
@@ -12,8 +18,11 @@ export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDa
 		.sort()[0];
 	const requested = query.get('asOf');
 	const asOf = requested && isCalendarDate(requested) ? requested : (effectiveDate ?? firstTerm);
+	const { courseRows, sectionRows, course, section } = browseOfferings(roster, query, snapshot);
 	const directories = [
-		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) }
+		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) },
+		{ key: 'courses', label: 'Courses', rows: courseRows },
+		{ key: 'sections', label: 'Sections', rows: sectionRows }
 	];
 	const counts = directories.map(({ key, label, rows }) => countRows(key, label, rows));
 	const key = query.get('directory');
@@ -23,7 +32,7 @@ export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDa
 		key === 'students' && query.has('record')
 			? studentProfile(roster, query.get('record')!, schools, asOf)
 			: undefined;
-	return { schools, school, asOf, counts, directory, student };
+	return { schools, school, asOf, counts, directory, student, course, section };
 }
 
 function studentProfile(roster: Roster, id: string, schools: Roster['orgs'], asOf: string) {
