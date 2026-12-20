@@ -18,6 +18,8 @@ Check `valid` before reading `data` at each step. Inspect `diagnostics` for erro
 
 For a terminal-only walkthrough, see the [CLI guide](../../oneroster-cli/docs/index.md). For type definitions, see the [generator API reference](./api/index.md).
 
+To see how a roster changes over time, [export the same simulation in bulk and delta modes](#replay-a-transfer-and-arrival).
+
 ## 1. Set up a Node project
 
 This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.
@@ -343,24 +345,86 @@ Keep the original database path in `ONEROSTER_WEB_DB`. On first open the harness
 
 ## Replay a transfer and arrival
 
-Download **Simulation JSON** from a saved revision under **Roster changes** or use the packaged `examples/transfer.json`. The example moves `student-1` from school `002` to `003` on October 1, then adds one student at `003` on October 2. From a project with the generator and CLI installed, run the following commands.
+### 1. Prepare the simulation
+
+Use the Node project from step 1 above. The packaged simulation starts with three students and two teachers. On October 1, `student-1` transfers from school `002` to `003`. On October 2, `student-4` joins school `003`. Both exports below include the effects of both days.
+
+Copy the simulation and script into your working directory. Use a fresh directory for the example files if you want to keep existing files with these names.
 
 ```sh
 cp node_modules/@nicelion/oneroster-generator/examples/transfer.json simulation.json
-pnpm exec oneroster replay simulation.json --out final.zip
-pnpm exec oneroster validate final.zip
+cp node_modules/@nicelion/oneroster-generator/examples/export-simulation.mts .
 ```
+
+Inside this repository, run these commands instead from `packages/oneroster-generator` after the workspace build.
+
+```sh
+cp examples/transfer.json simulation.json
+cp examples/export-simulation.mts .
+```
+
+### 2. Replay once and write both exports
+
+Open `export-simulation.mts` to follow the steps below. The script runs the simulation once and checks its expected changes. It keeps the starting and final snapshots so both exports describe the same district at the end of October 2.
+
+- **Bulk** uses `final.roster` directly. It includes every record in the final snapshot, including unchanged schools and classes.
+- **Delta** uses `generateDelta(start, final)` to find the net changes since the baseline. The writer uses `receiverSnapshot` to check references to unchanged records that the receiver already has.
 
 ```ts
-import { readFileSync } from "node:fs";
-import { runSimulation } from "@nicelion/oneroster-generator";
+import { readFileSync, writeFileSync } from "node:fs";
+import { generateDelta, runSimulation } from "@nicelion/oneroster-generator";
+import { createOneRoster } from "@nicelion/oneroster-ts";
 
-const result = runSimulation(JSON.parse(readFileSync("simulation.json", "utf8")));
-if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-if (result.data.mismatches.length) throw Error(JSON.stringify(result.data.mismatches));
-for (const step of result.data.steps) console.log(step.resolvedOperations, step.summary);
-console.log(result.data.final.revisionId);
+const simulation = JSON.parse(readFileSync("simulation.json", "utf8"));
+const run = runSimulation(simulation);
+if (!run.valid) throw new Error(JSON.stringify(run.diagnostics));
+if (run.data.mismatches.length) throw new Error(JSON.stringify(run.data.mismatches));
+const { start, final } = run.data;
+
+const csv = createOneRoster({ version: "1.2" });
+const baseline = csv.write(start.roster, "zip");
+if (!baseline.valid) throw new Error(JSON.stringify(baseline.diagnostics));
+const bulk = csv.write(final.roster, "zip");
+if (!bulk.valid) throw new Error(JSON.stringify(bulk.diagnostics));
+
+const changes = generateDelta(start, final);
+if (!changes.valid) throw new Error(JSON.stringify(changes.diagnostics));
+const receiver = createOneRoster({ version: "1.2", receiverSnapshot: start.roster });
+const delta = receiver.write(changes.data, "zip");
+if (!delta.valid) throw new Error(JSON.stringify(delta.diagnostics));
+
+writeFileSync("baseline.zip", baseline.data);
+writeFileSync("bulk.zip", bulk.data);
+writeFileSync("delta.zip", delta.data);
 ```
+
+Run the script from the directory containing `simulation.json`. It replaces any existing `baseline.zip`, `bulk.zip` and `delta.zip` there.
+
+```sh
+node --experimental-strip-types export-simulation.mts
+```
+
+### 3. Compare the CSVs
+
+Open each ZIP in a separate folder and count data rows, excluding headers. The delta contains only the three files below and `manifest.csv`.
+
+| File | Baseline | Final bulk | Delta | What changed |
+| --- | ---: | ---: | ---: | --- |
+| `users.csv` | 5 | 6 | 2 | One student moved and one joined. |
+| `roles.csv` | 5 | 7 | 3 | One school role ended and two began. |
+| `enrollments.csv` | 10 | 12 | 4 | Two enrollments ended and two began. |
+
+Find `student-1` in `users.csv`. Its `primaryOrgSourcedId` changes from `002` in the baseline to `003` in both exports. The bulk rows have blank `status` and `dateLastModified` fields. The delta timestamps the transfer on October 1 and the arrival on October 2.
+
+In the delta’s `enrollments.csv`, find the two rows for `student-1` with `endDate` set to `2025-10-01`. Both have `status=active` because ending an enrollment updates the record. An explicit removal would use `tobedeleted`.
+
+### 4. Test each import path
+
+For a bulk import, load `bulk.zip` into an empty test receiver. For a delta import, start a separate test receiver with `baseline.zip`, then apply `delta.zip`. If you reuse one receiver, reset it between runs. Both paths should leave six users, with `student-1` and `student-4` at school `003`.
+
+For another run, download **Simulation JSON** from **Roster changes** in the web harness and use it as `simulation.json`. The counts above apply to the packaged example. To inspect each step, log `run.data.steps` after the simulation checks. To check the final bulk result from the CLI, run `pnpm exec oneroster replay simulation.json --out final.zip` with the CLI installed.
+
+### Simulation format and checks
 
 The [simulation document](./api/interfaces/Simulation.md) has `schemaVersion: 1`, `versions`, `start` and ordered `steps`. Copy [simulationVersions](./api/variables/simulationVersions.md) when authoring a new document. Keep the exact generator, CSV binding and Faker versions when sharing it. Version mismatches fail before execution.
 

@@ -149,6 +149,33 @@ For a synthetic delta, the generator marks every selected row `active` with the 
 pnpm exec oneroster generate --mode delta --out ./delta.zip
 ```
 
+### Export the same changes in both modes
+
+Use `replay` for the final bulk ZIP. For a delta containing only the changes since the baseline, use the generator with the same simulation. The [generator walkthrough](../oneroster-generator/README.md#replay-a-transfer-and-arrival) explains each step and shows how to inspect the CSVs.
+
+1. In a Node.js 22.17+ project with the CLI installed, install the matching generator and CSV library. Copy the transfer and arrival example into your project. Run these steps in a directory where the example files and ZIPs can be replaced.
+
+   ```sh
+   pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster-ts
+   cp node_modules/@nicelion/oneroster-generator/examples/transfer.json simulation.json
+   cp node_modules/@nicelion/oneroster-generator/examples/export-simulation.mts .
+   ```
+
+2. Replay both days and validate the complete roster.
+
+   ```sh
+   pnpm exec oneroster replay simulation.json --out final.zip
+   pnpm exec oneroster validate final.zip
+   ```
+
+3. Run the generator script on the same input. It writes the starting roster, final roster and changes between them.
+
+   ```sh
+   node --experimental-strip-types export-simulation.mts
+   ```
+
+4. Compare `users.csv` in each ZIP. Both `final.zip` and `bulk.zip` contain all six users. Load `baseline.zip` before applying `delta.zip` to a separate receiver. The delta contains just two user rows, the transferred student and the new arrival.
+
 ## Partial delta files
 
 SIS delta exports often contain only the records that changed. For example, a package might include new users and enrollments while referencing existing schools and classes that are not included in the ZIP.
