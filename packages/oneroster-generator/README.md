@@ -580,3 +580,29 @@ const district = createDistrict({
 - `ids` adds `metadata.familyIds` to family members. The JSON array holds one primary family ID for a student and can hold several IDs for an adult.
 
 `importBaseline` preserves links and supplied metadata. It groups users only by explicit family IDs. Labels without memberships remain on the student row. Composition, guardianship and per-child role overrides are unknown on import. Save the snapshot to retain those details.
+
+## Enroll siblings
+
+In realistic mode, `generateStudents` makes a seeded choice for each arrival. Set
+`families.existingFamilyProbability` between 0 and 1 to change the default 20%
+chance of joining a family with one to seven students. If none qualify, the
+student starts a new family. Supply a strategy to control that choice.
+
+```ts
+const sibling = generateStudents({
+  school: "west", count: 1,
+  family: { strategy: "existing", familyId: "family-1" }
+});
+
+const proposal = district.preview({
+  effectiveDate: "2025-10-01",
+  modifiedAt: "2025-10-01T12:00:00.000Z",
+  operations: [sibling]
+});
+```
+
+Choose `{ strategy: "new" }` to start a separate family for each student or
+`{ strategy: "automatic" }` for the default. An existing family supplies the
+first sibling's surname and individual links with known roles. A surname
+override takes precedence. An explicit `parentsPerStudent` count creates
+a separate family and cannot be combined with a strategy.
