@@ -1,3 +1,4 @@
+import { importFamilies } from "./family-exchange.js";
 import { createOneRoster, type AuthoredFileSet, type ParsedFileSet } from "@nicelion/oneroster";
 import { generationSettings, invalidConfig, resolveConfig, type GenerationSettings, type Result } from "./config.js";
 import { identitySpaces, type IdReservations } from "./identity.js";
@@ -69,7 +70,10 @@ export function importBaseline(
       if (ids) reservations[file] = [...new Set([...(reservations[file] ?? []), ...ids])];
     }
   }
+  const families = importFamilies(roster);
+  if (!families) return failure("invalid_family_metadata", "files.users.csv", "Supply valid family memberships and labels for linked adults.");
   const data = sealSnapshot({
+    families: families.length ? families : undefined,
     roster, config, settings: resolved.data, reservations, incompleteIdHistory: history === undefined ? true : undefined,
     revision: 0, parentId: null, ancestors: []
   });

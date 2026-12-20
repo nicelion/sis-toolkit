@@ -28,7 +28,7 @@ export function familyComposer(allocateAdult: (schoolIndex: number) => string,
 function composeFamily(id: string, students: StudentPosition[], settings: FamilySettings,
   random: Faker, allocateAdult: (schoolIndex: number, relationship: string) => string): Family {
   const weights = settings.compositionWeights ?? defaultCompositionWeights;
-  const choices = Object.keys(defaultCompositionWeights) as Family["composition"][];
+  const choices = Object.keys(defaultCompositionWeights) as (keyof typeof defaultCompositionWeights)[];
   const composition = random.helpers.weightedArrayElement(
     choices.map(value => ({ value, weight: weights[value] ?? 0 })).filter(choice => choice.weight > 0)
   );

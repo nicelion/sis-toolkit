@@ -1,3 +1,4 @@
+import { writeFamilyMetadata } from "./family-exchange.js";
 import { Conflicts } from "./conflicts.js";
 import { changeIdentity, type EmailChange, type UsernameChange, type UserIdReplacement } from "./user-identity.js";
 import { progress, type GradeAdvancement, type Graduation, type DistrictDeparture } from "./progression.js";
@@ -202,6 +203,7 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
     draft.reservations = reservations;
   });
   if (diagnostics.some(item => item.severity === "error")) return { valid: false, diagnostics };
+  writeFamilyMetadata(draft.roster, draft.families ?? [], draft.settings.families?.metadata);
   const { changes, summary } = compareRosters(source.roster, draft.roster);
   const proposed = childSnapshot(source, draft, scenario, changes);
   if (!proposed.valid) return proposed;
