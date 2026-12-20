@@ -20,4 +20,12 @@ getSubjectArea("01")?.name; // "English Language and Literature"
 getCourse("01001")?.title; // "English/Language Arts I (9th grade)"
 ```
 
+Use `listCourses()` to browse all current courses in ascending code order. Each call returns a new array of the same frozen records used by `getCourse`.
+
+```ts
+import { listCourses } from "@nicelion/sced-utils/courses/all";
+
+const mathematics = listCourses().filter(course => course.code.startsWith("02"));
+```
+
 For the full catalog import and details on bundle size, see `packages/sced-utils/README.md` in the repository.

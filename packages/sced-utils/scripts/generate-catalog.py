@@ -121,9 +121,9 @@ import type {{ Course }} from "../types.js";
 
 {records}
 
-const courses: Readonly<Record<string, Course | undefined>> = {{
+export const courses: Readonly<Record<string, Course>> = /* @__PURE__ */ Object.freeze({{
 {index}
-}};
+}});
 
 /** Looks up a five-digit course code in this subject area. */
 export function getCourse(code: string): Course | undefined {{
@@ -133,18 +133,23 @@ export function getCourse(code: string): Course | undefined {{
 
 
 def all_courses_source(subject_codes):
-    imports = "\n".join(f'import {{ getCourse as getCourse{code} }} from "./{code}.js";' for code in subject_codes)
-    index = "\n".join(f'  "{code}": getCourse{code},' for code in subject_codes)
+    imports = "\n".join(f'import {{ courses as courses{code} }} from "./{code}.js";' for code in subject_codes)
+    index = "\n".join(f'  "{code}": courses{code},' for code in subject_codes)
     return GENERATED + f'''import type {{ Course }} from "../types.js";
 {imports}
 
-const lookups: Readonly<Record<string, ((code: string) => Course | undefined) | undefined>> = {{
+const areas: Readonly<Record<string, Readonly<Record<string, Course>>>> = {{
 {index}
 }};
 
 /** Looks up a five-digit course code across all current subject areas. */
 export function getCourse(code: string): Course | undefined {{
-  return typeof code === "string" ? lookups[code.slice(0, 2)]?.(code) : undefined;
+  return typeof code === "string" ? areas[code.slice(0, 2)]?.[code] : undefined;
+}}
+
+/** Return the complete catalog in ascending SCED code order. */
+export function listCourses(): Course[] {{
+  return Object.keys(areas).sort().flatMap(code => Object.values(areas[code]!));
 }}
 '''
 

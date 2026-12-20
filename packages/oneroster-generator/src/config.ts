@@ -345,6 +345,7 @@ export function resolveConfig(
   );
   const plans: SchoolConfig[] =
     schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
+  const seed = config.seed ?? 42;
   const effectiveSchools = plans.map((plan, index) => {
     const effective = inherit(resolved, plan);
     const { counts, terms } = effective;
@@ -375,7 +376,7 @@ export function resolveConfig(
           "Add at least one course to generate classes or set the class target to zero.",
       });
     }
-    const courses = planCourses(counts, effective.courses, terms);
+    const courses = planCourses(counts, effective.courses, terms, seed, index);
     counts.classes = courses.reduce(
       (total, course) => total + course.sections,
       0,
@@ -447,7 +448,7 @@ export function resolveConfig(
     data: {
       ...config,
       calendar: year,
-      seed: config.seed ?? 42,
+      seed,
       defaults: resolved,
       schools: effectiveSchools,
     },

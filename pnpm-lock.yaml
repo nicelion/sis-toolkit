@@ -204,6 +204,9 @@ importers:
       '@nicelion/oneroster':
         specifier: workspace:*
         version: link:../oneroster
+      '@nicelion/sced-utils':
+        specifier: workspace:*
+        version: link:../sced-utils
       '@noble/hashes':
         specifier: 1.8.0
         version: 1.8.0

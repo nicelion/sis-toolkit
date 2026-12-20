@@ -64,7 +64,7 @@ export const course21997: Course = /* @__PURE__ */ Object.freeze({ code: "21997"
 export const course21998: Course = /* @__PURE__ */ Object.freeze({ code: "21998", title: "Engineering and Technology—Workplace Experience" });
 export const course21999: Course = /* @__PURE__ */ Object.freeze({ code: "21999", title: "Engineering and Technology—Other" });
 
-const courses: Readonly<Record<string, Course | undefined>> = {
+export const courses: Readonly<Record<string, Course>> = /* @__PURE__ */ Object.freeze({
   "21001": course21001,
   "21002": course21002,
   "21003": course21003,
@@ -126,7 +126,7 @@ const courses: Readonly<Record<string, Course | undefined>> = {
   "21997": course21997,
   "21998": course21998,
   "21999": course21999,
-};
+});
 
 /** Looks up a five-digit course code in this subject area. */
 export function getCourse(code: string): Course | undefined {

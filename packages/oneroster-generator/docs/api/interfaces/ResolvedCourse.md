@@ -10,6 +10,14 @@ A planned course at a school after inheritance and section allocation.
 
 ## Properties
 
+### scedCode?
+
+> `optional` **scedCode?**: `string`
+
+Five-digit SCED course code when a catalog course was selected.
+
+***
+
 ### sections
 
 > **sections**: `number`

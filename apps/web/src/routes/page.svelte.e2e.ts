@@ -200,11 +200,14 @@ test('exports course titles, subjects, and class counts from the school course p
 	const highSchoolCourses = courses.filter(
 		(course) => course.orgSourcedId === highSchool.sourcedId
 	);
-	expect(highSchoolCourses.map((course) => course.title)).toEqual([...titles, 'Course 3']);
+	expect(highSchoolCourses.slice(0, 2).map((course) => course.title)).toEqual(titles);
+	const generated = highSchoolCourses[2];
+	expect(generated.courseCode).toMatch(/^\d{5}$/);
+	expect(generated.subjectCodes).toEqual([generated.courseCode!.slice(0, 2)]);
 	expect(highSchoolCourses.map((course) => course.subjects)).toEqual([
 		['Mathematics', 'Science'],
 		[titles[1]],
-		['Course 3']
+		[expect.any(String)]
 	]);
 	const algebraClasses = classes.filter(
 		(row) => row.courseSourcedId === highSchoolCourses[0].sourcedId

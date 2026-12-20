@@ -51,7 +51,7 @@
 		<span class="ml-1 font-normal text-slate-600">(optional)</span>{/if}
 </p>
 {#if readOnly}
-	<input class="form-input" aria-label={label} {value} placeholder="Uses course title" readonly />
+	<input class="form-input" aria-label={label} {value} placeholder="Automatic" readonly />
 {:else}
 	<input type="hidden" name="subjects" {value} />
 	<details class="group/picker">

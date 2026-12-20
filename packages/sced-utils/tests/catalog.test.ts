@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { getSubjectArea, scedVersion, type Course } from "../src/index.js";
 import * as english from "../src/courses/01.js";
 import { course02052, getCourse as getMathematicsCourse } from "../src/courses/02.js";
-import { getCourse } from "../src/courses/all.js";
+import { getCourse, listCourses } from "../src/courses/all.js";
 
 test("looks up official subject areas by subject code or course prefix", () => {
   expect(scedVersion).toBe("13.0");
@@ -38,4 +38,12 @@ test("returns undefined for codes outside the current catalog", () => {
   expect(getCourse("01000")).toBeUndefined();
   expect(getCourse("06001")).toBeUndefined();
   expect(getCourse("99000")).toBeUndefined();
+});
+
+test("lists each current course once in code order using the shared records", () => {
+  const catalog = listCourses();
+  const codes = catalog.map(course => course.code);
+  expect(codes).toHaveLength(1791);
+  expect(codes).toEqual([...new Set(codes)].sort());
+  expect(catalog.every(course => getCourse(course.code) === course && getSubjectArea(course.code))).toBe(true);
 });

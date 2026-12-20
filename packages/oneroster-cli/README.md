@@ -41,6 +41,8 @@ Save the following as `district.json` in your working directory. Both walkthroug
 
 The district sets one student and one teacher per school. Cedar South overrides only the student count, so it gets two students and still inherits one teacher. The zeroes exclude administrators and parents. Keep IDs such as `"001"` in quotes to preserve leading zeroes.
 
+This example sets course counts only, so the generator picks SCED courses automatically. To mix local and catalog titles, set `defaults.courses` to `[{ "title": "Local History" }, {}]` and change `defaults.counts.courses` to `2`. See the generator’s course plans for subject and section options.
+
 ## 3. Generate the bulk ZIP
 
 ```sh

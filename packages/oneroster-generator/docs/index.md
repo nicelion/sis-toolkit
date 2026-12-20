@@ -257,6 +257,48 @@ if (proposed.valid) console.log(proposed.data.createdIds, proposed.data.changes)
 
 Duplicate names use the saved collision policy across existing users and earlier arrivals. Ineligible grades, roles, schools or classes reject the batch without consuming IDs. Opening the earlier snapshot restores its previous conventions. Omitted settings keep their values, keyed counts, templates and ID rules merge by key, and lists replace previous lists. Explicit school preferences continue to override district defaults. Unknown schools and invalid settings fail the whole scenario.
 
+## Course plans
+
+Use the same JSON settings for `generate --config` or `generateFileSet`. In the harness, edit the class target and individual course rows in School details.
+
+```ts
+import { resolveConfig } from "@nicelion/oneroster-generator";
+
+const plan = resolveConfig({
+  schools: [{
+    counts: { classes: 5 },
+    courses: [
+      { title: "Drawing", subjects: ["Art"], terms: ["Fall Term"] },
+      { sections: 4 }
+    ]
+  }]
+});
+if (plan.valid) {
+  const school = plan.data.schools[0]!;
+  console.log(school.courses.map(course => course.sections)); // [3, 4]
+  console.log(school.counts.classes); // 7
+}
+```
+
+The course list fixes the course count. A school list replaces the complete district list in `defaults.courses`. The generator distributes five classes across two courses as three and two. Setting the second course to four replaces only its share. Zero sections keeps the course without classes. An empty course list requires a zero class target.
+
+Leave both the title and subjects blank to select a course from the SCED 13.0 catalog in `@nicelion/sced-utils`. This also works when you omit the entire list. The seed and school position make the selection repeatable. Each school draws distinct codes until the available choices run out. Selection uses the full catalog across grade levels.
+
+In the example, the first course keeps the local title and subject. The second gets a SCED title and four classes. Inspect `school.courses[1]?.scedCode` to see its five-digit code before writing the roster.
+
+| Input | Generated course |
+| --- | --- |
+| `{}` | A SCED course and its subject area |
+| `{ subjects: ["Mathematics"] }` | A SCED mathematics course |
+| `{ title: "Local History" }` | The supplied title, also used as the subject |
+| `{ title: "Studio", subjects: ["Art", "Design"] }` | The supplied title and both subjects |
+
+A single matching subject area narrows the selection. With multiple or unrecognized subjects and no title, the generator preserves those subjects and uses a local title such as `Course 2`. OneRoster separates subjects with commas, so the generator removes commas from SCED subject labels. For a custom title containing commas, supply subjects explicitly or the subject list stays empty.
+
+In `courses.csv`, a SCED selection uses the five-digit code as `courseCode` and the two-digit area as `subjectCodes`. Each class inherits the course’s subjects and codes. Follow `enrollments.csv` → `classSourcedId` → `classes.csv` → `courseSourcedId` → `courses.csv` to find a student’s course. Changing a title leaves those links intact.
+
+Each class inherits its course's terms, then the school's or district's selection when omitted. A single calendar term is selected automatically.
+
 ## Plan an academic calendar
 
 Pass this JSON to `resolveConfig` or save it as `calendar.json` and run `pnpm exec oneroster generate --config calendar.json --out year.zip`.

@@ -17,6 +17,14 @@ getCourse("02052")?.title;       // "Algebra I"
 
 Pass codes as strings with leading zeros intact. `getSubjectArea` accepts a two-digit subject area code or uses the first two digits of a five-digit course code, even if the course is absent from the catalog. `getCourse` accepts an exact five-digit code and returns `undefined` if it is absent from the imported catalog. The package exports readonly `SubjectArea` and `Course` types.
 
+Use `listCourses()` to browse all current courses in ascending code order. Each call returns a new array of the same frozen records used by `getCourse`.
+
+```ts
+import { listCourses } from "@nicelion/sced-utils/courses/all";
+
+const mathematics = listCourses().filter(course => course.code.startsWith("02"));
+```
+
 ## Choosing an import
 
 - Use `@nicelion/sced-utils` for subject labels and the catalog version. This entry point loads zero course records.
@@ -28,8 +36,8 @@ Pass codes as strings with leading zeros intact. `getSubjectArea` accepts a two-
 | --- | ---: | ---: | ---: |
 | Subject lookup | 0 | 1,666 | 661 |
 | Single course `01001` | 1 | 96 | 116 |
-| Runtime lookup in subject `01` | 101 | 8,041 | 1,883 |
-| Runtime lookup across all courses | 1,791 | 143,627 | 27,287 |
+| Runtime lookup in subject `01` | 101 | 8,056 | 1,884 |
+| Runtime lookup across all courses | 1,791 | 143,189 | 27,011 |
 
 Run `pnpm --filter @nicelion/sced-utils check:bundles` to pack the built package, check the public imports and types from a temporary consumer, and report minified and gzipped sizes with esbuild. The check also verifies which course records and subject modules each import retains.
 

@@ -62,6 +62,25 @@ export function canonicalJson(input: unknown): string {
   });
 }
 
+// Older snapshots include the former course defaults in their hashed settings.
+// Reconstruct those settings only for validation. Never rewrite the saved records.
+function legacyCourseSettings(plan: ResolvedDistrictConfig, config: DistrictConfig) {
+  const titles = ["English Language Arts", "Mathematics", "Science", "Social Studies",
+    "Computer Science", "Visual Arts", "Physical Education", "World Languages"];
+  return {
+    ...plan,
+    schools: plan.schools.map((school, index) => {
+      const list = config.schools?.[index]?.courses ?? config.defaults?.courses;
+      const courses = school.courses.map(({ terms, sections }, i) => {
+        const input = list?.[i];
+        const title = input?.title?.trim() ? input.title : (!list && titles[i]) || "Course " + (i + 1);
+        return { title, subjects: input?.subjects ?? [title], terms, sections };
+      });
+      return { ...school, courses };
+    })
+  };
+}
+
 export function sealSnapshot(input: Omit<Snapshot, "revisionId">): Snapshot {
   // A spread from a previous snapshot may still include its ID.
   const json = canonicalJson({ ...input, revisionId: undefined });
@@ -149,7 +168,9 @@ export function validateSnapshot(input: unknown): Result<Snapshot> {
   if (!validated.valid) return { valid: false, diagnostics: validated.diagnostics };
   const resolved = resolveConfig(config);
   if (!resolved.valid) return invalid("config");
-  if (canonicalJson(resolved.data) !== canonicalJson(settings)) return invalid("settings");
+  const stored = canonicalJson(settings);
+  if (canonicalJson(resolved.data) !== stored &&
+    canonicalJson(legacyCourseSettings(resolved.data, config)) !== stored) return invalid("settings");
   const schools = new Set(orgs.filter(org => org.type === "school").map(org => org.sourcedId));
   if (orgs.find(org => org.type === "district")?.sourcedId !== settings.district?.sourcedId ||
     settings.schools.length !== schools.size ||
