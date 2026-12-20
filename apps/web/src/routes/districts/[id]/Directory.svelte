@@ -127,9 +127,7 @@
 		</div>
 		<nav aria-label="Pagination" class="flex flex-wrap items-center gap-4 text-sm">
 			<span>{d.total} results</span>
-			<a class="secondary-button" href={link({}, true)} download>
-				Download CSV (all pages)
-			</a>
+			<a class="secondary-button" href={link({}, true)} download> Download CSV (all pages) </a>
 			{#if d.page > 1}<a class="secondary-button" href={link({ page: String(d.page - 1) })}>
 					Previous
 				</a>{/if}
