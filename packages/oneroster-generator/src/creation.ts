@@ -2,7 +2,7 @@ import { writeFamilyMetadata } from "./family-exchange.js";
 import { familyArrivals } from "./family-arrivals.js";
 import type { Family } from "./families.js";
 import { ensureFamilyRole } from "./family-roles.js";
-import { classTerms, classTermEndOn } from "./assignments.js";
+import { activeOn, classTerms, classTermEndOn } from "./assignments.js";
 import type { TemporaryReference } from "./references.js";
 import { appendEntity, type EntityOperation } from "./entities.js";
 import { Faker, en } from "@faker-js/faker";
@@ -258,7 +258,10 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
   const pendingAddresses: (() => void)[] = [];
   const preferences = settings.families;
   const join = op.group === "student" && families && preferences?.mode === "realistic"
-    ? familyArrivals(families, preferences, people, [settings.seed, schoolIndex, users.length], () => allocate("parent", "1"),
+    ? familyArrivals(families, preferences, people,
+      roles.filter(row => (row.role === "teacher" || row.role === "siteAdministrator") &&
+        (effectiveDate ? activeOn(row, effectiveDate) : !row.endDate)).map(row => row.userSourcedId),
+      [settings.seed, schoolIndex, users.length], () => allocate("parent", "1"),
       (id, random) => {
         const adult = createUser(random, { schoolIndex, role: "parent", address, id, orgId: op.school,
           status: undefined, dateLastModified: undefined, grade: "", agentSourcedIds: [], pendingAddresses });
