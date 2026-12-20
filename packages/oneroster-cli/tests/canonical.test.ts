@@ -16,7 +16,11 @@ it("publishes the same two-school records as the API's loose CSV files", async (
   const binding = createOneRoster({ version: "1.2" });
   const loose = binding.write(api.data);
   if (!loose.valid) throw Error(JSON.stringify(loose.diagnostics));
-  expect(binding.parse(zip)).toEqual(binding.parse(loose.data));
+  const first = binding.parse(zip);
+  expect(first).toEqual(binding.parse(loose.data));
+  const repeat = join(await mkdtemp(join(tmpdir(), "oneroster-cli-")), "repeat.zip");
+  expect(await runCli(["generate", "--config", config, "--out", repeat])).toBe(0);
+  expect(binding.parse(repeat)).toEqual(first);
 });
 
 it("preserves the mixed identity recipe in a ZIP", async () => {

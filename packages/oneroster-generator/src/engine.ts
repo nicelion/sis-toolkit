@@ -77,6 +77,16 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
 
   const faker = new Faker({ locale: [en], seed });
 
+  // Keep names independent of school naming and the number of family contacts.
+  function nameStream(stream: number) {
+    const source = new Faker({ locale: [en] });
+    source.seed([seed, stream]);
+    return source;
+  }
+  const studentNames = nameStream(10);
+  const staffNames = nameStream(11);
+  const parentNames = nameStream(12);
+
   function allocate(kind: IdKind, fallback: string, schoolIndex?: number) {
     const school = schoolIndex === undefined ? undefined : plan.schools[schoolIndex];
     const scope = school?.idFormats?.[kind] && school.idFormats[kind] !== plan.idFormats?.[kind]
@@ -144,6 +154,10 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     });
   }
 
+  // Reserve output positions for the legacy parent-first CSV ordering, but
+  // let students and staff claim shared ID sequences and address suffixes first.
+  const addParents: (() => void)[] = [];
+  let nextRow = 0;
   let studentOrdinal = 0;
   let parentOrdinal = 0;
   let teacherOrdinal = 0;
@@ -162,13 +176,14 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     const parents = indexed(overrides?.parents);
     const teachers = indexed(overrides?.teachers);
     const admins = indexed(overrides?.admins);
-    function add(id: string, role: RoleRow["role"], override?: Override, agentSourcedIds: string[] = [], grade = "") {
-      const user = createUser(faker, {
+    function add(id: string, role: RoleRow["role"], override?: Override, agentSourcedIds: string[] = [], grade = "", row = nextRow++) {
+      const names = role === "student" ? studentNames : role === "parent" ? parentNames : staffNames;
+      const user = createUser(names, {
         id, schoolIndex, role, address, orgId: school.sourcedId,
         status, dateLastModified, grade: override?.grade ?? grade, agentSourcedIds, override
       });
-      users.push(user);
-      roles.push(createRole(id, role, school.sourcedId, status, dateLastModified, roleId));
+      users[row] = user;
+      roles[row] = createRole(id, role, school.sourcedId, status, dateLastModified, roleId);
       return user;
     }
     let parentIndex = 0;
@@ -177,12 +192,18 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       const override = students.get(i);
       const id = override?.sourcedId ?? allocate("student", `${prefixes.student}-${studentOrdinal}`, schoolIndex);
       const links: string[] = [];
-      for (let j = 0; j < counts.parentsPerStudent; j++) {
-        parentOrdinal++;
-        const parent = parents.get(parentIndex++);
-        const parentId = parent?.sourcedId ?? allocate("parent", `${prefixes.parent}-${parentOrdinal}`, schoolIndex);
-        links.push(parentId);
-        add(parentId, "parent", parent, [id]);
+      if (counts.parentsPerStudent) {
+        const start = nextRow;
+        nextRow += counts.parentsPerStudent;
+        addParents.push(() => {
+          for (let j = 0; j < counts.parentsPerStudent; j++) {
+            parentOrdinal++;
+            const parent = parents.get(parentIndex++);
+            const parentId = parent?.sourcedId ?? allocate("parent", `${prefixes.parent}-${parentOrdinal}`, schoolIndex);
+            links.push(parentId);
+            add(parentId, "parent", parent, [id], "", start + j);
+          }
+        });
       }
       school.students.push(add(id, "student", override, links, grades[i % grades.length] ?? "09"));
     }
@@ -278,6 +299,8 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       classIndex += 1;
     }
   }
+
+  for (const populate of addParents) populate();
 
   // Select only after generation so partial Deltas keep the full roster's IDs.
   const files: AuthoredFileSet["files"] = {
