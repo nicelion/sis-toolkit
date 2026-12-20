@@ -1,3 +1,5 @@
+import { activeOn } from '@nicelion/oneroster-generator';
+import { browseDirectory, countRows } from './directory';
 import { isCalendarDate } from '#lib/calendar-date.js';
 import type { Roster } from '#lib/roster.js';
 
@@ -10,5 +12,68 @@ export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDa
 		.sort()[0];
 	const requested = query.get('asOf');
 	const asOf = requested && isCalendarDate(requested) ? requested : (effectiveDate ?? firstTerm);
-	return { schools, school, asOf };
+	const directories = [
+		{ key: 'students', label: 'Students', rows: studentRows(roster, schools, asOf) }
+	];
+	const counts = directories.map(({ key, label, rows }) => countRows(key, label, rows));
+	const key = query.get('directory');
+	const selected = directories.find((item) => item.key === key);
+	const directory = selected && browseDirectory(selected.rows, query, school?.sourcedId);
+	const student =
+		key === 'students' && query.has('record')
+			? studentProfile(roster, query.get('record')!, schools, asOf)
+			: undefined;
+	return { schools, school, asOf, counts, directory, student };
+}
+
+function studentProfile(roster: Roster, id: string, schools: Roster['orgs'], asOf: string) {
+	const user = roster.users.find((row) => row.sourcedId === id);
+	const roles = roster.roles
+		.filter((role) => role.role === 'student' && role.userSourcedId === id)
+		.map((role) => ({
+			...role,
+			school: schools.find((s) => s.sourcedId === role.orgSourcedId)?.name ?? role.orgSourcedId,
+			current: activeOn(role, asOf)
+		}));
+	if (user && roles.length)
+		return {
+			user: {
+				sourcedId: id,
+				name: user.givenName + ' ' + user.familyName,
+				email: user.email,
+				username: user.username,
+				grades: user.grades
+			},
+			roles
+		};
+}
+
+function studentRows(roster: Roster, schools: Roster['orgs'], asOf: string) {
+	const names = new Map(schools.map((row) => [row.sourcedId, row.name]));
+	const assignments = new Map<string, Set<string>>();
+	for (const role of roster.roles) {
+		if (role.role !== 'student' || !names.has(role.orgSourcedId) || (asOf && !activeOn(role, asOf)))
+			continue;
+		const ids = assignments.get(role.userSourcedId) ?? new Set<string>();
+		ids.add(role.orgSourcedId);
+		assignments.set(role.userSourcedId, ids);
+	}
+	return roster.users
+		.filter((user) => assignments.has(user.sourcedId))
+		.map((user) => {
+			const ids = [...assignments.get(user.sourcedId)!];
+			return {
+				id: user.sourcedId,
+				schools: ids,
+				filters: { grade: user.grades },
+				search: [user.givenName + ' ' + user.familyName, user.email ?? ''],
+				values: {
+					Name: user.givenName + ' ' + user.familyName,
+					Grade: user.grades.join(', '),
+					Schools: ids.map((id) => names.get(id)).join(', '),
+					Email: user.email ?? '',
+					sourcedId: user.sourcedId
+				}
+			};
+		});
 }
