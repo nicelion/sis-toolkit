@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { parse } from 'csv-parse/sync';
 import { expect, test } from '@playwright/test';
 import { saveLeeDistrict } from '../../tests/lee-district';
 import fixture from '../../../../packages/oneroster-generator/examples/sarah.json' with { type: 'json' };
@@ -23,6 +25,11 @@ test('follows a shared parent across a transfer and revisits the original school
 	await page
 		.getByRole('combobox', { name: 'Destination school', exact: true })
 		.selectOption({ label: 'Washington' });
+	await page
+		.getByRole('group', { name: 'Destination classes (optional)' })
+		.getByRole('checkbox')
+		.first()
+		.check();
 	await page.getByRole('button', { name: 'Preview changes' }).click();
 	await page.getByRole('button', { name: 'Save roster scenario' }).click();
 	await expect(page.getByRole('heading', { name: 'Roster revision 2' })).toBeVisible();
@@ -41,12 +48,62 @@ test('follows a shared parent across a transfer and revisits the original school
 	await expect(children).toContainText('Mother · Guardian');
 	await children.getByRole('link').first().click();
 	await expect(page.getByRole('link', { name: /Ethan/ })).toBeVisible();
+	const schedule = page.getByRole('region', { name: 'District schedule' });
+	const history = page.getByRole('region', { name: 'Enrollment history' });
+	await expect(schedule).toContainText('Washington');
+	await expect(history).toContainText(/Lincoln.*Ended.*2026-10-01/);
+	await schedule
+		.getByRole('link', { name: /Section ·/ })
+		.first()
+		.click();
+	await expect(page.getByLabel('As of')).toHaveValue('2026-10-01');
+	await expect(page.getByLabel('Revision')).toHaveValue('2');
+	await expect(page.getByRole('row').getByRole('link', { name: /Emma/ })).toHaveAttribute(
+		'href',
+		/record=emma(&|$)/
+	);
+	await page.goBack();
+	await expect(schedule).toContainText('Washington');
 	await page.getByRole('link', { name: 'Sarah Lee' }).click();
 	await page.getByRole('link', { name: 'Family lee' }).click();
 	await expect(page.getByLabel('Member profile')).toContainText('Sarah Lee');
 	await page.getByRole('link', { name: 'Dashboard' }).click();
+	await expect(page.getByRole('heading', { name: 'School details' })).toBeVisible();
+	await page.getByLabel('Switch school').selectOption({ label: 'Lincoln' });
+	await page.getByRole('heading', { name: 'Lincoln' }).waitFor();
+	await page.getByRole('link', { name: 'Enrollments', exact: true }).click();
+	await page.getByLabel('Search enrollments').fill('emma');
+	await page.getByLabel('Include ended').check();
+	await page.getByRole('button', { name: 'Apply' }).click();
+	await page.waitForURL(/q=emma/);
+	const ended = page.getByRole('row').filter({ hasText: 'Ended' }).first();
+	await expect(ended.getByRole('link', { name: /Emma/ })).toHaveAttribute(
+		'href',
+		/record=emma(&|$)/
+	);
+	const download = page.waitForEvent('download');
+	await page.getByRole('link', { name: /Download CSV/ }).click();
+	const rows = parse(await readFile(await (await download).path()), { columns: true });
+	expect(rows[0]).toMatchObject({
+		Person: expect.stringMatching(/Emma/),
+		Status: 'Ended',
+		School: 'Lincoln',
+		End: '2026-10-01'
+	});
+	await ended.getByRole('link', { name: /Emma/ }).click();
+	await expect(schedule).toContainText('Washington');
 	await page.getByLabel('Revision').selectOption('1');
+	await expect(schedule).toContainText('Lincoln');
+	await expect(history).not.toContainText('Washington');
+	await expect(page.getByLabel('Revision').getByRole('option')).toHaveCount(2);
+	await page.getByRole('link', { name: 'Dashboard' }).click();
+	await expect(page.getByRole('heading', { name: 'School details' })).toBeVisible();
+	await page.getByLabel('Switch school').selectOption({ label: 'Washington' });
 	await expect(page.getByRole('link', { name: 'Parents & Guardians (0)' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'School details' })).toBeVisible();
 	await page.getByLabel('Switch school').selectOption({ label: 'Lincoln' });
 	await expect(counts).toHaveCount(1);
+	await page.getByRole('link', { name: 'Roster exports' }).click();
+	await expect(page.getByRole('heading', { name: 'Roster exports' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Export history' })).toHaveCount(0);
 });

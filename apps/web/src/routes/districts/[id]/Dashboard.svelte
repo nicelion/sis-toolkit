@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Schedule from './Schedule.svelte';
 	import Assignments from './Assignments.svelte';
 	import Offering from './Offering.svelte';
 	import { page } from '$app/state';
@@ -214,6 +215,7 @@
 						schools={browser.schools}
 					/>
 				{/if}
+				{#if browser.schedule}<Schedule schedule={browser.schedule} {query} />{/if}
 			{:else}
 				<div class="flex flex-wrap gap-3">
 					{#each browser.counts as count (count.key)}
