@@ -1,18 +1,33 @@
 import { groupingSettings } from "./grouping.js";
 import { z } from "zod";
 
-export const familySettings = z.strictObject({ ...groupingSettings.shape, mode: z.enum(["realistic", "fixed", "none"]) });
+export const defaultCompositionWeights = {
+  twoSharedParents: 45, singleParent: 20, separatedParents: 12, blended: 12,
+  parentsAndExtendedFamily: 6, grandparentLed: 3, otherGuardians: 2
+};
+const composition = z.enum(Object.keys(defaultCompositionWeights) as (keyof typeof defaultCompositionWeights)[]);
+const role = z.enum(["parent", "guardian", "relative"]);
+const probability = z.number().min(0).max(1);
+export const familySettings = z.strictObject({
+  ...groupingSettings.shape,
+  mode: z.enum(["realistic", "fixed", "none"]),
+  compositionWeights: z.partialRecord(composition, z.number().nonnegative())
+    .refine(weights => Object.values(weights).some(weight => weight > 0), "Expected a positive composition weight").optional(),
+  studentsWithoutContacts: probability.optional(),
+  overlappingAdults: probability.optional(),
+  relationshipRoles: z.record(z.string().trim().min(1), role).optional()
+});
 /** How a district generates family contacts. */
 export type FamilySettings = z.infer<typeof familySettings>;
 
 const id = z.string().min(1);
 const relationship = z.strictObject({
-  studentId: id, adultId: id, relationship: z.literal("parent"),
-  guardian: z.boolean(), role: z.enum(["parent", "guardian", "relative"])
+  studentId: id, adultId: id, relationship: id,
+  guardian: z.boolean(), role
 });
 export const family = z.strictObject({
   deviations: z.array(z.enum(["familySize", "gradeGap", "school"])).optional(),
-  id, composition: z.literal("singleParent"),
+  id, composition,
   studentIds: z.array(id), adultIds: z.array(id), relationships: z.array(relationship)
 });
 /** A district family. Student membership identifies the primary family. */
@@ -39,4 +54,24 @@ export function validMembership(families: Family[]): boolean {
     }
   }
   return true;
+}
+
+/** Resolve a link before projection. Unmapped custom labels need an explicit role. */
+export function resolveFamilyRole(
+  pair: Pick<FamilyRelationship, "relationship" | "guardian"> & Partial<Pick<FamilyRelationship, "role">>,
+  mappings: FamilySettings["relationshipRoles"] = {}
+): FamilyRelationship["role"] | undefined {
+  if (pair.role) return pair.role;
+  const label = pair.relationship;
+  if (Object.hasOwn(mappings, label)) return mappings[label];
+  switch (label) {
+    case "mother": case "father": case "parent": case "adoptiveParent":
+    case "stepmother": case "stepfather": case "stepparent":
+      return "parent";
+    case "legalGuardian": case "fosterParent":
+      return "guardian";
+    case "grandmother": case "grandfather": case "grandparent": case "aunt": case "uncle":
+    case "adultSibling": case "otherRelative": case "otherAdult": case "unknown":
+      return pair.guardian ? "guardian" : "relative";
+  }
 }
