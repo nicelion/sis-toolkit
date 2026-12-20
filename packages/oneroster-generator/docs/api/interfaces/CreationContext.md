@@ -10,6 +10,50 @@ Existing bulk records and their effective settings. Pass historical reservations
 
 ## Properties
 
+### families?
+
+> `optional` **families?**: `object`[]
+
+Primary family memberships, when known.
+
+#### adultIds
+
+> **adultIds**: `string`[]
+
+Adult members, including those shared with other families.
+
+#### composition?
+
+> `optional` **composition?**: `"twoSharedParents"` \| `"singleParent"` \| `"separatedParents"` \| `"blended"` \| `"parentsAndExtendedFamily"` \| `"grandparentLed"` \| `"otherGuardians"`
+
+Selected household pattern.
+
+#### deviations?
+
+> `optional` **deviations?**: (`"familySize"` \| `"gradeGap"` \| `"school"`)[]
+
+Preferences that could not be satisfied during grouping.
+
+#### id
+
+> **id**: `string`
+
+Stable district family ID.
+
+#### relationships
+
+> **relationships**: `object`[]
+
+Explicit links between individual members.
+
+#### studentIds
+
+> **studentIds**: `string`[]
+
+Students whose primary family is this one.
+
+***
+
 ### reservations?
 
 > `optional` **reservations?**: `Partial`\<`Record`\<`Space`, `string`[]\>\>
