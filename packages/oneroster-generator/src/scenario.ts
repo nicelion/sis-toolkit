@@ -1,5 +1,5 @@
 import { changeFamily, type FamilyChange } from "./family-changes.js";
-import { reconcileFamilyRoles } from "./family-roles.js";
+import { reconcileFamilyRoles, type RoleResolution } from "./family-roles.js";
 import { writeFamilyMetadata } from "./family-exchange.js";
 import { Conflicts } from "./conflicts.js";
 import { changeIdentity, type EmailChange, type UsernameChange, type UserIdReplacement } from "./user-identity.js";
@@ -83,6 +83,7 @@ export interface OperationContext {
   diagnostics: GeneratorDiagnostic[];
   conflicts: Conflicts;
   provisionalRoles: Set<string>;
+  roleResolutions: RoleResolution[];
   calendar: { yearId?: string };
   fail(code: string, message: string, path?: string): void;
 }
@@ -186,6 +187,7 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
   const diagnostics: GeneratorDiagnostic[] = [];
   const references = new References();
   const calendar = {};
+  const roleResolutions: RoleResolution[] = [];
   const provisionalRoles = new Set<string>();
   const conflicts = new Conflicts();
   const resolvedOperations = scenario.operations.map(operation => structuredClone(operation));
@@ -196,7 +198,7 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
         path: "operations[" + index + "]" + (path ? "." + path : "") });
     };
     try {
-      const context = { source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, provisionalRoles, calendar, fail };
+      const context = { source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, provisionalRoles, roleResolutions, calendar, fail };
       execute(context, operation);
       if (index === resolvedOperations.length - 1 && !diagnostics.some(item => item.severity === "error"))
         reconcileFamilyRoles(context);

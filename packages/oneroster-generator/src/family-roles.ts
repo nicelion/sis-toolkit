@@ -25,41 +25,58 @@ export function ensureFamilyRole(roles: Role[], { adultId, school, role }: Famil
   return added;
 }
 
-function requirements(snapshot: Snapshot, date: string, replacements?: Map<string, string>) {
+export type RoleResolution = Pick<FamilyAssignment, "adultId" | "role"> & { studentId: string };
+
+function requirements(snapshot: Snapshot, date: string, context?: OperationContext) {
+  const current = (id: string) => context?.conflicts.replacements.get(id) ?? id;
+  const pair = (student: string, adult: string) => JSON.stringify([current(student), current(adult)]);
+  // The first explicit choice identifies the imported responsibility even if the
+  // same scenario later edits, removes or moves the link.
+  const choices = new Map(context?.roleResolutions.map(link => [pair(link.studentId, link.adultId), link.role]));
+  const existing = new Set<string>();
   const schools = new Map<string, string[]>();
   for (const row of snapshot.roster.files["roles.csv"]?.rows ?? []) {
-    if (row.role !== "student" || !activeOn(row, date)) continue;
+    if (!activeOn(row, date)) continue;
+    if (choices.size && (row.role === "parent" || row.role === "guardian" || row.role === "relative"))
+      existing.add(assignmentKey({ adultId: current(row.userSourcedId), school: row.orgSourcedId, role: row.role }));
+    if (row.role !== "student") continue;
     const memberships = schools.get(row.userSourcedId) ?? [];
     memberships.push(row.orgSourcedId);
     schools.set(row.userSourcedId, memberships);
   }
-  const unresolved = new Map<string, string[]>();
+  const unresolved = new Map<string, { adultId: string; memberships: string[] }>();
+  const ambiguous = new Set<string>();
   const required = new Map<string, FamilyAssignment>();
   for (const family of snapshot.families ?? []) {
-    for (const { studentId, adultId, role } of family.relationships) {
+    for (const { studentId, adultId, role: supplied } of family.relationships) {
+      const key = pair(studentId, adultId);
+      const role = supplied ?? choices.get(key);
       if (!role) {
-        const key = JSON.stringify([replacements?.get(studentId) ?? studentId, replacements?.get(adultId) ?? adultId]);
-        unresolved.set(key, schools.get(studentId) ?? []);
+        for (const school of schools.get(studentId) ?? []) ambiguous.add(JSON.stringify([current(adultId), school]));
+        unresolved.set(key, { adultId: current(adultId), memberships: schools.get(studentId) ?? [] });
         continue;
       }
       for (const school of schools.get(studentId) ?? []) {
-        const assignment = { adultId: replacements?.get(adultId) ?? adultId, school, role };
-        required.set(assignmentKey(assignment), assignment);
+        const assignment = { adultId: current(adultId), school, role };
+        const id = assignmentKey(assignment);
+        if (supplied || existing.has(id)) required.set(id, assignment);
       }
     }
   }
-  return { required, unresolved };
+  return { required, unresolved, ambiguous };
 }
 
 /** Compare the whole scenario so siblings swapping schools keep their shared assignments. */
 export function reconcileFamilyRoles(context: OperationContext) {
   const { source, draft, effectiveDate: date } = context;
   if (!source.families?.length && !draft.families?.length) return;
-  const { required: before, unresolved: prior } = requirements(source, date, context.conflicts.replacements);
-  const { required: after, unresolved } = requirements(draft, date);
-  for (const [pair, schools] of unresolved) {
-    const previous = prior.get(pair);
-    if (previous && (previous.length !== schools.length || schools.some(school => !previous.includes(school))))
+  const { required: before, unresolved: prior } = requirements(source, date, context);
+  const { required: after, unresolved, ambiguous } = requirements(draft, date);
+  const remaining = new Set(draft.roster.files["users.csv"]?.rows.map(row => row.sourcedId));
+  for (const [pair, { adultId, memberships: previous }] of prior) {
+    if (!remaining.has(adultId)) continue;
+    const schools = unresolved.get(pair)?.memberships ?? [];
+    if (previous.length !== schools.length || schools.some(school => !previous.includes(school)))
       return context.fail("ambiguous_family_role", "Specify the adult’s role for this student before changing schools or ending attendance.");
   }
   // Creation must produce a valid intermediate bulk roster. Drop same-day provisional
@@ -82,6 +99,8 @@ export function reconcileFamilyRoles(context: OperationContext) {
     const key = row.role === "parent" || row.role === "guardian" || row.role === "relative"
       ? assignmentKey({ adultId: adult, school: row.orgSourcedId, role: row.role }) : undefined;
     if (key && before.has(key) && !after.has(key)) {
+      if (ambiguous.has(JSON.stringify([adult, row.orgSourcedId])))
+        return context.fail("ambiguous_family_role", "Specify the adult’s role for the remaining students at this school before ending an assignment.");
       if (!endAssignment(context, row)) return;
       ended.add(adult);
     } else active.add(adult);

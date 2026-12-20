@@ -27,7 +27,7 @@ const familyChange = z.discriminatedUnion("kind", [
  */
 export type FamilyChange = z.infer<typeof familyChange>;
 
-export function changeFamily({ draft, effectiveDate, fail }: OperationContext, operation: FamilyChange) {
+export function changeFamily({ draft, effectiveDate, fail, roleResolutions }: OperationContext, operation: FamilyChange) {
   const parsed = familyChange.safeParse(operation);
   if (!parsed.success) return fail("invalid_operation", "Supply a valid family change.", parsed.error.issues[0]?.path.join("."));
   const users = draft.roster.files["users.csv"]?.rows ?? [];
@@ -91,6 +91,7 @@ export function changeFamily({ draft, effectiveDate, fail }: OperationContext, o
   const role = resolveFamilyRole(link, draft.settings.families?.relationshipRoles);
   if (!role) return fail("invalid_relationship", "Specify a role for this relationship.", "relationship");
   if (!family.adultIds.includes(adultId)) family.adultIds.push(adultId);
+  if (current && !current.role) roleResolutions.push({ studentId, adultId, role });
   if (current) Object.assign(current, link, { role });
   else family.relationships.push({ ...link, role });
   student.agentSourcedIds = [...new Set([...student.agentSourcedIds ?? [], adultId])];
