@@ -15,13 +15,13 @@ const schools = [
 
 it("reopens a shared family and exports a single parent with a role at each school", () => {
   const original = unwrap(createDistrict({
-    schools, families: { mode: "realistic", compositionWeights: { singleParent: 1 }, studentsWithoutContacts: 0 }
+    schools, families: { mode: "realistic", familySizeWeights: { 3: 1 }, compositionWeights: { singleParent: 1 }, studentsWithoutContacts: 0 }
   })).current;
   const saved = unwrap(openDistrict(JSON.parse(JSON.stringify(original)))).current;
   expect(saved).toEqual(original);
   expect(saved.settings.families?.mode).toBe("realistic");
   const children = ["student-1", "student-2", "student-3"];
-  expect(saved.families).toEqual([{
+  expect(saved.families).toMatchObject([{
     id: "family-1", composition: "singleParent", studentIds: children, adultIds: ["parent-1"],
     relationships: children.map(studentId => ({ studentId, adultId: "parent-1", relationship: "parent", guardian: true, role: "parent" }))
   }]);

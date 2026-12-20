@@ -1,3 +1,4 @@
+import { groupingSettings } from "./grouping.js";
 import { z } from "zod";
 
 export const defaultCompositionWeights = {
@@ -10,6 +11,7 @@ const probability = z.number().min(0).max(1);
 export const familySettings = z.strictObject({
   /** Optional users.csv extensions for precise labels and family memberships. */
   metadata: z.strictObject({ relationships: z.boolean().optional(), ids: z.boolean().optional() }).optional(),
+  ...groupingSettings.shape,
   mode: z.enum(["realistic", "fixed", "none"]),
   compositionWeights: z.partialRecord(composition, z.number().nonnegative())
     .refine(weights => Object.values(weights).some(weight => weight > 0), "Expected a positive composition weight").optional(),
@@ -27,6 +29,7 @@ const relationship = z.strictObject({
 });
 export const family = z.strictObject({
   id, composition: composition.optional(),
+  deviations: z.array(z.enum(["familySize", "gradeGap", "school"])).optional(),
   studentIds: z.array(id), adultIds: z.array(id), relationships: z.array(relationship)
 });
 /** A district family. Student membership identifies the primary family. */

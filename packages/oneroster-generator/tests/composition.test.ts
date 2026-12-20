@@ -10,7 +10,7 @@ function unwrap<T>(result: Result<T>): T {
 function baseline(settings: Partial<FamilySettings>, students = 3) {
   return unwrap(createDistrict({
     schools: [{ grades: ["03"], counts: { students } }],
-    families: { mode: "realistic", studentsWithoutContacts: 0, overlappingAdults: 0, ...settings }
+    families: { mode: "realistic", familySizeWeights: { 3: 1 }, studentsWithoutContacts: 0, overlappingAdults: 0, ...settings }
   })).current;
 }
 
