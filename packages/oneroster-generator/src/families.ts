@@ -1,6 +1,7 @@
+import { groupingSettings } from "./grouping.js";
 import { z } from "zod";
 
-export const familySettings = z.strictObject({ mode: z.enum(["realistic", "fixed", "none"]) });
+export const familySettings = z.strictObject({ ...groupingSettings.shape, mode: z.enum(["realistic", "fixed", "none"]) });
 /** How a district generates family contacts. */
 export type FamilySettings = z.infer<typeof familySettings>;
 
@@ -10,6 +11,7 @@ const relationship = z.strictObject({
   guardian: z.boolean(), role: z.enum(["parent", "guardian", "relative"])
 });
 export const family = z.strictObject({
+  deviations: z.array(z.enum(["familySize", "gradeGap", "school"])).optional(),
   id, composition: z.literal("singleParent"),
   studentIds: z.array(id), adultIds: z.array(id), relationships: z.array(relationship)
 });
