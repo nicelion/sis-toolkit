@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RawData from './RawData.svelte';
 	import Assignments from './Assignments.svelte';
 	import Offering from './Offering.svelte';
 	import { page } from '$app/state';
@@ -42,6 +43,13 @@
 					next.set(key, value);
 		}
 		return resolve(`/districts/[id]?${next}`, { id });
+	}
+	let raw = $derived(page.url.searchParams.has('raw'));
+	function switchTab(showRaw: boolean) {
+		const next = new SvelteURLSearchParams(page.url.search);
+		if (showRaw) next.set('raw', '1');
+		else next.delete('raw');
+		return goto(resolve(`/districts/[id]?${next}`, { id }), { shallow: true });
 	}
 </script>
 
@@ -161,7 +169,33 @@
 					/>
 				</label>
 			</div>
-			{#if active && browser.directory}
+			{#if browser.raw}
+				<div role="tablist" aria-label="Record view" class="flex border-b border-slate-200">
+					{#each ['Details', 'Raw data'] as label, index (label)}
+						<button
+							role="tab"
+							aria-selected={raw === Boolean(index)}
+							tabindex={raw === Boolean(index) ? 0 : -1}
+							class="border-b-2 border-transparent px-4 py-2 text-sm font-semibold aria-selected:border-teal-700 aria-selected:text-teal-800"
+							onclick={() => switchTab(Boolean(index))}
+							onkeydown={(event) => {
+								if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+									event.preventDefault();
+									event.currentTarget.parentElement
+										?.querySelector<HTMLButtonElement>('[aria-selected=false]')
+										?.focus();
+									void switchTab(!raw);
+								}
+							}}
+						>
+							{label}
+						</button>
+					{/each}
+				</div>
+			{/if}
+			{#if browser.raw && raw}
+				{#key browser.raw}<RawData records={browser.raw} />{/key}
+			{:else if active && browser.directory}
 				{#if browser.student}
 					{@const student = browser.student}
 					<h2 class="text-2xl font-bold">{student.user.name}</h2>

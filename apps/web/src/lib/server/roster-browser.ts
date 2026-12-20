@@ -85,7 +85,26 @@ export function browseRoster(
 		key === 'enrollments'
 			? items.find((item) => item.row.sourcedId === query.get('record'))
 			: undefined;
+	function rawRecords() {
+		if (course) return [{ file: 'courses.csv', row: course.row }];
+		if (section) return [{ file: 'classes.csv', row: section.row }];
+		if (enrollment) return [{ file: 'enrollments.csv', row: enrollment.row }];
+		if (!selected && school) return [{ file: 'orgs.csv', row: school }];
+		if (!(student || staff || connections)) return;
+		const id = query.get('record');
+		// Prefer the original row because rosterRows normalizes omitted arrays.
+		const users = snapshot?.roster.files['users.csv']?.rows ?? roster.users;
+		const user = users.find((row) => row.sourcedId === id);
+		if (user)
+			return [
+				{ file: 'users.csv', row: user },
+				...roster.roles
+					.filter((row) => row.userSourcedId === id)
+					.map((row) => ({ file: 'roles.csv', row }))
+			];
+	}
 	return {
+		raw: rawRecords(),
 		indicators: conditions.map(({ ids, ...condition }) => ({ ...condition, total: ids.size })),
 		enrollment,
 		schools,
