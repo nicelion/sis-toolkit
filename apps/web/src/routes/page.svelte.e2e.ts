@@ -44,6 +44,7 @@ test('creates, reopens, and updates a district profile', async ({ page }) => {
 	await expect(district).toBeVisible();
 	const districtUrl = await district.getAttribute('href');
 	await district.click();
+	await page.getByRole('link', { name: 'District settings' }).click();
 	await expect(page.getByRole('heading', { name: 'Edit district' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByLabel('District name')).toHaveValue('Pine Valley School District');
@@ -67,6 +68,7 @@ test('creates, reopens, and updates a district profile', async ({ page }) => {
 	const renamedDistrict = page.getByRole('link', { name: 'Pine Valley Unified 1 school' });
 	await expect(renamedDistrict).toHaveAttribute('href', districtUrl!);
 	await renamedDistrict.click();
+	await page.getByRole('link', { name: 'District settings' }).click();
 	await expect(page.getByLabel('School name')).toHaveValue('Pine Valley Middle');
 	await expect(page.getByLabel('School abbreviation')).toHaveValue('middle');
 	await expect(page.getByLabel('Students', { exact: true })).toHaveValue('235');
@@ -94,6 +96,7 @@ test('deletes only the confirmed district and its saved exports', async ({ page,
 		.getByRole('link', { name: 'Download ZIP' })
 		.getAttribute('href'))!;
 	await page.goto(districtUrl);
+	await page.getByRole('link', { name: 'District settings' }).click();
 
 	const open = page.getByRole('button', { name: 'Delete district', exact: true });
 	const dialog = page.getByRole('dialog', { name: 'Delete district?' });
@@ -359,6 +362,7 @@ test('edits and deletes saved courses while preserving school copies', async ({ 
 	await expect(savedCourses).not.toContainText('Environmental Science');
 
 	await page.getByRole('link', { name: 'Lakeview Schools 2 schools' }).click();
+	await page.getByRole('link', { name: 'District settings' }).click();
 	await page.getByRole('button', { name: 'School details for Lakeview Middle' }).click();
 	await expect(page.getByRole('option', { name: 'Local Field Studies' })).toHaveCount(0);
 	await copyCourse('Environmental Systems · Science, Engineering and Technology');
@@ -400,6 +404,7 @@ test('edits and deletes saved courses while preserving school copies', async ({ 
 	await expect(predefined.getByRole('listitem')).toHaveCount(15);
 
 	await page.getByRole('link', { name: 'Lakeview Schools 2 schools' }).click();
+	await page.getByRole('link', { name: 'District settings' }).click();
 	await page.getByRole('button', { name: 'School details for Lakeview Middle' }).click();
 	await expect(
 		page.getByLabel('Course to add').locator('option').filter({ hasText: 'Environmental Systems' })
@@ -485,6 +490,7 @@ test('downloads a two-school baseline and exports dated arrivals and rollover as
 	await elementaryGrades.getByRole('checkbox', { name: 'Grade 1', exact: true }).check();
 	await page.getByRole('button', { name: 'Save district' }).click();
 	await page.getByRole('link', { name: 'Maple Ridge Schools 2 schools' }).click();
+	await page.getByRole('link', { name: 'District settings' }).click();
 	await expect(elementaryGrades.getByRole('checkbox', { name: 'Kindergarten' })).toBeChecked();
 	await expect(
 		elementaryGrades.getByRole('checkbox', { name: 'Grade 1', exact: true })
@@ -572,6 +578,7 @@ test('downloads a two-school baseline and exports dated arrivals and rollover as
 	await page.getByLabel('Students', { exact: true }).first().fill('1');
 	await page.getByRole('button', { name: 'Save district' }).click();
 	await page.getByRole('link', { name: 'Maple Ridge Schools 2 schools' }).click();
+	await expect(page.getByRole('link', { name: /Maple Elementary/ })).toBeVisible();
 	await page.getByRole('link', { name: 'Roster exports' }).click();
 
 	await page.getByText('Custom file-selection test', { exact: true }).click();
@@ -945,6 +952,7 @@ test('validates and reopens a multi-term calendar', async ({ page, request }) =>
 	await page.getByLabel('Assign classes to Spring').check();
 	await page.getByRole('button', { name: 'Save district' }).click();
 	await page.getByRole('link', { name: /Calendar District/ }).click();
+	await page.getByRole('link', { name: 'District settings' }).click();
 	await expect(page.getByLabel('Assign classes to Spring')).toBeChecked();
 	await expect(second.getByLabel('Term start')).toHaveValue('2027-01-10');
 	await page.getByRole('button', { name: 'School details for Calendar School' }).click();
@@ -1016,6 +1024,16 @@ test('replays a two-school transfer and arrival through TypeScript and the CLI',
 		.first()
 		.check();
 	await save(2);
+	await page.getByRole('link', { name: 'Dashboard' }).click();
+	await expect(page.getByLabel('As of')).toHaveValue('2026-10-01');
+	await page.getByLabel('Switch school').selectOption('east');
+	await expect(page.getByRole('heading', { name: 'east' })).toBeVisible();
+	await page.getByLabel('Revision').selectOption('1');
+	await expect(page.getByLabel('As of')).toHaveValue('2026-08-01');
+	await expect(page.getByRole('heading', { name: 'east' })).toBeVisible();
+	await page.getByRole('link', { name: 'Roster changes' }).click();
+	await expect(page.getByRole('heading', { name: 'Roster revision 1' })).toBeVisible();
+	await page.getByRole('link', { name: 'Open latest roster revision' }).click();
 	await page.getByLabel('Effective date').fill('2026-10-02');
 	await page.getByRole('checkbox', { name: 'Student arrivals' }).check();
 	await page.getByLabel('Student arrival school').selectOption('west');
@@ -1141,4 +1159,44 @@ test('previews, saves and exports section capacity settings', async ({ page, req
 	expect(
 		classes.map((c) => students.filter((e) => e.classSourcedId === c.sourcedId).length)
 	).toEqual([3, 3, 3, 2]);
+});
+
+test('browses a saved district and both schools without publishing', async ({ page }) => {
+	await page.goto('/districts/new');
+	await page.getByLabel('District name').fill('Summit District');
+	await page.getByRole('button', { name: 'Add school' }).click();
+	for (const [index, name] of ['North', 'South'].entries()) {
+		await page.getByLabel('School name').nth(index).fill(name);
+		await page.getByLabel('Students', { exact: true }).nth(index).fill('2');
+	}
+	await page.getByRole('button', { name: 'Save district' }).click();
+	await page.getByRole('link', { name: /Summit District/ }).click();
+	await page.waitForURL('**/districts/*');
+	const district = page.url();
+	await expect(page.getByRole('heading', { name: 'Summit District' })).toBeVisible();
+	await page.getByRole('link', { name: 'Generate baseline' }).click();
+	await page.getByRole('button', { name: 'Generate baseline' }).click();
+	await expect(page.getByText('Roster revision 1 (baseline)')).toBeVisible();
+	await page.goto(district);
+	await expect(page.getByLabel('As of')).toHaveValue('2026-08-01');
+	await page.getByRole('link', { name: 'North' }).click();
+	await expect(page.getByRole('heading', { name: 'North' })).toBeVisible();
+	await page.getByLabel('As of').fill('2026-09-05');
+	await page.getByLabel('Switch school').selectOption({ label: 'South' });
+	await expect(page.getByRole('heading', { name: 'South' })).toBeVisible();
+	await page.reload();
+	await expect(page.getByLabel('As of')).toHaveValue('2026-09-05');
+	await page.getByRole('link', { name: 'Families' }).click();
+	await page.getByLabel('Find a family').fill('no-match');
+	await page.getByRole('button', { name: 'Search' }).click();
+	await expect(page.getByRole('heading', { name: '0 families found' })).toBeVisible();
+	await page.getByRole('link', { name: 'Dashboard' }).click();
+	await expect(page.getByRole('heading', { name: 'South' })).toBeVisible();
+	await expect(page.getByLabel('As of')).toHaveValue('2026-09-05');
+	await page.getByRole('link', { name: 'District settings' }).click();
+	await expect(page.getByLabel('District name')).toHaveValue('Summit District');
+	await page.getByRole('link', { name: 'Roster changes' }).click();
+	await expect(page.getByRole('heading', { name: 'Roster revision 1' })).toBeVisible();
+	await page.getByRole('link', { name: 'Roster exports' }).click();
+	await expect(page.getByRole('link', { name: 'Download ZIP' })).toHaveCount(0);
 });

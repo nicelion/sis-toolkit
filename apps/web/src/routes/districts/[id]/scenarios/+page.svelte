@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { rosterQuery } from '#lib/roster-navigation.js';
+	import { page } from '$app/state';
 	import FamilyReport from '#lib/FamilyReport.svelte';
 	import { resolve } from '$app/paths';
 	import AccessChangeFields from '#lib/AccessChangeFields.svelte';
@@ -17,6 +19,10 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let contextQuery = $derived(rosterQuery(page.url.searchParams));
+	let scopeQuery = $derived(
+		contextQuery.has('scope') ? 'scope=' + encodeURIComponent(contextQuery.get('scope')!) : ''
+	);
 	let placementCount = $state(0);
 	let access = $state(false);
 	let dirty = $state(false);
@@ -67,10 +73,22 @@
 <svelte:head><title>Roster changes | OneRoster</title></svelte:head>
 
 <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-teal-800">
-	<a class="hover:underline" href={resolve('/districts/[id]', { id: data.id })}>
+	<a
+		class="hover:underline"
+		href={resolve(`/districts/[id]?settings&${contextQuery}`, { id: data.id })}
+	>
 		← District settings
 	</a>
-	<a class="hover:underline" href={resolve('/districts/[id]/exports', { id: data.id })}>
+	<a
+		class="text-sm font-semibold text-teal-800 hover:underline"
+		href={resolve(`/districts/[id]?${contextQuery}`, { id: data.id })}
+	>
+		Dashboard
+	</a>
+	<a
+		class="hover:underline"
+		href={resolve(`/districts/[id]/exports?${contextQuery}`, { id: data.id })}
+	>
 		Roster exports
 	</a>
 </div>
@@ -358,7 +376,10 @@
 			</section>
 		{/if}
 	{:else}
-		<a class="secondary-button mt-5" href={resolve('/districts/[id]/scenarios', { id: data.id })}>
+		<a
+			class="secondary-button mt-5"
+			href={resolve(`/districts/[id]/scenarios?${scopeQuery}`, { id: data.id })}
+		>
 			Open latest roster revision
 		</a>
 	{/if}
@@ -372,7 +393,7 @@
 						<a
 							class="font-semibold text-teal-800 hover:underline"
 							aria-current={entry.revision === revision ? 'page' : undefined}
-							href={resolve(`/districts/[id]/scenarios?revision=${entry.revision}`, {
+							href={resolve(`/districts/[id]/scenarios?revision=${entry.revision}&${scopeQuery}`, {
 								id: data.id
 							})}
 						>
@@ -389,7 +410,10 @@
 {:else}
 	<section class="mt-7 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
 		<p>Generate a baseline roster before planning a change.</p>
-		<a class="primary-button mt-4" href={resolve('/districts/[id]/exports', { id: data.id })}>
+		<a
+			class="primary-button mt-4"
+			href={resolve(`/districts/[id]/exports?${contextQuery}`, { id: data.id })}
+		>
 			Generate baseline roster
 		</a>
 	</section>

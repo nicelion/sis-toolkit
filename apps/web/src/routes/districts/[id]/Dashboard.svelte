@@ -1,0 +1,167 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import type { PageData } from './$types';
+
+	let { dashboard }: { dashboard: NonNullable<PageData['dashboard']> } = $props();
+	let { id, name, browser, revision } = $derived(dashboard);
+	let school = $derived(browser?.school);
+
+	let asOf = $derived(browser?.asOf);
+
+	function selection(scope?: string, date = asOf, selected = revision) {
+		const query = new SvelteURLSearchParams();
+		if (selected) query.set('revision', String(selected));
+		if (date) query.set('asOf', date);
+		if (scope) query.set('scope', scope);
+		return query.toString();
+	}
+	let query = $derived(selection(school?.sourcedId));
+	function overview(scope?: string, date?: string, selected?: number) {
+		return resolve(`/districts/[id]?${selection(scope, date, selected)}`, { id });
+	}
+</script>
+
+<nav aria-label="Breadcrumb" class="mb-6 flex flex-wrap gap-2 text-sm text-slate-600">
+	<a class="font-semibold text-teal-800 hover:underline" href={resolve('/')}>All districts</a> /
+	{#if school}
+		<a class="font-semibold text-teal-800 hover:underline" href={overview()}>{name}</a> / {school.name}
+	{:else}
+		{name}
+	{/if}
+</nav>
+<div class="grid items-start gap-8 md:grid-cols-[13rem_minmax(0,1fr)]">
+	<aside class="grid gap-4 text-sm font-semibold">
+		<label>
+			Switch district
+			<select
+				class="form-input"
+				onchange={(e) => goto(resolve('/districts/[id]', { id: e.currentTarget.value }))}
+			>
+				{#each dashboard.districts as district (district.id)}
+					<option value={district.id} selected={district.id === id}>{district.name}</option>
+				{/each}
+			</select>
+		</label>
+		{#if browser}
+			<label>
+				Switch school
+				<select class="form-input" onchange={(e) => goto(overview(e.currentTarget.value))}>
+					<option value="" selected={!school}>All schools</option>
+					{#each browser.schools as item (item.sourcedId)}
+						<option value={item.sourcedId} selected={item === school}>{item.name}</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
+		<nav
+			aria-label="District navigation"
+			class="grid grid-cols-2 gap-1 text-slate-700 md:grid-cols-1"
+		>
+			<a
+				class="rounded-lg bg-teal-100 px-3 py-2 text-teal-950"
+				aria-current="page"
+				href={overview(school?.sourcedId)}
+			>
+				Dashboard
+			</a>
+			<a
+				class="rounded-lg px-3 py-2 hover:bg-slate-200"
+				href={resolve(`/districts/[id]/families?${query}`, { id })}
+			>
+				Families
+			</a>
+			<a
+				class="rounded-lg px-3 py-2 hover:bg-slate-200"
+				href={resolve(`/districts/[id]/scenarios?${query}`, { id })}
+			>
+				Roster changes
+			</a>
+			<a
+				class="rounded-lg px-3 py-2 hover:bg-slate-200"
+				href={resolve(`/districts/[id]/exports?${query}`, { id })}
+			>
+				Roster exports
+			</a>
+			<a
+				class="rounded-lg px-3 py-2 hover:bg-slate-200"
+				href={resolve(`/districts/[id]?settings&${query}`, { id })}
+			>
+				District settings
+			</a>
+		</nav>
+	</aside>
+	<section class="grid min-w-0 gap-6">
+		<header>
+			<p class="mb-1 text-sm font-semibold text-teal-800">
+				{school ? 'School' : 'District'} overview
+			</p>
+			<h1 class="text-3xl font-bold tracking-tight wrap-anywhere">{school?.name ?? name}</h1>
+		</header>
+		{#if browser}
+			<div
+				class="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold sm:grid-cols-2"
+			>
+				<label>
+					Revision
+					<select
+						class="form-input"
+						onchange={(e) => goto(overview(school?.sourcedId, '', Number(e.currentTarget.value)))}
+					>
+						{#each dashboard.revisions as item (item.revision)}
+							<option value={item.revision} selected={item.revision === revision}>
+								{item.revision} · {item.date ?? 'Baseline'}
+							</option>
+						{/each}
+					</select>
+				</label>
+				<label>
+					As of
+					<input
+						class="form-input"
+						type="date"
+						bind:value={asOf}
+						onchange={(e) => goto(overview(school?.sourcedId, e.currentTarget.value))}
+					/>
+				</label>
+			</div>
+			{#if school}
+				<div class="rounded-xl border border-slate-200 bg-white p-5">
+					<h2 class="font-semibold">School details</h2>
+					<p class="mt-3 text-sm text-slate-600">
+						sourcedId <code class="ml-2 text-slate-950">{school.sourcedId}</code>
+					</p>
+					{#if school.identifier}<p class="mt-2 text-sm text-slate-600">
+							Identifier {school.identifier}
+						</p>{/if}
+				</div>
+			{:else}
+				<h2 class="text-lg font-semibold">Schools ({browser.schools.length})</h2>
+				<div class="grid gap-3 sm:grid-cols-2">
+					{#each browser.schools as item (item.sourcedId)}
+						<a
+							class="grid gap-2 rounded-xl border border-slate-200 bg-white p-5 wrap-anywhere hover:border-teal-700"
+							href={overview(item.sourcedId)}
+						>
+							<span class="font-semibold text-teal-800">
+								{item.name} <span aria-hidden="true">→</span>
+							</span>
+							<code class="text-xs text-slate-600">{item.sourcedId}</code>
+						</a>
+					{/each}
+				</div>
+			{/if}
+		{:else}
+			<div class="rounded-xl border border-slate-200 bg-white p-6">
+				<h2 class="text-lg font-semibold">No roster yet</h2>
+				<p class="mt-2 mb-5 text-sm text-slate-600">
+					Generate a baseline from district settings to browse the saved schools.
+				</p>
+				<a class="primary-button" href={resolve('/districts/[id]/exports', { id })}>
+					Generate baseline
+				</a>
+			</div>
+		{/if}
+	</section>
+</div>

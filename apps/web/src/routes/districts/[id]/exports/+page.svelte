@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { rosterQuery } from '#lib/roster-navigation.js';
+	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { exportFiles, resolveExportFiles, type ExportFile } from '#lib/export-selection.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let contextQuery = $derived(rosterQuery(page.url.searchParams));
 	let requested = $state<ExportFile[] | undefined>(undefined);
 	let submitting = $state(false);
 	let available = $derived(exportFiles.filter((file) => (data.counts?.[file] ?? 0) > 0));
@@ -49,9 +52,15 @@
 
 <a
 	class="text-sm font-semibold text-teal-800 hover:underline"
-	href={resolve('/districts/[id]', { id: data.id })}
+	href={resolve(`/districts/[id]?settings&${contextQuery}`, { id: data.id })}
 >
 	← District settings
+</a>
+<a
+	class="ml-4 text-sm font-semibold text-teal-800 hover:underline"
+	href={resolve(`/districts/[id]?${contextQuery}`, { id: data.id })}
+>
+	Dashboard
 </a>
 <h1 class="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Roster exports</h1>
 <p class="mt-2 text-slate-600">{data.districtName}</p>
@@ -66,6 +75,11 @@
 	<div class="mt-7 flex flex-wrap items-end justify-between gap-4">
 		{#if data.revisions.length > 1}
 			<form method="GET" class="flex flex-wrap items-end gap-2">
+				{#if contextQuery.has('scope')}<input
+						type="hidden"
+						name="scope"
+						value={contextQuery.get('scope')}
+					/>{/if}
 				<label class="text-sm font-medium">
 					Source revision
 					<select class="form-input" name="revision">

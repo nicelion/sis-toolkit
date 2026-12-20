@@ -10,7 +10,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let districtUrl = $derived(resolve('/districts/[id]', { id: data.districtId }));
+	let districtUrl = $derived(resolve('/districts/[id]?settings', { id: data.districtId }));
 	let courses = $derived(
 		(form?.values?.courseDetails ?? data.courseDetails).map((course) => ({
 			...course,

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Dashboard from './Dashboard.svelte';
+	import { rosterQuery } from '#lib/roster-navigation.js';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -6,100 +8,111 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let query = $derived(rosterQuery(page.url.searchParams));
 	let title = $derived(data.isNew ? 'New district' : 'Edit district');
 	let deleteDialog = $state<HTMLDialogElement>();
 	let deleting = $state(false);
 </script>
 
-<svelte:head>
-	<title>{title} | OneRoster</title>
-</svelte:head>
-
-<a
-	href={resolve('/')}
-	class="inline-flex items-center gap-2 text-sm font-semibold text-teal-800 hover:underline"
->
-	<span aria-hidden="true">←</span> All districts
-</a>
-<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-	<h1 class="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{title}</h1>
-	{#if !data.isNew}
-		<div class="flex flex-wrap gap-2">
-			<a
-				class="secondary-button"
-				href={resolve('/districts/[id]/families', { id: page.params.id! })}
-			>
-				Families
-			</a>
-			<a
-				class="secondary-button"
-				href={resolve('/districts/[id]/scenarios', { id: page.params.id! })}
-			>
-				Roster changes
-			</a>
-			<a class="primary-button" href={resolve('/districts/[id]/exports', { id: page.params.id! })}>
-				Roster exports
-			</a>
-			<button
-				type="button"
-				class="secondary-button border-red-200 text-red-800 hover:border-red-700 hover:text-red-900"
-				onclick={() => deleteDialog?.showModal()}
-			>
-				Delete district
-			</button>
-		</div>
-	{/if}
-</div>
-
-{#key form ?? data}
-	<DistrictProfileForm initial={form?.values ?? data.values} error={form?.error} />
-{/key}
-
-{#if !data.isNew}
-	<dialog
-		bind:this={deleteDialog}
-		aria-labelledby="delete-district-title"
-		aria-describedby="delete-district-description"
-		oncancel={(event) => {
-			if (deleting) event.preventDefault();
-		}}
-		class="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-6 text-slate-950 shadow-xl backdrop:bg-slate-950/40"
+<svelte:head><title>{data.dashboard?.name ?? title} | OneRoster</title></svelte:head>
+{#if data.dashboard}
+	<Dashboard dashboard={data.dashboard} />
+{:else}
+	<a
+		href={resolve('/')}
+		class="inline-flex items-center gap-2 text-sm font-semibold text-teal-800 hover:underline"
 	>
-		<h2 id="delete-district-title" class="text-lg font-semibold">Delete district?</h2>
-		<p id="delete-district-description" class="mt-2 text-sm leading-relaxed text-slate-700">
-			This will permanently delete <strong class="wrap-anywhere">{data.values.name}</strong> and its saved
-			roster snapshots, scenarios, exports, and receiver observations from this app.
-		</p>
-		<form
-			method="POST"
-			action="?/delete"
-			class="mt-5 flex flex-wrap justify-end gap-2"
-			use:enhance={() => {
-				deleting = true;
-				return async ({ update }) => {
-					try {
-						await update();
-					} finally {
-						deleting = false;
-					}
-				};
+		<span aria-hidden="true">←</span> All districts
+	</a>
+	<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+		<h1 class="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{title}</h1>
+		{#if !data.isNew}
+			<div class="flex flex-wrap gap-2">
+				<a
+					class="secondary-button"
+					href={resolve(`/districts/[id]?${query}`, { id: page.params.id! })}
+				>
+					Dashboard
+				</a>
+				<a
+					class="secondary-button"
+					href={resolve(`/districts/[id]/families?${query}`, { id: page.params.id! })}
+				>
+					Families
+				</a>
+				<a
+					class="secondary-button"
+					href={resolve(`/districts/[id]/scenarios?${query}`, { id: page.params.id! })}
+				>
+					Roster changes
+				</a>
+				<a
+					class="primary-button"
+					href={resolve(`/districts/[id]/exports?${query}`, { id: page.params.id! })}
+				>
+					Roster exports
+				</a>
+				<button
+					type="button"
+					class="secondary-button border-red-200 text-red-800 hover:border-red-700 hover:text-red-900"
+					onclick={() => deleteDialog?.showModal()}
+				>
+					Delete district
+				</button>
+			</div>
+		{/if}
+	</div>
+
+	{#key form ?? data}
+		<DistrictProfileForm initial={form?.values ?? data.values} error={form?.error} />
+	{/key}
+
+	{#if !data.isNew}
+		<dialog
+			bind:this={deleteDialog}
+			aria-labelledby="delete-district-title"
+			aria-describedby="delete-district-description"
+			oncancel={(event) => {
+				if (deleting) event.preventDefault();
 			}}
+			class="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-6 text-slate-950 shadow-xl backdrop:bg-slate-950/40"
 		>
-			<input type="hidden" name="confirmDistrict" value={page.params.id} />
-			<button
-				type="button"
-				class="secondary-button"
-				disabled={deleting}
-				onclick={() => deleteDialog?.close()}
+			<h2 id="delete-district-title" class="text-lg font-semibold">Delete district?</h2>
+			<p id="delete-district-description" class="mt-2 text-sm leading-relaxed text-slate-700">
+				This will permanently delete <strong class="wrap-anywhere">{data.values.name}</strong> and its
+				saved roster snapshots, scenarios, exports, and receiver observations from this app.
+			</p>
+			<form
+				method="POST"
+				action="?/delete"
+				class="mt-5 flex flex-wrap justify-end gap-2"
+				use:enhance={() => {
+					deleting = true;
+					return async ({ update }) => {
+						try {
+							await update();
+						} finally {
+							deleting = false;
+						}
+					};
+				}}
 			>
-				Cancel
-			</button>
-			<button
-				class="primary-button bg-red-700 hover:bg-red-800 focus-visible:outline-red-700"
-				disabled={deleting}
-			>
-				{deleting ? 'Deleting…' : 'Delete permanently'}
-			</button>
-		</form>
-	</dialog>
+				<input type="hidden" name="confirmDistrict" value={page.params.id} />
+				<button
+					type="button"
+					class="secondary-button"
+					disabled={deleting}
+					onclick={() => deleteDialog?.close()}
+				>
+					Cancel
+				</button>
+				<button
+					class="primary-button bg-red-700 hover:bg-red-800 focus-visible:outline-red-700"
+					disabled={deleting}
+				>
+					{deleting ? 'Deleting…' : 'Delete permanently'}
+				</button>
+			</form>
+		</dialog>
+	{/if}
 {/if}

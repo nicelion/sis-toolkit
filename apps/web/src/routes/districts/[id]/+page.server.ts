@@ -7,11 +7,15 @@ import {
 	createDistrictProfile,
 	deleteDistrictProfile,
 	getDistrictProfile,
+	listDistrictProfiles,
 	updateDistrictProfile
 } from '#lib/server/district-profiles.js';
+import { browseRoster } from '#lib/server/roster-browser.js';
+import { getRosterSnapshot, listRosterRevisions } from '#lib/server/roster-snapshots.js';
+import { parseExportRevision } from '#lib/server/export-revision.js';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
+export const load: PageServerLoad = ({ params, url }) => {
 	if (params.id === 'new') {
 		return {
 			isNew: true,
@@ -30,6 +34,27 @@ export const load: PageServerLoad = ({ params }) => {
 
 	const profile = getDistrictProfile(params.id);
 	if (!profile) error(404, 'District profile not found.');
+	if (!url.searchParams.has('settings')) {
+		const requested = url.searchParams.get('revision');
+		const revision = parseExportRevision(requested);
+		if (requested !== null && !revision) error(404, 'Roster revision not found.');
+		const source = getRosterSnapshot(params.id, revision);
+		if (revision && !source) error(404, 'Roster revision not found.');
+		return {
+			dashboard: {
+				id: params.id,
+				name: profile.name,
+				districts: listDistrictProfiles(),
+				revisions: listRosterRevisions(params.id).map(({ revision, scenario }) => ({
+					revision,
+					date: scenario?.effectiveDate
+				})),
+				revision: source?.revision,
+				browser:
+					source && browseRoster(source.dataset, url.searchParams, source.snapshot.effectiveDate)
+			}
+		};
+	}
 	return { isNew: false, values: toFormValues(profile) };
 };
 

@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { rosterQuery } from '#lib/roster-navigation.js';
+	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 	import ScenarioChanges from '#lib/ScenarioChanges.svelte';
 	let { data, form }: PageProps = $props();
+	let contextQuery = $derived(rosterQuery(page.url.searchParams));
 	let browser = $derived(data.browser);
 	let family = $derived(browser?.selected);
 	let person = $derived(family?.person);
@@ -14,7 +17,9 @@
 		offset = browser?.offset,
 		revision = data.revision
 	) {
-		const query = new SvelteURLSearchParams({ revision: String(revision) });
+		const query = new SvelteURLSearchParams(contextQuery);
+		query.set('revision', String(revision));
+		if (revision !== data.revision) query.delete('asOf');
 		if (browser?.school) query.set('school', browser.school.id);
 		if (browser?.query) query.set('q', browser.query);
 		for (const key of browser?.active ?? []) query.set(key, 'on');
@@ -48,13 +53,19 @@
 <div class="flex flex-wrap justify-between gap-3">
 	<a
 		class="text-sm font-semibold text-teal-800 hover:underline"
-		href={resolve('/districts/[id]', { id: data.id })}
+		href={resolve(`/districts/[id]?settings&${contextQuery}`, { id: data.id })}
 	>
 		← District settings
 	</a>
 	<a
 		class="text-sm font-semibold text-teal-800 hover:underline"
-		href={resolve(`/districts/[id]/exports?${data.revision ? 'revision=' + data.revision : ''}`, {
+		href={resolve(`/districts/[id]?${contextQuery}`, { id: data.id })}
+	>
+		Dashboard
+	</a>
+	<a
+		class="text-sm font-semibold text-teal-800 hover:underline"
+		href={resolve(`/districts/[id]/exports?${contextQuery}`, {
 			id: data.id
 		})}
 	>
@@ -94,6 +105,13 @@
 		{#if browser.school}<h2 class="mb-3 font-semibold">{browser.school.name} · School families</h2>
 			<input type="hidden" name="school" value={browser.school.id} />{/if}
 		<input type="hidden" name="revision" value={data.revision} />
+		{#each ['scope', 'asOf'] as key (key)}
+			{#if contextQuery.has(key)}<input
+					type="hidden"
+					name={key}
+					value={contextQuery.get(key)}
+				/>{/if}
+		{/each}
 		<div class="flex items-end gap-3">
 			<label class="grow text-sm font-medium">
 				Find a family
@@ -107,7 +125,7 @@
 			<button class="primary-button">Search</button>
 			<a
 				class="mb-2 text-sm font-semibold text-teal-800 hover:underline"
-				href={resolve(`/districts/[id]/families?revision=${data.revision}`, { id: data.id })}
+				href={resolve(`/districts/[id]/families?${contextQuery}`, { id: data.id })}
 			>
 				Clear
 			</a>
@@ -247,7 +265,7 @@
 						<a
 							class="text-sm font-semibold text-teal-800 hover:underline"
 							href={resolve(
-								`/districts/[id]/families?revision=${data.revision}&school=${encodeURIComponent(role.orgSourcedId)}`,
+								`/districts/[id]/families?${contextQuery}&school=${encodeURIComponent(role.orgSourcedId)}`,
 								{ id: data.id }
 							)}
 						>
