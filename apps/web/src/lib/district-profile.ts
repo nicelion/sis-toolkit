@@ -5,6 +5,26 @@ import {
 	type SchoolConfig
 } from '@nicelion/oneroster-generator';
 
+/** Parse shape here, validate the submitted values through resolveConfig. */
+export function parseOverrides(raw: string): Record<string, unknown> {
+	const value: unknown = JSON.parse(raw.trim() || '{}');
+	if (!value || typeof value !== 'object' || Array.isArray(value))
+		throw Error('Expected a JSON object');
+	return value as Record<string, unknown>;
+}
+
+export const familyPreferences = {
+	sameSchoolProbability: 'Siblings at the same school',
+	staffParents: 'Staff who are parents',
+	overlappingAdults: 'Adults in multiple families',
+	studentsWithoutContacts: 'Students without contacts',
+	existingFamilyProbability: 'Arrivals joining existing families',
+	sharedSurnameProbability: 'Siblings sharing a surname',
+	hyphenatedSurnameProbability: 'Hyphenated surnames',
+	maxChildren: 'Maximum children',
+	maxAdults: 'Maximum adults'
+} as const;
+
 export const rosterCounts = {
 	studentsPerSchool: { label: 'Students', defaultValue: 100 },
 	teachersPerSchool: { label: 'Teachers', defaultValue: 10 },
@@ -90,6 +110,7 @@ export function parseCourseSubjects(value: string): string[] {
 
 export type SchoolProfile<Value extends number | string = number> = {
 	id?: string;
+	overrides?: SchoolConfig['overrides'];
 	name: string;
 	abbreviation?: string;
 	sourcedId: string;
@@ -110,6 +131,7 @@ export type DistrictProfile<Value extends number | string = number> = {
 	abbreviation?: string;
 	seed: Value;
 	familyMode?: FamilySettings['mode'];
+	familyOptions?: Omit<FamilySettings, 'mode'>;
 	sourcedId: string;
 	schools: SchoolProfile<Value>[];
 	calendar: AcademicCalendar;

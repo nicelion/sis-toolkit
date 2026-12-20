@@ -183,6 +183,13 @@ export function validateSnapshot(input: unknown): Result<Snapshot> {
   if (!resolved.valid) return invalid("config");
   // Family settings were not part of the original revision hash.
   if (!settings.families && !config.families && !saved.families) delete resolved.data.families;
+  // Before presets only the grouping defaults were materialized in realistic settings.
+  if (settings.families?.mode === "realistic" && !settings.families.preset && resolved.data.families) {
+    for (const key of ["preset", "maxChildren", "maxAdults", "compositionWeights",
+      "overlappingAdults", "staffParents", "studentsWithoutContacts"] as const) {
+      if (config.families?.[key] === undefined) delete resolved.data.families[key];
+    }
+  }
   const stored = canonicalJson(settings);
   if (canonicalJson(resolved.data) !== stored &&
     canonicalJson(legacyCourseSettings(resolved.data, config, "sced")) !== stored &&

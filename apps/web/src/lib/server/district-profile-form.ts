@@ -2,6 +2,8 @@ import { resolveConfig } from '@nicelion/oneroster-generator';
 import { districtConfig } from './district-roster.js';
 import {
 	countKeys,
+	familyPreferences,
+	parseOverrides,
 	defaultSchoolGrades,
 	emailRoleKeys,
 	isCoursePlanCount,
@@ -26,10 +28,9 @@ export function toFormValues(profile: DistrictProfile): DistrictProfile<string> 
 }
 
 export function readDistrictProfileForm(formData: FormData, savedSchools: SchoolProfile[] = []) {
-	const read = (field: string) => {
-		const value = formData.get(field);
-		return typeof value === 'string' ? value.trim() : '';
-	};
+	const text = (value: FormDataEntryValue | null | undefined) =>
+		typeof value === 'string' ? value.trim() : '';
+	const read = (field: string) => text(formData.get(field));
 	// Each school row submits its own index so there is no separate count to trust.
 	const schoolIndexes = [
 		...new Set(formData.getAll('school').filter((value) => typeof value === 'string'))
@@ -38,9 +39,9 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 	const termStarts = formData.getAll('calendar.termStartDate');
 	const termEnds = formData.getAll('calendar.termEndDate');
 	const terms = formData.getAll('calendar.termTitle').map((title, i) => ({
-		title: String(title).trim(),
-		startDate: String(termStarts[i] ?? ''),
-		endDate: String(termEnds[i] ?? '')
+		title: text(title),
+		startDate: text(termStarts[i]),
+		endDate: text(termEnds[i])
 	}));
 	const choices = formData.getAll('classTerm').map((index) => terms[Number(index)]?.title ?? '');
 	const familyMode = read('familyMode');
@@ -89,6 +90,35 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 		emailTemplates: readOptional('email', emailRoleKeys, read)
 	};
 
+	if (familyMode && familyMode !== 'fixed' && familyMode !== 'realistic' && familyMode !== 'none')
+		return { values, error: 'Choose a valid family mode.' };
+	if (familyMode === 'realistic') {
+		try {
+			const options = parseOverrides(read('familyOverrides'));
+			options.preset = read('familyPreset') || 'realistic';
+			for (const key of Object.keys(familyPreferences)) {
+				const input = read('family.' + key);
+				if (input) options[key] = Number(input);
+			}
+			if (read('family.ids') || read('family.relationships'))
+				options.metadata = {
+					ids: !!read('family.ids'),
+					relationships: !!read('family.relationships')
+				};
+			values.familyOptions = options;
+		} catch {
+			return { values, error: 'Enter a JSON object for family overrides.' };
+		}
+	}
+	for (const [index, key] of schoolIndexes.entries()) {
+		const field = 'school.' + key + '.overrides';
+		if (!read(field)) continue;
+		try {
+			values.schools[index].overrides = parseOverrides(read(field));
+		} catch {
+			return { values, error: 'Enter a JSON object for school ' + (index + 1) + ' overrides.' };
+		}
+	}
 	if (!values.name) return { values, error: 'Enter a district name.' };
 	if (!isInteger(values.seed)) return { values, error: 'Enter a whole number for the seed.' };
 	const schools: SchoolProfile[] = [];

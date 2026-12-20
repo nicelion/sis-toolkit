@@ -6,7 +6,7 @@ sidebar_label: "createRecords"
 
 # Function: createRecords()
 
-> **createRecords**(`context`, `operation`, `effectiveDate?`): [`Result`](../type-aliases/Result.md)\<`Required`\<[`CreationContext`](../interfaces/CreationContext.md)\>\>
+> **createRecords**(`context`, `operation`, `effectiveDate?`): [`Result`](../type-aliases/Result.md)\<[`CreatedRecords`](../type-aliases/CreatedRecords.md)\>
 
 Add records to a detached copy, validating all references against the complete resulting roster.
 
@@ -15,9 +15,9 @@ Add records to a detached copy, validating all references against the complete r
 | Parameter | Type |
 | ------ | ------ |
 | `context` | [`CreationContext`](../interfaces/CreationContext.md) |
-| `operation` | [`CreationOperation`](../type-aliases/CreationOperation.md) \| [`EntityOperation`](../type-aliases/EntityOperation.md) |
+| `operation` | [`EntityOperation`](../type-aliases/EntityOperation.md) \| [`CreationOperation`](../type-aliases/CreationOperation.md) |
 | `effectiveDate?` | `string` |
 
 ## Returns
 
-[`Result`](../type-aliases/Result.md)\<`Required`\<[`CreationContext`](../interfaces/CreationContext.md)\>\>
+[`Result`](../type-aliases/Result.md)\<[`CreatedRecords`](../type-aliases/CreatedRecords.md)\>

@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
+	import FamilyPreferences from './FamilyPreferences.svelte';
 	import IdFormat from './IdFormat.svelte';
 	import EmailTemplates from './EmailTemplates.svelte';
 	import {
@@ -90,6 +91,9 @@
 				</select>
 			</label>
 		</div>
+		{#if familyMode === 'realistic'}
+			<FamilyPreferences initial={initial.familyOptions} />
+		{/if}
 	</section>
 
 	<section
@@ -235,6 +239,19 @@
 						Remove
 					</button>
 				</div>
+				<details class="mt-3">
+					<summary class="cursor-pointer text-sm font-medium">School overrides</summary>
+					<label class="block text-sm">
+						People and assignments (JSON)
+						<textarea
+							class="form-input font-mono text-xs"
+							name="school.{index}.overrides"
+							rows="3"
+							value={school.overrides ? JSON.stringify(school.overrides, null, 2) : ''}
+							placeholder={'{"teachers":[{"index":0,"sourcedId":"sarah","givenName":"Sarah"}]}'}
+						></textarea>
+					</label>
+				</details>
 				<fieldset class="mt-4">
 					<legend class="text-sm font-semibold">Grade Levels</legend>
 					<p class="mt-1 text-sm text-slate-600">

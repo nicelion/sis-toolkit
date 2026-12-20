@@ -55,7 +55,12 @@ export function generateFileSet(input: FileSetConfig = {}, options: GenerationOp
 }
 
 /** Report each district before selecting files, in input order, from the same generation pass. */
-export function generateFileSetWithFamilyReports(input: FileSetConfig = {}, options: GenerationOptions = {}) {
+export function generateFileSetWithFamilyReports(input: FileSetConfig = {}, options: GenerationOptions = {}): Result<{
+  /** Generated file set after output selection. */
+  roster: AuthoredFileSet;
+  /** One report per district before output selection. */
+  reports: ReturnType<typeof familyReport>[];
+}> {
   const reports: ReturnType<typeof familyReport>[] = [];
   const result = generateRoster(input, options, reports);
   return result.valid ? { ...result, data: { roster: result.data.roster, reports } } : result;

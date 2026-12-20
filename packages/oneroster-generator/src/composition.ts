@@ -39,7 +39,7 @@ function composeFamily(id: string, students: StudentPosition[], settings: Family
   const children = students.filter(() => !random.datatype.boolean(settings.studentsWithoutContacts ?? 0.01));
   if (!children.length) return family;
   function contact(group: StudentPosition[], relationship: string, guardian: (index: number) => boolean = () => true) {
-    if (!group.length) return;
+    if (!group.length || family.adultIds.length >= (settings.maxAdults ?? 6)) return;
     const adultId = allocateAdult(group[0]!.schoolIndex, relationship);
     family.adultIds.push(adultId);
     group.forEach(({ studentId }, index) => {

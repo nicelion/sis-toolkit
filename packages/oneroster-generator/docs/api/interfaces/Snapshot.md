@@ -42,6 +42,50 @@ Date of the most recent scenario, absent at generation.
 
 ***
 
+### families?
+
+> `readonly` `optional` **families?**: `object`[]
+
+Known primary families. Absent when family boundaries are unknown.
+
+#### adultIds
+
+> **adultIds**: `string`[]
+
+Adult members, including those shared with other families.
+
+#### composition?
+
+> `optional` **composition?**: `"twoSharedParents"` \| `"singleParent"` \| `"separatedParents"` \| `"blended"` \| `"parentsAndExtendedFamily"` \| `"grandparentLed"` \| `"otherGuardians"`
+
+Selected household pattern.
+
+#### deviations?
+
+> `optional` **deviations?**: (`"familySize"` \| `"gradeGap"` \| `"school"`)[]
+
+Preferences that could not be satisfied during grouping.
+
+#### id
+
+> **id**: `string`
+
+Stable district family ID.
+
+#### relationships
+
+> **relationships**: `object`[]
+
+Explicit links between individual members.
+
+#### studentIds
+
+> **studentIds**: `string`[]
+
+Students whose primary family is this one.
+
+***
+
 ### incompleteIdHistory?
 
 > `readonly` `optional` **incompleteIdHistory?**: `true`
