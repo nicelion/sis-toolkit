@@ -336,7 +336,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
         if (assigned.has(key)) continue;
         assigned.add(key);
         const assignment = JSON.stringify([adultId, orgId]);
-        const row = createRole(adultId, role, orgId, status, dateLastModified,
+        const row = createRole(adultId, role!, orgId, status, dateLastModified,
           () => allocate("role", `${prefixes.role}-${adultId}-${orgId}-${role}`, schoolIndex));
         if (primary.has(assignment)) row.roleType = "secondary";
         primary.add(assignment);

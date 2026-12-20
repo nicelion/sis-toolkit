@@ -1,3 +1,4 @@
+import { writeFamilyMetadata } from "./family-exchange.js";
 import type { Family } from "./families.js";
 import { AddressRegistry, addressRole } from "./addresses.js";
 import { IdAllocator, IdError } from "./identity.js";
@@ -107,7 +108,9 @@ export function generateRoster(input: FileSetConfig, options: GenerationOptions 
       });
     }
     for (const [index, plan] of plans.entries()) {
+      const firstFamily = families.length;
       const district = buildRoster(plan, memberships[index]!, options, ids, location(index), userAddress(plan, location(index), addresses), families);
+      writeFamilyMetadata(district, families.slice(firstFamily), plan.families?.metadata);
       if (addresses.diagnostics.length) return { valid: false, diagnostics: addresses.diagnostics };
       for (const [file, part] of Object.entries(district.files)) {
         const key = file as keyof typeof roster.files;

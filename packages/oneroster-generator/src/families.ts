@@ -8,6 +8,8 @@ const composition = z.enum(Object.keys(defaultCompositionWeights) as (keyof type
 const role = z.enum(["parent", "guardian", "relative"]);
 const probability = z.number().min(0).max(1);
 export const familySettings = z.strictObject({
+  /** Optional users.csv extensions for precise labels and family memberships. */
+  metadata: z.strictObject({ relationships: z.boolean().optional(), ids: z.boolean().optional() }).optional(),
   mode: z.enum(["realistic", "fixed", "none"]),
   compositionWeights: z.partialRecord(composition, z.number().nonnegative())
     .refine(weights => Object.values(weights).some(weight => weight > 0), "Expected a positive composition weight").optional(),
@@ -20,11 +22,11 @@ export type FamilySettings = z.infer<typeof familySettings>;
 
 const id = z.string().min(1);
 const relationship = z.strictObject({
-  studentId: id, adultId: id, relationship: id,
-  guardian: z.boolean(), role
+  studentId: id, adultId: id, relationship: id.optional(),
+  guardian: z.boolean().optional(), role: role.optional()
 });
 export const family = z.strictObject({
-  id, composition,
+  id, composition: composition.optional(),
   studentIds: z.array(id), adultIds: z.array(id), relationships: z.array(relationship)
 });
 /** A district family. Student membership identifies the primary family. */
@@ -60,6 +62,7 @@ export function resolveFamilyRole(
 ): FamilyRelationship["role"] | undefined {
   if (pair.role) return pair.role;
   const label = pair.relationship;
+  if (!label) return undefined;
   if (Object.hasOwn(mappings, label)) return mappings[label];
   switch (label) {
     case "mother": case "father": case "parent": case "adoptiveParent":

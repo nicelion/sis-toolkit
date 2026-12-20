@@ -1,3 +1,4 @@
+import { repairLabels, repairMembership } from "./family-exchange.js";
 import { activeOn } from "./assignments.js";
 import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
 import { z } from "zod";
@@ -74,6 +75,7 @@ export function removeRecord(
     }
   }
   if (file === "users.csv") {
+    repairLabels(roster, sourcedId);
     for (const row of files["roles.csv"]?.rows ?? []) {
       if (row.userSourcedId === sourcedId) removed.add(row);
     }
@@ -147,6 +149,7 @@ export function deleteRecord(context: OperationContext, operation: RecordDeletio
     for (const { code, message, path } of result.diagnostics) context.fail(code, message, path);
     return;
   }
+  if (operation.file === "users.csv") repairMembership(context.draft.families, operation.sourcedId);
   if (operation.file === "orgs.csv") {
     const { draft } = context;
     draft.config = { ...draft.config, schools: draft.config.schools?.filter(s => s.sourcedId !== operation.sourcedId) };
