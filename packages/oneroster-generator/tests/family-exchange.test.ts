@@ -178,3 +178,50 @@ it("requires a role choice before transferring a student with ambiguous imported
   ] });
   expect(result).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: "ambiguous_family_role" })] });
 });
+
+const identifyGuardian = {
+  kind: "set-family-link", studentId: "noah", adultId: "sarah",
+  relationship: "legalGuardian", guardian: true, role: "guardian"
+} as const;
+const removeGuardian = { kind: "remove-family-link", studentId: "noah", adultId: "sarah" } as const;
+const transferNoah = {
+  kind: "school-transfer", userId: "noah", sourceSchoolId: "lincoln", destinationSchoolId: "washington"
+} as const;
+
+it.each([removeGuardian, transferNoah])("rejects $kind while siblings still have ambiguous school responsibilities", operation => {
+  const district = importedSarah({ ids: true });
+  const result = district.apply({ ...date, operations: [identifyGuardian, operation] });
+  expect(result).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: "ambiguous_family_role" })] });
+  expect(district.current.revision).toBe(0);
+});
+
+it.each([removeGuardian, transferNoah])("ends only the resolved source role on $kind after specifying all siblings", operation => {
+  const district = importedSarah({ ids: true });
+  const after = unwrap(district.apply({ ...date, operations: [
+    ...["emma", "ethan"].map(studentId => ({
+      kind: "set-family-link" as const, studentId, adultId: "sarah", relationship: "mother", guardian: true
+    })),
+    identifyGuardian, operation
+  ] }));
+  const roles = roundTrip(after.roster).files["roles.csv"]!.rows.filter(row => row.userSourcedId === "sarah");
+  expect(roles.find(row => row.orgSourcedId === "lincoln" && row.role === "guardian")?.endDate).toBe(date.effectiveDate);
+  expect(roles.filter(row => row.orgSourcedId === "lincoln" && !row.endDate).map(row => row.role).sort()).toEqual(["parent", "teacher"]);
+  expect(roles.some(row => row.orgSourcedId === "washington" && row.role === "guardian")).toBe(operation.kind === "school-transfer");
+});
+
+it("keeps a new role choice distinct from resolving an existing school assignment", () => {
+  const district = importedSarah({ ids: true });
+  const after = unwrap(district.apply({ ...date, operations: [
+    { ...identifyGuardian, relationship: "aunt", guardian: false, role: "relative" }
+  ] }));
+  expect(after.roster.files["roles.csv"]!.rows).toContainEqual(expect.objectContaining({
+    userSourcedId: "sarah", orgSourcedId: "lincoln", role: "relative", beginDate: date.effectiveDate
+  }));
+});
+
+it("does not silently drop an unresolved responsibility through student deletion", () => {
+  const result = importedSarah({ ids: true }).apply({ ...date, operations: [
+    { kind: "delete", file: "users.csv", sourcedId: "noah" }
+  ] });
+  expect(result).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({ code: "ambiguous_family_role" })] });
+});
