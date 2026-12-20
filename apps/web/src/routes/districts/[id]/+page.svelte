@@ -27,6 +27,12 @@
 		<div class="flex flex-wrap gap-2">
 			<a
 				class="secondary-button"
+				href={resolve('/districts/[id]/families', { id: page.params.id! })}
+			>
+				Families
+			</a>
+			<a
+				class="secondary-button"
 				href={resolve('/districts/[id]/scenarios', { id: page.params.id! })}
 			>
 				Roster changes
