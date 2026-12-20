@@ -779,6 +779,24 @@ test('downloads a two-school baseline and exports dated arrivals and rollover as
 			placedEnrollments.find((enrollment) => enrollment.userSourcedId === userSourcedId)
 		).toMatchObject({ beginDate: '2027-08-01', endDate: '2027-12-20' });
 	}
+	await page.getByRole('link', { name: 'Roster exports' }).click();
+	await page.getByRole('link', { name: 'Dashboard' }).click();
+	await page.getByRole('link', { name: 'Staff', exact: true }).click();
+	await page.getByLabel('Search staff').fill(teacher.userSourcedId);
+	await page.getByRole('button', { name: 'Apply' }).click();
+	await page.waitForURL(/q=.+/);
+	await page.getByRole('row').nth(1).getByRole('link').first().click();
+	const schedule = page.getByRole('region', { name: 'District schedule' });
+	await expect(schedule).toContainText('Autumn 2027');
+	await expect(page.getByRole('region', { name: 'Enrollment history' })).toContainText(
+		'Autumn 2026'
+	);
+	await page.getByLabel('Revision').selectOption('1');
+	await expect(schedule).toContainText('Autumn 2026');
+	await expect(page).toHaveURL(new RegExp('record=' + teacher.userSourcedId + '(&|$)'));
+	await expect(page.getByRole('region', { name: 'Enrollment history' })).not.toContainText(
+		'Autumn 2027'
+	);
 });
 
 test('selects, previews, and saves an access-only change for multiple users', async ({
