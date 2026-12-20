@@ -1,4 +1,5 @@
 import { peopleConditions } from './conditions';
+import { districtSchedule } from './schedule';
 import { assignments, enrollmentRows } from './enrollments';
 import { adultRows, familyConnections } from './adults';
 import { browseOfferings } from './offerings';
@@ -90,6 +91,7 @@ export function browseRoster(
 			: undefined;
 	return {
 		indicators: conditions.map(({ ids, ...condition }) => ({ ...condition, total: ids.size })),
+		schedule: student || staff ? districtSchedule(roster, items, query.get('record')!) : undefined,
 		enrollment,
 		schools,
 		school,
