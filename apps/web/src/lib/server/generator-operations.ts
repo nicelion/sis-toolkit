@@ -27,10 +27,15 @@ export function generatorOperation(operation: RosterScenario['operations'][numbe
 				? generateStudents({
 						...batch,
 						grade: operation.grade,
+						family: operation.familyId
+							? { strategy: 'existing', familyId: operation.familyId }
+							: undefined,
 						parentsPerStudent: operation.parentsPerStudent
 					})
 				: generateStaff({ ...batch, role: operation.role });
 		}
+		case 'set-family-link':
+		case 'remove-family-link':
 		case 'settings':
 		case 'school-transfer':
 		case 'class-enrollment-change':
