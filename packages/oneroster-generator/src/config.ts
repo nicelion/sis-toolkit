@@ -376,7 +376,7 @@ export function resolveConfig(
           "Add at least one course to generate classes or set the class target to zero.",
       });
     }
-    const courses = planCourses(counts, effective.courses, terms, seed, index);
+    const courses = planCourses(counts, effective.courses, terms, seed, index, effective.grades);
     counts.classes = courses.reduce(
       (total, course) => total + course.sections,
       0,

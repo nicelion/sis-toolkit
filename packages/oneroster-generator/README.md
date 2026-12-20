@@ -260,7 +260,7 @@ if (plan.valid) {
 
 The course list fixes the course count. A school list replaces the complete district list in `defaults.courses`. The generator distributes five classes across two courses as three and two. Setting the second course to four replaces only its share. Zero sections keeps the course without classes. An empty course list requires a zero class target.
 
-Leave both the title and subjects blank to select a course from the SCED 13.0 catalog in `@nicelion/sced-utils`. This also works when you omit the entire list. The seed and school position make the selection repeatable. Each school draws distinct codes until the available choices run out. Selection uses the full catalog across grade levels.
+Leave both the title and subjects blank to select a course from the SCED 13.0 catalog in `@nicelion/sced-utils`. This also works when you omit the entire list. The seed and school position make the selection repeatable. Each school draws distinct codes until the available choices run out. Selection rotates through the grades offered at each school, using the inherited district grades when the school omits them.
 
 In the example, the first course keeps the local title and subject. The second gets a SCED title and four classes. Inspect `school.courses[1]?.scedCode` to see its five-digit code before writing the roster.
 
@@ -276,6 +276,29 @@ A single matching subject area narrows the selection. With multiple or unrecogni
 In `courses.csv`, a SCED selection uses the five-digit code as `courseCode` and the two-digit area as `subjectCodes`. Each class inherits the course’s subjects and codes. Follow `enrollments.csv` → `classSourcedId` → `classes.csv` → `courseSourcedId` → `courses.csv` to find a student’s course. Changing a title leaves those links intact.
 
 Each class inherits its course's terms, then the school's or district's selection when omitted. A single calendar term is selected automatically.
+
+### Match courses to school grades
+
+Set `grades` on a school to limit automatic SCED selection. The generator uses the exact list, including gaps. For example, this school offers grades 6 and 8.
+
+```json
+{
+  "schools": [{
+    "grades": ["06", "08"],
+    "courses": [{ "subjects": ["Mathematics"] }, { "subjects": ["Mathematics"] }]
+  }]
+}
+```
+
+The two courses are Mathematics (grade 6) with code `02036` and Mathematics (grade 8) with code `02038`. Each course and its classes list only the matching grade. During baseline generation, sixth graders enroll in the grade 6 classes and eighth graders in the grade 8 classes. Explicit course titles remain available to all grades at the school.
+
+SCED provides titles and codes. The generator uses these conventions for synthetic data.
+
+- Early childhood (`EC`), pre-kindergarten (`PK`), kindergarten (`KG`) and grades `01`–`08` prefer titles labeled for that grade. Broader options include primary, middle years and prior-to-secondary courses.
+- Grades `09`–`12` can draw from courses without a grade label. Explicit grade and year labels narrow the choices. The generator reserves AP, upper-level IB and calculus courses for grades 11–12.
+- If a requested subject or grade has no eligible match, the generator uses a local title such as `Course 1` and keeps supplied subjects. A small matching pool can repeat once exhausted.
+
+Use `resolveConfig` to inspect each planned course’s `grades` and `scedCode`. These defaults apply when generating a new roster. Existing snapshots keep their saved records.
 
 
 ## Grades and departures

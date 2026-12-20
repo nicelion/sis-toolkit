@@ -110,7 +110,7 @@
 			<p class="mt-3 text-sm text-slate-600">
 				Blank titles are generated. Blank class counts use the values shown.
 			</p>
-			<p class="mt-1 text-sm text-slate-600">Leave the title and subjects blank to pick a SCED course. Custom titles default to their own subject.</p>
+			<p class="mt-1 text-sm text-slate-600">Leave the title and subjects blank to pick a SCED course for this school’s grades. Custom titles default to their own subject.</p>
 		{:else}
 			<p class="mt-3 text-sm text-slate-600">No courses in this plan.</p>
 		{/if}

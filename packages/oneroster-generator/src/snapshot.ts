@@ -1,3 +1,4 @@
+import { planCourses } from "./courses.js";
 import type { RecordChange } from "./changes.js";
 import type { DeletionFact } from "./deletion.js";
 import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicelion/oneroster";
@@ -64,13 +65,18 @@ export function canonicalJson(input: unknown): string {
 
 // Older snapshots include the former course defaults in their hashed settings.
 // Reconstruct those settings only for validation. Never rewrite the saved records.
-function legacyCourseSettings(plan: ResolvedDistrictConfig, config: DistrictConfig) {
+function legacyCourseSettings(plan: ResolvedDistrictConfig, config: DistrictConfig, catalog: "local" | "sced") {
   const titles = ["English Language Arts", "Mathematics", "Science", "Social Studies",
     "Computer Science", "Visual Arts", "Physical Education", "World Languages"];
   return {
     ...plan,
     schools: plan.schools.map((school, index) => {
       const list = config.schools?.[index]?.courses ?? config.defaults?.courses;
+      if (catalog === "sced") {
+        const classes = config.schools?.[index]?.counts?.classes ?? plan.defaults.counts.classes;
+        const courses = planCourses({ ...school.counts, classes }, list, school.terms, plan.seed, index, undefined);
+        return { ...school, courses };
+      }
       const courses = school.courses.map(({ terms, sections }, i) => {
         const input = list?.[i];
         const title = input?.title?.trim() ? input.title : (!list && titles[i]) || "Course " + (i + 1);
@@ -170,7 +176,8 @@ export function validateSnapshot(input: unknown): Result<Snapshot> {
   if (!resolved.valid) return invalid("config");
   const stored = canonicalJson(settings);
   if (canonicalJson(resolved.data) !== stored &&
-    canonicalJson(legacyCourseSettings(resolved.data, config)) !== stored) return invalid("settings");
+    canonicalJson(legacyCourseSettings(resolved.data, config, "sced")) !== stored &&
+    canonicalJson(legacyCourseSettings(resolved.data, config, "local")) !== stored) return invalid("settings");
   const schools = new Set(orgs.filter(org => org.type === "school").map(org => org.sourcedId));
   if (orgs.find(org => org.type === "district")?.sourcedId !== settings.district?.sourcedId ||
     settings.schools.length !== schools.size ||

@@ -88,7 +88,7 @@ export function appendEntity(context: CreationContext, op: EntityOperation, ids:
   Object.assign(roster.files, { [file]: { mode: "bulk", rows: [...rows, row] } });
   if (kind === "school") {
     const { defaults } = settings;
-    const courses = planCourses(defaults.counts, defaults.courses, defaults.terms, settings.seed, settings.schools.length);
+    const courses = planCourses(defaults.counts, defaults.courses, defaults.terms, settings.seed, settings.schools.length, defaults.grades);
     const counts = { ...defaults.counts, classes: courses.reduce((sum, course) => sum + course.sections, 0) };
     settings.schools.push({ ...defaults, sourcedId, name: fields.name, idFormats: settings.idFormats, counts, courses });
   }

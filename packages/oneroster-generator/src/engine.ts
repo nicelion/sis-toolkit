@@ -198,7 +198,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOpt
       add(id, "siteAdministrator", admin);
     }
 
-    const allocations = plannedCourses.map(({ title, subjects, scedCode, terms: choices, sections }, courseIndex) => {
+    const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices, sections }, courseIndex) => {
       courseOrdinal += 1;
       const courseId = allocate("course", `${prefixes.course}-${schoolOrdinal}-${courseIndex + 1}`, schoolIndex);
       const course: CourseRow = {
@@ -208,7 +208,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOpt
         schoolYearSourcedId: schoolYearId,
         title,
         courseCode: scedCode ?? `C-${courseOrdinal.toString().padStart(3, "0")}`,
-        grades,
+        grades: courseGrades ?? grades,
         orgSourcedId: school.sourcedId,
         subjects: [...subjects],
         subjectCodes: scedCode ? [scedCode.slice(0, 2)] : subjects.map((_, index) => `SUB-${courseOrdinal}-${index + 1}`)
@@ -256,6 +256,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOpt
       }
 
       for (const student of school.students) {
+        if (!student.grades?.some(grade => course.grades?.includes(grade))) continue;
         enrollments.push(
           createEnrollment(
             allocate("enrollment", `${prefixes.enrollment}-${classId}-${student.sourcedId}`, schoolIndex),

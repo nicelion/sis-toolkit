@@ -532,9 +532,17 @@ test('downloads a two-school baseline and exports dated arrivals and rollover as
 	expect(elementaryStudentGrades.filter(([grade]) => grade === 'KG')).toHaveLength(50);
 	expect(elementaryStudentGrades.filter(([grade]) => grade === '01')).toHaveLength(50);
 	expect(new Set(gradeLists(middle.sourcedId).flat())).toEqual(new Set(['09', '10', '11', '12']));
-	expect(
-		parsed.courses.find(({ orgSourcedId }) => orgSourcedId === elementary.sourcedId)?.grades
-	).toEqual(['KG', '01']);
+	const elementaryCourses = parsed.courses.filter(
+		({ orgSourcedId }) => orgSourcedId === elementary.sourcedId
+	);
+	expect(new Set(elementaryCourses.flatMap((course) => course.grades))).toEqual(
+		new Set(['KG', '01'])
+	);
+	for (const course of elementaryCourses) {
+		expect(course.grades).toHaveLength(1);
+		const label = course.grades?.[0] === 'KG' ? 'kindergarten' : 'grade 1';
+		expect(course.title.toLowerCase()).toContain(label);
+	}
 	expect(parsed.academicSessions[1]).toMatchObject({
 		title: 'Autumn 2026',
 		startDate: '2026-09-01'

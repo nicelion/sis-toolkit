@@ -10,6 +10,14 @@ A planned course at a school after inheritance and section allocation.
 
 ## Properties
 
+### grades?
+
+> `optional` **grades?**: `string`[]
+
+Offered grades eligible for this SCED course. Local courses use all school grades.
+
+***
+
 ### scedCode?
 
 > `optional` **scedCode?**: `string`
