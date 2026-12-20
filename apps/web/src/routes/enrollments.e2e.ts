@@ -3,7 +3,8 @@ import { parse } from 'csv-parse/sync';
 import { expect, test } from '@playwright/test';
 
 test('follows a matching person through the section and dated assignment', async ({ page }) => {
-	await page.goto('/districts/new');
+	await page.goto('/');
+	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Stone District');
 	await page.getByLabel('School name').fill('Valley');
 	await page.getByLabel('Students', { exact: true }).fill('80');

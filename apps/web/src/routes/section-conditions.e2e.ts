@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 test('opens overcapacity sections from the school dashboard with the same revision and date', async ({
 	page
 }) => {
-	await page.goto('/districts/new');
+	await page.goto('/');
+	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Bay Schools');
 	await page.getByLabel('School name').fill('Harbor');
 	await page.getByLabel('Students', { exact: true }).fill('4');
