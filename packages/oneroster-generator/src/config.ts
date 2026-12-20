@@ -1,3 +1,15 @@
+/**
+ config.ts
+ @nicelion/oneroster-generator
+ 
+ Created by Ian Thompson on December 14th 2026
+ ianthompson@nicelion.com
+ https://www.nicelion.com
+ 
+ Copyright (c) 2026 Nice Lion Technologies LLC. All Rights Reserved.
+ 
+*/
+
 import { planCourses, type ResolvedCourse } from "./courses.js";
 import { idFormats, type IdKind } from "./identity.js";
 import { calendar, checkCalendar, resolveCalendar } from "./calendar.js";
@@ -39,19 +51,30 @@ export type Result<T> =
     };
 
 const count = z.int().nonnegative();
-const text = z.string().refine(value => value.trim().length > 0);
+const text = z.string().refine((value) => value.trim().length > 0);
 const counts = z.strictObject({
-  students: count, teachers: count, admins: count, parentsPerStudent: count, courses: count, classes: count
+  students: count,
+  teachers: count,
+  admins: count,
+  parentsPerStudent: count,
+  courses: count,
+  classes: count,
 });
 const identity = z.strictObject({
-  name: text.optional(), sourcedId: text.optional(), abbreviation: text.optional()
+  name: text.optional(),
+  sourcedId: text.optional(),
+  abbreviation: text.optional(),
 });
 const terms = z.array(text).min(1).optional();
 const course = z.strictObject({
   terms,
-  title: z.string().optional(), subjects: z.array(text).optional(), sections: count.optional()
+  title: z.string().optional(),
+  subjects: z.array(text).optional(),
+  sections: count.optional(),
 });
-const templates = z.strictObject({ student: text, teacher: text, admin: text, parent: text }).partial();
+const templates = z
+  .strictObject({ student: text, teacher: text, admin: text, parent: text })
+  .partial();
 const settings = z.strictObject({
   terms,
   counts: counts.partial().optional(),
@@ -60,29 +83,47 @@ const settings = z.strictObject({
   collisionPolicy: z.enum(["suffix", "reject", "allow"]).optional(),
   usernames: templates.optional(),
   emails: templates.optional(),
-  domain: text.optional()
+  domain: text.optional(),
 });
 const person = z.strictObject({
-  index: count, sourcedId: text.optional(), givenName: text.optional(), familyName: text.optional(),
-  email: text.optional(), username: text.optional()
+  index: count,
+  sourcedId: text.optional(),
+  givenName: text.optional(),
+  familyName: text.optional(),
+  email: text.optional(),
+  username: text.optional(),
 });
 export const studentOverride = person.extend({ grade: text.optional() });
 export const personOverride = person;
-const overrides = z.strictObject({
-  students: z.array(studentOverride), parents: z.array(person), teachers: z.array(person), admins: z.array(person)
-}).partial();
-const school = identity.extend({ overrides: overrides.optional(), ...settings.shape, idFormats: idFormats.optional() });
+const overrides = z
+  .strictObject({
+    students: z.array(studentOverride),
+    parents: z.array(person),
+    teachers: z.array(person),
+    admins: z.array(person),
+  })
+  .partial();
+const school = identity.extend({
+  overrides: overrides.optional(),
+  ...settings.shape,
+  idFormats: idFormats.optional(),
+});
 const district = z.strictObject({
   seed: count.optional(),
   calendar: calendar.optional(),
   idFormats: idFormats.optional(),
-  idPrefixes: z.partialRecord(z.enum(Object.keys(defaultPrefixes) as (keyof typeof defaultPrefixes)[]), text).optional(),
+  idPrefixes: z
+    .partialRecord(
+      z.enum(Object.keys(defaultPrefixes) as (keyof typeof defaultPrefixes)[]),
+      text,
+    )
+    .optional(),
   district: identity.optional(),
   defaults: settings.optional(),
   schools: z.array(school).optional(),
   schoolCount: count.max(10000).optional(),
   systemName: text.optional(),
-  systemCode: text.optional()
+  systemCode: text.optional(),
 });
 
 export const generationSettings = district.pick({
@@ -115,7 +156,10 @@ type ResolvedSettings = {
   domain: string;
 };
 /** The effective settings for every school in generation order. */
-export type ResolvedDistrictConfig = Omit<DistrictConfig, "schoolCount" | "schools" | "defaults" | "calendar"> & {
+export type ResolvedDistrictConfig = Omit<
+  DistrictConfig,
+  "schoolCount" | "schools" | "defaults" | "calendar"
+> & {
   /** Effective school year and named terms. */
   calendar: Required<NonNullable<DistrictConfig["calendar"]>>;
   /** Seed used for this district. */
@@ -130,15 +174,25 @@ export type ResolvedDistrictConfig = Omit<DistrictConfig, "schoolCount" | "schoo
 };
 
 const base: ResolvedSettings = {
-  counts: { students: 100, teachers: 10, admins: 2, parentsPerStudent: 2, courses: 6, classes: 12 },
+  counts: {
+    students: 100,
+    teachers: 10,
+    admins: 2,
+    parentsPerStudent: 2,
+    courses: 6,
+    classes: 12,
+  },
   grades: ["09", "10", "11", "12"],
   collisionPolicy: "suffix",
   usernames: {},
   emails: {},
-  domain: "example.edu"
+  domain: "example.edu",
 };
 
-function inheritTemplates(parent: z.infer<typeof templates>, input: z.infer<typeof templates> = {}) {
+function inheritTemplates(
+  parent: z.infer<typeof templates>,
+  input: z.infer<typeof templates> = {},
+) {
   const result = { ...parent };
   for (const key of Object.keys(input) as (keyof typeof input)[]) {
     if (input[key] !== undefined) result[key] = input[key];
@@ -146,7 +200,10 @@ function inheritTemplates(parent: z.infer<typeof templates>, input: z.infer<type
   return result;
 }
 
-function inherit(parent: ResolvedSettings, input: z.infer<typeof settings> = {}): ResolvedSettings {
+function inherit(
+  parent: ResolvedSettings,
+  input: z.infer<typeof settings> = {},
+): ResolvedSettings {
   const courses = input.courses ?? parent.courses;
   const counts = { ...parent.counts };
   for (const key of Object.keys(counts) as (keyof typeof counts)[]) {
@@ -154,135 +211,234 @@ function inherit(parent: ResolvedSettings, input: z.infer<typeof settings> = {})
   }
   if (courses) counts.courses = courses.length;
   return {
-    counts, courses, terms: input.terms ?? parent.terms,
+    counts,
+    courses,
+    terms: input.terms ?? parent.terms,
     grades: [...(input.grades ?? parent.grades)],
     collisionPolicy: input.collisionPolicy ?? parent.collisionPolicy,
     usernames: inheritTemplates(parent.usernames, input.usernames),
     emails: inheritTemplates(parent.emails, input.emails),
-    domain: input.domain ?? parent.domain
+    domain: input.domain ?? parent.domain,
   };
 }
 
-export function checkOverrides(items: z.infer<typeof studentOverride>[] | undefined, count: number,
-  grades: string[], path: string, diagnostics: GeneratorDiagnostic[]) {
+export function checkOverrides(
+  items: z.infer<typeof studentOverride>[] | undefined,
+  count: number,
+  grades: string[],
+  path: string,
+  diagnostics: GeneratorDiagnostic[],
+) {
   const seen = new Set<number>();
   items?.forEach(({ index, grade }, i) => {
     const location = path + "[" + i + "]";
-    if (index >= count || seen.has(index)) diagnostics.push({
-      severity: "error", path: location + ".index", code: index >= count ? "invalid_index" : "duplicate_index",
-      message: "Choose a unique zero-based index within the requested count."
-    });
+    if (index >= count || seen.has(index))
+      diagnostics.push({
+        severity: "error",
+        path: location + ".index",
+        code: index >= count ? "invalid_index" : "duplicate_index",
+        message: "Choose a unique zero-based index within the requested count.",
+      });
     seen.add(index);
-    if (grade && !grades.includes(grade)) diagnostics.push({
-      severity: "error", path: location + ".grade", code: "invalid_grade", message: "Choose a grade offered at this school."
-    });
+    if (grade && !grades.includes(grade))
+      diagnostics.push({
+        severity: "error",
+        path: location + ".grade",
+        code: "invalid_grade",
+        message: "Choose a grade offered at this school.",
+      });
   });
 }
 
 /** Preview effective generation settings without generating any roster records. */
-export function resolveConfig(input: unknown = {}): Result<ResolvedDistrictConfig> {
+export function resolveConfig(
+  input: unknown = {},
+): Result<ResolvedDistrictConfig> {
   const parsed = district.safeParse(input);
   if (!parsed.success) return invalidConfig(parsed.error);
   const { schoolCount, schools, defaults, ...config } = parsed.data;
   if (schoolCount !== undefined && schools !== undefined) {
-    return { valid: false, diagnostics: [{
-      severity: "error", code: "conflicting_input", path: "schoolCount",
-      message: "Choose either schools or schoolCount."
-    }] };
+    return {
+      valid: false,
+      diagnostics: [
+        {
+          severity: "error",
+          code: "conflicting_input",
+          path: "schoolCount",
+          message: "Choose either schools or schoolCount.",
+        },
+      ],
+    };
   }
   const diagnostics: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
   checkCalendar(year, diagnostics);
-  const termNames = new Set(year.terms.map(term => term.title));
+  const termNames = new Set(year.terms.map((term) => term.title));
   function checkChoices(choices: string[] | undefined, path: string) {
     choices?.forEach((choice, index) => {
       if (!termNames.has(choice) || choices.indexOf(choice) !== index) {
         diagnostics.push({
-          severity: "error", code: "invalid_term", path: path + "[" + index + "]",
-          message: "Choose each listed calendar term at most once."
+          severity: "error",
+          code: "invalid_term",
+          path: path + "[" + index + "]",
+          message: "Choose each listed calendar term at most once.",
         });
       }
     });
   }
   function checkCourses(plan: z.infer<typeof settings>, path: string) {
     checkChoices(plan.terms, path + ".terms");
-    plan.courses?.forEach((course, i) => checkChoices(course.terms, path + ".courses[" + i + "].terms"));
+    plan.courses?.forEach((course, i) =>
+      checkChoices(course.terms, path + ".courses[" + i + "].terms"),
+    );
     const courses = plan.courses ?? defaults?.courses;
-    if (courses && plan.counts?.courses !== undefined && plan.counts.courses !== courses.length) {
+    if (
+      courses &&
+      plan.counts?.courses !== undefined &&
+      plan.counts.courses !== courses.length
+    ) {
       diagnostics.push({
-        severity: "error", code: "conflicting_input", path: path + ".counts.courses",
-        message: "The course count must match the supplied course list."
+        severity: "error",
+        code: "conflicting_input",
+        path: path + ".counts.courses",
+        message: "The course count must match the supplied course list.",
       });
     }
   }
   for (const kind of Object.keys(config.idFormats ?? {}) as IdKind[]) {
-    if (config.idPrefixes?.[kind]) diagnostics.push({
-      severity: "error", code: "conflicting_input", path: "idFormats." + kind,
-      message: "Choose either an ID format or a prefix for this entity."
-    });
+    if (config.idPrefixes?.[kind])
+      diagnostics.push({
+        severity: "error",
+        code: "conflicting_input",
+        path: "idFormats." + kind,
+        message:
+          "Choose either an ID format or a prefix for this entity.",
+      });
   }
   if (defaults) checkCourses(defaults, "defaults");
   const fixedIds = new Set([config.district?.sourcedId]);
   schools?.forEach((plan, index) => {
     checkCourses(plan, `schools[${index}]`);
     for (const kind of ["district", "schoolYear", "term"] as const) {
-      if (plan.idFormats?.[kind]) diagnostics.push({
-        severity: "error", code: "conflicting_input", path: `schools[${index}].idFormats.${kind}`,
-        message: "Configure this ID format at district level."
-      });
+      if (plan.idFormats?.[kind])
+        diagnostics.push({
+          severity: "error",
+          code: "conflicting_input",
+          path: `schools[${index}].idFormats.${kind}`,
+          message: "Configure this ID format at district level.",
+        });
     }
     if (!plan.sourcedId) return;
     if (fixedIds.has(plan.sourcedId)) {
       diagnostics.push({
-        severity: "error", code: "conflicting_input", path: `schools[${index}].sourcedId`,
-        message: "Organization IDs must be unique."
+        severity: "error",
+        code: "conflicting_input",
+        path: `schools[${index}].sourcedId`,
+        message: "Organization IDs must be unique.",
       });
     }
     fixedIds.add(plan.sourcedId);
   });
-  const resolved = inherit({ ...base, terms: year.terms.length === 1 ? [...termNames] : undefined }, defaults);
-  const plans: SchoolConfig[] = schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
+  const resolved = inherit(
+    { ...base, terms: year.terms.length === 1 ? [...termNames] : undefined },
+    defaults,
+  );
+  const plans: SchoolConfig[] =
+    schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
   const effectiveSchools = plans.map((plan, index) => {
     const effective = inherit(resolved, plan);
     const { counts, terms } = effective;
-    for (const group of ["students", "parents", "teachers", "admins"] as const) {
-      const count = group === "parents" ? counts.students * counts.parentsPerStudent : counts[group];
-      checkOverrides(plan.overrides?.[group], count, effective.grades, `schools[${index}].overrides.${group}`, diagnostics);
+    for (const group of [
+      "students",
+      "parents",
+      "teachers",
+      "admins",
+    ] as const) {
+      const count =
+        group === "parents"
+          ? counts.students * counts.parentsPerStudent
+          : counts[group];
+      checkOverrides(
+        plan.overrides?.[group],
+        count,
+        effective.grades,
+        `schools[${index}].overrides.${group}`,
+        diagnostics,
+      );
     }
     if (!counts.courses && counts.classes) {
       diagnostics.push({
-        severity: "error", code: "classes_without_courses", path: "schools[" + index + "].counts.classes",
-        message: "Add at least one course to generate classes or set the class target to zero."
+        severity: "error",
+        code: "classes_without_courses",
+        path: "schools[" + index + "].counts.classes",
+        message:
+          "Add at least one course to generate classes or set the class target to zero.",
       });
     }
     const courses = planCourses(counts, effective.courses, terms);
-    counts.classes = courses.reduce((total, course) => total + course.sections, 0);
+    counts.classes = courses.reduce(
+      (total, course) => total + course.sections,
+      0,
+    );
     if (!terms) {
-      const missing = courses.findIndex(course => !course.terms && course.sections > 0);
+      const missing = courses.findIndex(
+        (course) => !course.terms && course.sections > 0,
+      );
       if (missing >= 0) {
         diagnostics.push({
-          severity: "error", code: "ambiguous_term",
-          path: "schools[" + index + "]" + (!effective.courses ? "" : ".courses[" + missing + "]") + ".terms",
-          message: "Select terms for scheduled classes when the calendar contains multiple terms."
+          severity: "error",
+          code: "ambiguous_term",
+          path:
+            "schools[" +
+            index +
+            "]" +
+            (!effective.courses ? "" : ".courses[" + missing + "]") +
+            ".terms",
+          message:
+            "Select terms for scheduled classes when the calendar contains multiple terms.",
         });
       }
     }
-    return { ...plan, ...effective, courses, idFormats: { ...config.idFormats, ...plan.idFormats } };
+    return {
+      ...plan,
+      ...effective,
+      courses,
+      idFormats: { ...config.idFormats, ...plan.idFormats },
+    };
   });
-  function checkTemplates(school: ResolvedSettings, path: string, schoolAbbreviation?: string) {
+  function checkTemplates(
+    school: ResolvedSettings,
+    path: string,
+    schoolAbbreviation?: string,
+  ) {
     for (const field of ["emails", "usernames"] as const) {
       const preview = field === "emails" ? previewEmail : previewUsername;
       for (const [role, template] of Object.entries(school[field])) {
-        const result = preview({ template, firstName: "Alex", lastName: "Rivera", sourcedId: "001", role,
-          schoolAbbreviation, districtAbbreviation: config.district?.abbreviation, domain: school.domain });
-        diagnostics.push(...result.diagnostics.map(d => ({ ...d, path: `${path}.${field}.${role}` })));
+        const result = preview({
+          template,
+          firstName: "Alex",
+          lastName: "Rivera",
+          sourcedId: "001",
+          role,
+          schoolAbbreviation,
+          districtAbbreviation: config.district?.abbreviation,
+          domain: school.domain,
+        });
+        diagnostics.push(
+          ...result.diagnostics.map((d) => ({
+            ...d,
+            path: `${path}.${field}.${role}`,
+          })),
+        );
       }
     }
   }
   // A default may refer to an abbreviation that is supplied only by individual schools.
   checkTemplates(resolved, "defaults", "MS");
   if (!diagnostics.length) {
-    effectiveSchools.forEach((school, index) => checkTemplates(school, `schools[${index}]`, school.abbreviation));
+    effectiveSchools.forEach((school, index) =>
+      checkTemplates(school, `schools[${index}]`, school.abbreviation),
+    );
   }
   if (diagnostics.length) return { valid: false, diagnostics };
   return {
@@ -293,28 +449,36 @@ export function resolveConfig(input: unknown = {}): Result<ResolvedDistrictConfi
       calendar: year,
       seed: config.seed ?? 42,
       defaults: resolved,
-      schools: effectiveSchools
-    }
+      schools: effectiveSchools,
+    },
   };
 }
 
 export function invalidConfig(error: z.ZodError): Result<never> {
   const diagnostics: GeneratorDiagnostic[] = [];
   for (const issue of error.issues) {
-    const path = issue.path.map((part, index) =>
-      typeof part === "number" ? `[${part}]` : (index ? "." : "") + String(part)
-    ).join("");
+    const path = issue.path
+      .map((part, index) =>
+        typeof part === "number"
+          ? `[${part}]`
+          : (index ? "." : "") + String(part),
+      )
+      .join("");
     if (issue.code === "unrecognized_keys") {
       for (const key of issue.keys) {
         diagnostics.push({
-          severity: "error", code: "unknown_key", path: path ? path + "." + key : key,
-          message: "Unknown generation setting."
+          severity: "error",
+          code: "unknown_key",
+          path: path ? path + "." + key : key,
+          message: "Unknown generation setting.",
         });
       }
     } else {
       diagnostics.push({
-        severity: "error", code: "invalid_value", path: path || "$",
-        message: "Invalid generation setting."
+        severity: "error",
+        code: "invalid_value",
+        path: path || "$",
+        message: "Invalid generation setting.",
       });
     }
   }
