@@ -20,6 +20,10 @@
 	);
 	let target = $derived(form?.values?.target ?? String(data.defaultClassCount));
 	let school = $derived(data.schools[data.schoolIndex]);
+	let periodsPerDay = $derived(form?.values?.periodsPerDay ?? String(school.periodsPerDay ?? 8));
+	let scheduleConflictPolicy = $derived(
+		form?.values?.scheduleConflictPolicy ?? school.scheduleConflictPolicy ?? 'add-periods'
+	);
 	let maxClassesPerTeacher = $derived(
 		form?.values?.maxClassesPerTeacher ?? String(school.maxClassesPerTeacher ?? '')
 	);
@@ -37,6 +41,8 @@
 		const schools = [...data.schools];
 		schools[data.schoolIndex] = {
 			...school,
+			periodsPerDay: periodsPerDay ? Number(periodsPerDay) : undefined,
+			scheduleConflictPolicy: scheduleConflictPolicy as SchoolProfile['scheduleConflictPolicy'],
 			maxClassesPerTeacher: maxClassesPerTeacher ? Number(maxClassesPerTeacher) : undefined,
 			teacherCapacityPolicy: (teacherCapacityPolicy ||
 				undefined) as SchoolProfile['teacherCapacityPolicy'],
@@ -50,11 +56,12 @@
 			},
 			courseDetails: courses.map((course) => ({
 				title: course.title,
+				terms: course.terms.length ? course.terms : undefined,
 				subjects: course.subjects ? parseCourseSubjects(course.subjects) : undefined,
 				sections: course.sections === '' ? undefined : Number(course.sections)
 			}))
 		};
-		return previewClasses(schools, data.seed)?.[data.schoolIndex];
+		return previewClasses(schools, data.seed, data.calendar, data.classTerms)?.[data.schoolIndex];
 	});
 	let courseGroups = $derived([
 		{ label: 'Predefined courses', courses: data.predefinedCourses },
@@ -218,6 +225,40 @@
 		<p class="mt-2 text-sm text-slate-600">
 			Leave the maximum blank for unlimited classes. Automatic stops if a set limit is exceeded.
 			Without a limit, schools with zero teachers can have unstaffed classes.
+		</p>
+		<div class="mt-4 grid items-end gap-4 sm:grid-cols-2">
+			<label class="block text-sm font-medium">
+				Periods per day
+				<input
+					class="form-input"
+					type="number"
+					name="periodsPerDay"
+					min="1"
+					placeholder="8"
+					value={periodsPerDay}
+					readonly={data.hasBaseline}
+					oninput={(event) => (periodsPerDay = event.currentTarget.value)}
+				/>
+			</label>
+			<label class="block text-sm font-medium">
+				When student schedules conflict
+				<select
+					class="form-input"
+					name="scheduleConflictPolicy"
+					bind:value={scheduleConflictPolicy}
+					disabled={data.hasBaseline}
+				>
+					<option value="add-periods">Add periods</option>
+					<option value="add-sections">Add sections</option>
+					<option value="skip">Skip conflicting enrollments</option>
+					<option value="allow-conflicts">Allow student conflicts</option>
+					<option value="error">Stop and report</option>
+				</select>
+			</label>
+		</div>
+		<p class="mt-2 text-sm text-slate-600">
+			The generator tries other sections first. Only Add periods can extend the day. Teachers always
+			need a free period during overlapping terms.
 		</p>
 		{#if data.terms.length > 1}
 			<p class="mt-3 text-sm text-slate-600">

@@ -118,3 +118,21 @@ it("adds teachers for the final section count using CLI staffing defaults", asyn
   const ids = new Set(teachers.map(row => row.userSourcedId));
   expect([...ids].map(id => teachers.filter(row => row.userSourcedId === id).length)).toEqual([2, 2, 2, 2]);
 });
+
+it("applies the day length and student conflict policy before writing a ZIP", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "oneroster-cli-"));
+  const file = join(dir, "day.json");
+  const zip = join(dir, "day.zip");
+  await writeFile(file, JSON.stringify({
+    schools: [{ counts: { teachers: 2, students: 1 }, courses: [
+      { title: "History", sections: 1 }, { title: "Math", sections: 1 }
+    ] }]
+  }));
+  const args = ["generate", "--config", file, "--out", zip, "--periods-per-day", "1", "--schedule-conflict-policy"];
+  expect(await runCli([...args, "error"])).not.toBe(0);
+  expect(await runCli([...args, "skip"])).toBe(0);
+  const parsed = createOneRoster({ version: "1.2" }).parse(zip);
+  if (!parsed.valid) throw Error(JSON.stringify(parsed.diagnostics));
+  expect(parsed.data.files["classes.csv"]!.rows.map(c => c.periods)).toEqual([["1"], ["1"]]);
+  expect(parsed.data.files["enrollments.csv"]!.rows.filter(e => e.role === "student")).toHaveLength(1);
+});

@@ -1,15 +1,8 @@
 import { generateMersenne32Randomizer } from "@faker-js/faker";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
-import type { EnrollmentPlan } from "./enrollments.js";
 
 type School = ResolvedDistrictConfig["schools"][number];
-type Course = School["courses"][number];
-type TeachingPlan = (number | undefined)[][];
-
-export interface SchoolSchedule {
-  students: EnrollmentPlan;
-  teachers: TeachingPlan;
-}
+export type TeachingPlan = (number | undefined)[][];
 
 function subjectKey(subject: string) {
   return subject.replaceAll(",", "").trim().toLowerCase();
@@ -131,34 +124,4 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
     }
   }
   return { valid: true, data: assignments, diagnostics: [] };
-}
-
-/** Prefer the original eight rotating periods. Reuse a period only for disjoint terms. */
-export function periodAllocator(calendar: ResolvedDistrictConfig["calendar"]) {
-  const terms = new Map(calendar.terms.map(t => [t.title, t]));
-  type Term = typeof calendar.terms[number];
-  type Schedule = { slots: Map<number, Term[]>; nextExtra: Map<string, number> };
-  const schedules = new Map<number, Schedule>();
-  return (teacher: number | undefined, titles: Course["terms"], classIndex: number) => {
-    const preferred = classIndex % 8;
-    if (teacher === undefined) return String(preferred + 1);
-    let schedule = schedules.get(teacher);
-    if (!schedule) {
-      schedule = { slots: new Map(), nextExtra: new Map() };
-      schedules.set(teacher, schedule);
-    }
-    const { slots, nextExtra } = schedule;
-    const dates = (titles ?? []).map(title => terms.get(title)!);
-    // Once a period is occupied for these terms, it stays unavailable for the rest of the plan.
-    const key = JSON.stringify(titles);
-    const extra = nextExtra.get(key) ?? 8;
-    for (let i = 0; ; i++) {
-      const slot = i < 8 ? (preferred + i) % 8 : extra + i - 8;
-      const existing = slots.get(slot) ?? [];
-      if (existing.some(a => dates.some(b => a.startDate < b.endDate && b.startDate < a.endDate))) continue;
-      if (slot >= 8) nextExtra.set(key, slot + 1);
-      slots.set(slot, [...existing, ...dates]);
-      return String(slot + 1);
-    }
-  };
 }

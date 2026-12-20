@@ -14,6 +14,12 @@ Use the local web app to simulate a district publishing synthetic rosters to a s
 
 The `apps/web/README.md` file in your checkout covers district settings, database configuration, and custom export options.
 
+## Schedule students before generating a baseline
+
+Open **School details** and set **Periods per day** (default 8). Under **When student schedules conflict**, choose **Add periods** to extend the day or **Add sections** to try another section within the day. **Skip conflicting enrollments** drops automatic placements that do not fit. **Stop and report** blocks saving an unresolved plan. **Allow student conflicts** deliberately permits double-booking students.
+
+Choose **Save course plan**. The generator checks overlapping term dates and keeps teachers free of conflicts in every mode. To inspect the export, filter `enrollments.csv` by student and match each `classSourcedId` to `sourcedId` in `classes.csv`. Compare `periods` and `termSourcedIds` across those classes.
+
 ## Plan teacher workloads before generating a baseline
 
 The generator fills student seats first, then assigns teachers to the final set of classes. Try this with a new school to see how an extra section changes staffing.

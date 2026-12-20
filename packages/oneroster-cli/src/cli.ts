@@ -122,9 +122,11 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   const schoolCount = numberFlag(flags, "schools-per-district");
   const districtCount = numberFlag(flags, "districts");
   const classSizePolicy = flags["class-size-policy"];
+  const scheduleConflictPolicy = flags["schedule-conflict-policy"];
+  const periodsPerDay = numberFlag(flags, "periods-per-day");
   const teacherCapacityPolicy = flags["teacher-capacity-policy"];
   const maxClassesPerTeacher = numberFlag(flags, "max-classes-per-teacher");
-  for (const name of ["class-size-policy", "max-class-size", "courses-per-student", "teacher-capacity-policy", "max-classes-per-teacher"]) {
+  for (const name of ["class-size-policy", "max-class-size", "courses-per-student", "teacher-capacity-policy", "max-classes-per-teacher", "periods-per-day", "schedule-conflict-policy"]) {
     if (flags[name] === true || flags[name] === "") throw Error(`--${name} requires a value`);
   }
   const maxClassSize = numberFlag(flags, "max-class-size");
@@ -144,7 +146,7 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
     if (seed !== undefined) next.seed = seed;
     if (schoolCount !== undefined) next.schoolCount = schoolCount;
     const settings = Object.fromEntries(Object.entries({
-      maxClassesPerTeacher, teacherCapacityPolicy, classSizePolicy, maxClassSize, coursesPerStudent
+      periodsPerDay, scheduleConflictPolicy, maxClassesPerTeacher, teacherCapacityPolicy, classSizePolicy, maxClassSize, coursesPerStudent
     }).filter(([, value]) => value !== undefined));
     if (Object.keys(settings).length || Object.keys(counts).length) {
       next.defaults = { ...district.defaults, ...settings };
@@ -258,6 +260,8 @@ Common generate flags:
   --districts 1
   --schools-per-district 2
   --students-per-school 100
+  --periods-per-day 8
+  --schedule-conflict-policy add-periods|add-sections|skip|allow-conflicts|error
   --teachers-per-school 10
   --max-classes-per-teacher <positive integer>
   --teacher-capacity-policy error|overload|add-teachers|skip

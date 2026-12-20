@@ -1106,6 +1106,8 @@ test('previews, saves and exports section capacity settings', async ({ page, req
 	await page.getByLabel('Maximum classes per teacher').fill('2');
 	const staffing = page.getByLabel('When teachers reach capacity');
 	await staffing.selectOption('add-teachers');
+	await page.getByLabel('Periods per day').fill('2');
+	await page.getByLabel('When student schedules conflict').selectOption('error');
 	await expect(page.getByText('2 teachers planned')).toBeVisible();
 	await page.getByRole('button', { name: 'Save course plan' }).click();
 	await expect(page.getByLabel('Classes', { exact: true })).toHaveValue('4');
@@ -1113,6 +1115,8 @@ test('previews, saves and exports section capacity settings', async ({ page, req
 	await expect(policy).toHaveValue('add-sections');
 	await page.reload();
 	await expect(staffing).toHaveValue('add-teachers');
+	await expect(page.getByLabel('Periods per day')).toHaveValue('2');
+	await expect(page.getByLabel('When student schedules conflict')).toHaveValue('error');
 	await expect(page.getByLabel('Maximum classes per teacher')).toHaveValue('2');
 	await expect(policy).toHaveValue('add-sections');
 	await expect(page.getByLabel('Maximum class size')).toHaveValue('3');

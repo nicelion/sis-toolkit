@@ -91,6 +91,8 @@ export type SchoolProfile<Value extends number | string = number> = {
 	grades?: string[];
 	counts: Record<CountKey, Value>;
 	courseDetails?: CourseDetails[];
+	periodsPerDay?: number;
+	scheduleConflictPolicy?: SchoolConfig['scheduleConflictPolicy'];
 	maxClassesPerTeacher?: number;
 	teacherCapacityPolicy?: SchoolConfig['teacherCapacityPolicy'];
 	maxClassSize?: number;
@@ -120,8 +122,15 @@ export function mapRosterCounts<Value>(
 	>;
 }
 
-export function previewClasses(schools: SchoolProfile<number | string>[], seed: number) {
+export function previewClasses(
+	schools: SchoolProfile<number | string>[],
+	seed: number,
+	calendar: AcademicCalendar,
+	classTerms?: string[]
+) {
 	const result = resolveConfig({
+		calendar,
+		defaults: { terms: classTerms },
 		seed,
 		schools: schools.map(
 			({
@@ -129,6 +138,8 @@ export function previewClasses(schools: SchoolProfile<number | string>[], seed: 
 				courseDetails,
 				grades,
 				coursesPerStudent,
+				periodsPerDay,
+				scheduleConflictPolicy,
 				maxClassesPerTeacher,
 				teacherCapacityPolicy,
 				maxClassSize,
@@ -136,6 +147,8 @@ export function previewClasses(schools: SchoolProfile<number | string>[], seed: 
 			}) => ({
 				grades,
 				coursesPerStudent,
+				periodsPerDay,
+				scheduleConflictPolicy,
 				maxClassesPerTeacher,
 				teacherCapacityPolicy,
 				maxClassSize,
@@ -149,8 +162,8 @@ export function previewClasses(schools: SchoolProfile<number | string>[], seed: 
 				courses:
 					courseDetails &&
 					Array.from({ length: Number(counts.coursesPerSchool) }, (_, index) => {
-						const { title, subjects, sections } = courseDetails[index] ?? {};
-						return { title, subjects, sections };
+						const { title, subjects, sections, terms } = courseDetails[index] ?? {};
+						return { title, subjects, sections, terms };
 					})
 			})
 		)

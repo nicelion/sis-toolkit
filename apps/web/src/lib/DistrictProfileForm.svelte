@@ -28,7 +28,9 @@
 	);
 	let advancedOpen = $derived(Boolean(error));
 	let seed = $state(untrack(() => initial.seed));
-	let preview = $derived(previewClasses(schools, Number(seed)));
+	let preview = $derived(
+		previewClasses(schools, Number(seed), initial.calendar, initial.classTerms)
+	);
 	let saving = $state(false);
 </script>
 

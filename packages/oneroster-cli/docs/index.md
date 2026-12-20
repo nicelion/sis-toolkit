@@ -124,6 +124,8 @@ pnpm exec oneroster generate \
 | `--districts` | `1` | Number of districts to generate. |
 | `--schools-per-district` | `2` | Number of schools in each district. |
 | `--students-per-school` | `100` | Number of students in each school. |
+| `--periods-per-day` | `8` | Positive number of periods in the school day. |
+| `--schedule-conflict-policy` | `add-periods` | Choose `add-periods`, `add-sections`, `skip`, `allow-conflicts` or `error`. |
 | `--teachers-per-school` | `10` | Starting number of teachers in each school. |
 | `--max-classes-per-teacher` | Unlimited | Maximum sections per teacher across the school year. |
 | `--teacher-capacity-policy` | `error` with a limit, otherwise `skip` | Choose `error`, `overload`, `add-teachers` or `skip`. |
@@ -136,6 +138,29 @@ pnpm exec oneroster generate \
 | `--class-size-policy` | `error` | `error`, `overfill`, `add-sections` or `skip`. |
 
 Flags override the corresponding global config values. The CLI creates missing output directories when writing a valid ZIP.
+
+## Configure the school day
+
+Try a one-period day with two courses and two teachers. Save the following as `day.json`.
+
+```json
+{
+  "schools": [{
+    "counts": { "students": 1, "teachers": 2 },
+    "courses": [{ "title": "History", "sections": 1 }, { "title": "Math", "sections": 1 }]
+  }]
+}
+```
+
+```sh
+pnpm exec oneroster generate --config day.json --periods-per-day 1 \
+  --schedule-conflict-policy add-periods --out day.zip
+pnpm exec oneroster validate day.zip
+```
+
+Check `periods` in `classes.csv`. The generator adds period 2 so the student can attend both classes. Repeat with `skip` to keep a single period and omit the conflicting enrollment, or `allow-conflicts` to deliberately double-book the student. Both `error` and `add-sections` report a conflict here because the student has no free period. A new section can help when different students have different free periods.
+
+These flags set `defaults.periodsPerDay` and `defaults.scheduleConflictPolicy`. School settings take precedence. Teachers always need a free period during overlapping terms.
 
 ## Staff the generated classes
 

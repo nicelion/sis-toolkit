@@ -306,11 +306,46 @@ Run `node --experimental-strip-types generate.mts` and open `cedar.zip`. The res
 
 Indexes start at zero. A section assignment takes precedence over a whole-course assignment. Duplicate claims for the same target fail validation. If fixed assignments exceed one teacher’s limit, `overload` honors them and `skip` leaves the excess unstaffed. Both `error` and `add-teachers` report the conflict because a new teacher cannot satisfy a fixed assignment.
 
-Classes start with periods 1 through 8. A teacher can reuse a period across disjoint terms. When all eight periods are occupied during overlapping terms, the generator adds periods starting at 9. This check covers teacher schedules only. These settings apply during generation and do not reschedule saved rosters.
+## Prevent student schedule conflicts
+
+The generator plans a school’s classes for the full year. Two classes can share a period if their terms do not overlap or they have no students or teachers in common. The generator checks term dates even when the terms have different names. The same seed and settings reproduce the schedule.
+
+Set `periodsPerDay` to a positive integer (default 8) and `scheduleConflictPolicy` under district `defaults` or on a school. Each school setting overrides the corresponding district setting. The planner tries alternate sections of the same course and can move other students to make room. It respects fixed section choices and class capacity.
+
+| Policy | When a conflict remains |
+| --- | --- |
+| `add-periods` (default) | Extend the day to keep students and teachers conflict-free. |
+| `add-sections` | Try a new section in a free period and apply the teacher capacity policy again. Report a conflict if the student has no free period or the section cannot resolve it. |
+| `skip` | Omit conflicting automatic student enrollments. Keep the classes and report incompatible explicit schedules. |
+| `allow-conflicts` | Permit overlapping student classes for test data. Teachers must still be available. |
+| `error` | Return a `schedule_conflict` diagnostic before writing any files. |
+
+Only `add-periods` can extend the day. With a fixed day, an unavailable teacher can cause a scheduling error even with `skip`. The planner schedules courses in sequence and does not exhaustively search every timetable. It never changes the periods in an existing snapshot.
+
+### Try a one-period day
+
+1. Save this as `district.json` alongside the generation script in a separate working directory.
+
+```json
+{
+  "defaults": { "periodsPerDay": 1, "scheduleConflictPolicy": "add-periods" },
+  "schools": [{
+    "counts": { "students": 1, "teachers": 2, "admins": 0, "parentsPerStudent": 0 },
+    "courses": [
+      { "title": "History", "sections": 1 },
+      { "title": "Math", "sections": 1 }
+    ]
+  }]
+}
+```
+
+2. Run `node --experimental-strip-types generate.mts`. In `cedar.zip`, find the two student rows in `enrollments.csv`. Match their `classSourcedId` values to `sourcedId` in `classes.csv`. History is in period 1 and Math is in period 2.
+3. Switch to `skip` and run again. Both classes now meet in period 1 with different teachers. Only one student enrollment remains.
+4. Try `error` or `add-sections`. Both report a conflict because the student needs two different periods. A second section in the same period cannot help. Set `periodsPerDay` to 2 to fit both classes.
 
 ## Plan student enrollments
 
-Each student takes one section of every scheduled course offered for their grade by default. The generator shuffles students separately for each course using the district seed, then fills the least occupied sections. Without fixed assignments, section sizes within a course differ by at most one student.
+Each student takes one section of every scheduled course offered for their grade by default. The generator shuffles students separately for each course using the district seed, then fills the least occupied sections. The planner starts with balanced sections. Fixed seats and period availability can affect the final sizes.
 
 ### 1. Set the course load and seat limit
 

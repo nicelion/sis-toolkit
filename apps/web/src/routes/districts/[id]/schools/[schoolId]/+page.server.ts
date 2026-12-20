@@ -27,6 +27,8 @@ export const load: PageServerLoad = ({ params }) => {
 		districtId: params.id,
 		districtName: district.name,
 		schoolName: school.name,
+		calendar: district.calendar,
+		classTerms: district.classTerms,
 		terms: district.calendar.terms.map((term) => term.title),
 		courseDetails: Array.from({ length: school.counts.coursesPerSchool }, (_, index) => {
 			const course = school.courseDetails?.[index];
@@ -69,6 +71,11 @@ export const actions: Actions = {
 		const maxClassSize = text(formData.get('maxClassSize') ?? undefined);
 		const coursesPerStudent = text(formData.get('coursesPerStudent') ?? undefined);
 		const classSizePolicy = text(formData.get('classSizePolicy') ?? undefined) || 'error';
+		const periodsPerDay = text(formData.get('periodsPerDay') ?? undefined);
+		const scheduleConflictPolicy = text(formData.get('scheduleConflictPolicy') ?? undefined);
+		school.periodsPerDay = periodsPerDay ? Number(periodsPerDay) : undefined;
+		school.scheduleConflictPolicy = (scheduleConflictPolicy ||
+			undefined) as SchoolProfile['scheduleConflictPolicy'];
 		const maxClassesPerTeacher = text(formData.get('maxClassesPerTeacher') ?? undefined);
 		const teacherCapacityPolicy = text(formData.get('teacherCapacityPolicy') ?? undefined);
 		school.maxClassesPerTeacher = maxClassesPerTeacher ? Number(maxClassesPerTeacher) : undefined;
@@ -77,6 +84,8 @@ export const actions: Actions = {
 		const values = {
 			courseDetails,
 			target,
+			periodsPerDay,
+			scheduleConflictPolicy,
 			maxClassesPerTeacher,
 			teacherCapacityPolicy,
 			maxClassSize,

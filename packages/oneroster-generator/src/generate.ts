@@ -3,7 +3,7 @@ import { IdAllocator, IdError } from "./identity.js";
 import { createOneRoster, type AuthoredFileSet, type Mode } from "@nicelion/oneroster";
 import { z } from "zod";
 import { invalidConfig, resolveDistrict, type GeneratorDiagnostic, type DistrictConfig, type Result, type ResolvedDistrictConfig } from "./config.js";
-import type { SchoolSchedule } from "./teaching.js";
+import type { SchoolSchedule } from "./timetable.js";
 import { buildRoster, type UserAddress, type GeneratedDataFile } from "./engine.js";
 
 /** A single district recipe or ordered recipes sharing an exchange. */

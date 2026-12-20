@@ -10,7 +10,8 @@
  
 */
 
-import { planTeaching, type SchoolSchedule } from "./teaching.js";
+import { planTeaching } from "./teaching.js";
+import { planSchedule, type SchoolSchedule } from "./timetable.js";
 import { planEnrollments } from "./enrollments.js";
 import { planCourses, type ResolvedCourse } from "./courses.js";
 import { idFormats, type IdKind } from "./identity.js";
@@ -78,6 +79,8 @@ const templates = z
   .strictObject({ student: text, teacher: text, admin: text, parent: text })
   .partial();
 const settings = z.strictObject({
+  periodsPerDay: z.int().positive().optional(),
+  scheduleConflictPolicy: z.enum(["add-periods", "add-sections", "skip", "allow-conflicts", "error"]).optional(),
   maxClassesPerTeacher: z.int().positive().optional(),
   teacherCapacityPolicy: z.enum(["overload", "add-teachers", "skip", "error"]).optional(),
   classSizePolicy: z.enum(["overfill", "add-sections", "skip", "error"]).optional(),
@@ -164,6 +167,8 @@ export type DistrictConfig = z.infer<typeof district>;
 /** Organization identity and settings specific to a single school. */
 export type SchoolConfig = z.infer<typeof school>;
 type ResolvedSettings = {
+  periodsPerDay?: number;
+  scheduleConflictPolicy?: SchoolConfig["scheduleConflictPolicy"];
   maxClassesPerTeacher?: number;
   teacherCapacityPolicy?: SchoolConfig["teacherCapacityPolicy"];
   classSizePolicy?: SchoolConfig["classSizePolicy"];
@@ -236,6 +241,8 @@ function inherit(
   return {
     counts,
     courses,
+    periodsPerDay: input.periodsPerDay ?? parent.periodsPerDay,
+    scheduleConflictPolicy: input.scheduleConflictPolicy ?? parent.scheduleConflictPolicy,
     maxClassesPerTeacher: input.maxClassesPerTeacher ?? parent.maxClassesPerTeacher,
     teacherCapacityPolicy: input.teacherCapacityPolicy ?? parent.teacherCapacityPolicy,
     classSizePolicy: input.classSizePolicy ?? parent.classSizePolicy,
@@ -416,8 +423,9 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       courses,
       idFormats: { ...config.idFormats, ...plan.idFormats },
     };
+    const timetable = schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
-    if (!diagnostics.length && (schedules || effective.maxClassSize !== undefined ||
+    if (!diagnostics.length && (timetable || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
       const result = planEnrollments(school, seed, index);
       if (result.valid) students = result.data;
@@ -446,11 +454,13 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
         });
       }
     }
-    if (!diagnostics.length && (schedules || school.maxClassesPerTeacher !== undefined ||
-      school.teacherCapacityPolicy || school.overrides?.teachers?.length)) {
-      const result = planTeaching(school, seed, index, schedules === undefined);
-      if (result.valid) schedules?.push({ students, teachers: result.data });
+    if (!diagnostics.length && timetable) {
+      const result = planSchedule(school, students, year, seed, index);
+      if (result.valid) schedules?.push(result.data);
       else diagnostics.push(...result.diagnostics);
+    } else if (!diagnostics.length) {
+      const result = planTeaching(school, seed, index, true);
+      if (!result.valid) diagnostics.push(...result.diagnostics);
     }
     return school;
   });

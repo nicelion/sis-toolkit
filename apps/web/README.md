@@ -15,6 +15,12 @@ Select **New district** to name a district and add schools. The district and eac
 
 The **Email templates** section lists the variables you can use and previews each template with sample names and the selected school's abbreviation. For example, `{firstName}.{lastName}@{schoolAbbreviation}.{districtAbbreviation}.example.test` previews as `alex.rivera@middle.pv.example.test` when the school abbreviation is `middle` and the district abbreviation is `pv`.
 
+## Schedule students before generating a baseline
+
+Open **School details** and set **Periods per day** (default 8). Under **When student schedules conflict**, choose **Add periods** to extend the day or **Add sections** to try another section within the day. **Skip conflicting enrollments** drops automatic placements that do not fit. **Stop and report** blocks saving an unresolved plan. **Allow student conflicts** deliberately permits double-booking students.
+
+Choose **Save course plan**. The generator checks overlapping term dates and keeps teachers free of conflicts in every mode. To inspect the export, filter `enrollments.csv` by student and match each `classSourcedId` to `sourcedId` in `classes.csv`. Compare `periods` and `termSourcedIds` across those classes.
+
 ## Plan teacher workloads before generating a baseline
 
 The generator fills student seats first, then assigns teachers to the final set of classes. Try this with a new school to see how an extra section changes staffing.

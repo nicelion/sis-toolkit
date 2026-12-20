@@ -1,4 +1,4 @@
-import { periodAllocator, type SchoolSchedule } from "./teaching.js";
+import type { SchoolSchedule } from "./timetable.js";
 import type { GenerationOptions } from "./generate.js";
 import type { IdAllocator, IdKind } from "./identity.js";
 import type { ResolvedDistrictConfig, SchoolConfig } from "./config.js";
@@ -200,7 +200,6 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     }
 
     const schedule = schedules[schoolIndex]!;
-    const period = periodAllocator(plan.calendar);
     const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices }, courseIndex) => {
       courseOrdinal += 1;
       const courseId = allocate("course", `${prefixes.course}-${schoolOrdinal}-${courseIndex + 1}`, schoolIndex);
@@ -218,13 +217,13 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       };
       courses.push(course);
       return {
-        course, terms: choices, members: schedule.students[courseIndex]!,
+        course, periods: schedule.periods[courseIndex]!, members: schedule.students[courseIndex]!,
         teachers: schedule.teachers[courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? []
       };
     });
 
     let classIndex = 0;
-    for (const { course, termIds, members, teacherIndex, terms: choices } of coursesForClasses(allocations)) {
+    for (const { course, termIds, members, teacherIndex, period } of coursesForClasses(allocations)) {
       classOrdinal += 1;
       const classId = allocate("class", `${prefixes.class}-${schoolOrdinal}-${classIndex + 1}`, schoolIndex);
       const classRow: ClassRow = {
@@ -241,7 +240,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
         termSourcedIds: [...termIds],
         subjects: course.subjects,
         subjectCodes: course.subjectCodes,
-        periods: [period(teacherIndex, choices, classIndex)]
+        periods: [String(period)]
       };
       classes.push(classRow);
 
@@ -307,13 +306,13 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
 
 // Visit each course in order until its resolved allocation is exhausted.
 function* coursesForClasses(allocations: {
-  course: CourseRow; members: number[][]; termIds: string[]; terms?: string[]; teachers: (number | undefined)[];
+  course: CourseRow; members: number[][]; termIds: string[]; periods: number[]; teachers: (number | undefined)[];
 }[]) {
   let remaining = allocations;
   for (let section = 0; remaining.length; section++) {
     remaining = remaining.filter(({ members }) => section < members.length);
-    for (const { course, members, termIds, terms, teachers } of remaining) {
-      yield { course, members: members[section]!, termIds, terms, teacherIndex: teachers[section] };
+    for (const { course, members, termIds, periods, teachers } of remaining) {
+      yield { course, members: members[section]!, termIds, period: periods[section]!, teacherIndex: teachers[section] };
     }
   }
 }
