@@ -1,13 +1,57 @@
 import { enrollmentRoles } from "./creation.js";
 import { gradeKey } from "./course-grades.js";
 import { gap } from "./grouping.js";
-import { defaultCompositionWeights } from "./families.js";
+import { defaultCompositionWeights, type FamilySettings } from "./families.js";
 import { activeOn } from "./assignments.js";
 import type { Snapshot } from "./snapshot.js";
 
+/** Population observed at a revision compared with its generation preferences. */
+export interface FamilyReport {
+  /** Effective family settings, if available. */
+  settings: FamilySettings | undefined;
+  /** Distinct people, memberships and student–adult links. */
+  counts: {
+    /** Students with a current student role. */
+    students: number;
+    /** Families with at least one current student. */
+    families: number;
+    /** Distinct linked adults. */
+    adults: number;
+    /** Distinct student–adult links. */
+    pairs: number;
+    /** Linked adults who also hold staff roles. */
+    staffParents: number;
+    /** Families whose students attend different schools. */
+    crossSchoolFamilies: number;
+    /** Families assigned the blended composition. */
+    blendedFamilies: number;
+    /** Students whose sibling group includes multiple surnames. */
+    studentsWithDifferingSiblingSurnames: number;
+    /** Students without any linked adult. */
+    studentsWithoutContacts: number;
+  };
+  /** Requested proportions and observed frequencies. */
+  comparisons: Array<{
+    /** Population or distribution being measured. */
+    group: string;
+    /** Outcome within the group. */
+    category: string;
+    /** Target proportion after normalizing weights. */
+    requested: number;
+    /** Fraction measured, or null for an empty population. */
+    observed: number | null;
+    /** Observations matching the category. */
+    count: number;
+    /** Observations in the group. */
+    total: number;
+  }>;
+  /** Limitations and reasons for departures from preferences. */
+  notes: string[];
+}
+
 /** Current students and their distinct contacts, grouped only by known primary membership. */
 export function familyReport({ roster, families = [], settings, effectiveDate }: Pick<Snapshot,
-  "roster" | "families" | "settings" | "effectiveDate">) {
+  "roster" | "families" | "settings" | "effectiveDate">): FamilyReport {
   const users = new Map(roster.files["users.csv"]?.rows.map(user => [user.sourcedId, user]));
   const students = new Map<string, string>();
   const staff = new Set<string>();
@@ -67,9 +111,7 @@ export function familyReport({ roster, families = [], settings, effectiveDate }:
       counts.studentsWithDifferingSiblingSurnames += children.length;
   }
   const notes: string[] = [];
-  const comparisons: Array<{
-    group: string; category: string; requested: number; observed: number | null; count: number; total: number;
-  }> = [];
+  const comparisons: FamilyReport["comparisons"] = [];
   function compare(group: string, category: string, requested: number, count: number, total: number) {
     comparisons.push({ group, category, requested, count, total, observed: total ? count / total : null });
   }

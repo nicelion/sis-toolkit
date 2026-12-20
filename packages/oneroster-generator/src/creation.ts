@@ -26,7 +26,11 @@ export interface CreationContext {
   reservations?: IdReservations;
 }
 
-export type CreatedRecords = CreationContext & { reservations: IdReservations };
+/** Updated roster and all IDs reserved after creation. */
+export type CreatedRecords = CreationContext & {
+  /** Includes IDs allocated by this operation. */
+  reservations: IdReservations;
+};
 
 const id = z.string().min(1);
 const batch = z.strictObject({
@@ -35,8 +39,16 @@ const batch = z.strictObject({
 });
 const classIds = z.array(id).optional();
 const familyChoice = z.union([
-  z.strictObject({ strategy: z.literal("existing"), familyId: id }),
-  z.strictObject({ strategy: z.enum(["automatic", "new"]) })
+  z.strictObject({
+    /** Join the named primary family. */
+    strategy: z.literal("existing"),
+    /** Existing district family ID. */
+    familyId: id
+  }),
+  z.strictObject({
+    /** Sample a placement or always create a family. */
+    strategy: z.enum(["automatic", "new"])
+  })
 ]);
 const students = batch.extend({
   group: z.literal("student"), overrides: z.array(studentOverride).optional(),

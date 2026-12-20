@@ -22,7 +22,9 @@ export function validationMessage(errors: Diagnostic[]): string {
 export function districtConfig(profile: DistrictProfile): DistrictConfig {
 	return {
 		seed: profile.seed,
-		families: profile.familyMode ? { mode: profile.familyMode } : undefined,
+		families: profile.familyMode
+			? { ...profile.familyOptions, mode: profile.familyMode }
+			: undefined,
 		systemName: profile.name,
 		systemCode: profile.sourcedId || undefined,
 		defaults: { emails: profile.emailTemplates, terms: profile.classTerms },
@@ -34,6 +36,7 @@ export function districtConfig(profile: DistrictProfile): DistrictConfig {
 		schools: profile.schools.map(
 			({
 				name,
+				overrides,
 				sourcedId,
 				abbreviation,
 				counts,
@@ -49,6 +52,7 @@ export function districtConfig(profile: DistrictProfile): DistrictConfig {
 			}) => {
 				return {
 					name,
+					overrides,
 					periodsPerDay,
 					scheduleConflictPolicy,
 					maxClassesPerTeacher,
