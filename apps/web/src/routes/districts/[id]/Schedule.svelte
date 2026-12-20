@@ -18,6 +18,9 @@
 		<h3 class="text-lg font-semibold">{group.label}</h3>
 		{#each group.items as item (item.row.sourcedId)}
 			<div class="grid gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm wrap-anywhere">
+				{#if item.conflict}<span class="font-semibold text-amber-800">
+						Potential schedule conflict
+					</span>{/if}
 				<strong>Period {item.period || '—'} · {item.term || 'Term unknown'} · {item.school}</strong>
 				<div class="flex flex-wrap gap-x-4 gap-y-2 text-teal-800">
 					{#if item.courseId}<a class="hover:underline" href={link('courses', item.courseId)}>

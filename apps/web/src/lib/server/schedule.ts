@@ -1,7 +1,12 @@
 import type { Roster } from '#lib/roster.js';
 import type { Assignment } from './enrollments';
 
-export function districtSchedule(roster: Roster, items: Assignment[], person: string) {
+export function districtSchedule(
+	roster: Roster,
+	items: Assignment[],
+	person: string,
+	conflicts: Set<string>
+) {
 	const sections = new Map(roster.classes.map((row) => [row.sourcedId, row]));
 	const terms = new Map(roster.academicSessions.map((row) => [row.sourcedId, row.title]));
 	const teachers = new Map<string, Assignment[]>();
@@ -23,6 +28,7 @@ export function districtSchedule(roster: Roster, items: Assignment[], person: st
 			const section = sections.get(item.row.classSourcedId);
 			return {
 				...item,
+				conflict: conflicts.has(item.row.sourcedId),
 				period: section?.periods?.join(', ') ?? '',
 				term: section?.termSourcedIds.map((id) => terms.get(id) ?? id).join(', ') ?? '',
 				teachers:
