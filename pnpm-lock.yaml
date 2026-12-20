@@ -88,6 +88,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: ^5.1.0
         version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@22.19.19)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
+      csv-parse:
+        specifier: ^7.0.3
+        version: 7.0.3
       eslint:
         specifier: ^10.15.0
         version: 10.16.0(jiti@2.7.0)
@@ -3587,6 +3590,9 @@ packages:
 
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
+
+  csv-parse@7.0.3:
+    resolution: {integrity: sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw==}
 
   debounce@1.2.1:
     resolution: {integrity: sha512-XRRe6Glud4rd/ZGQfiV1ruXSfbvfJedlV9Y6zOlP+2K04vBYiJEte6stfFkCP03aMnY5tsipamumUjL14fofug==}
@@ -11623,6 +11629,8 @@ snapshots:
       css-tree: 2.2.1
 
   csstype@3.2.4: {}
+
+  csv-parse@7.0.3: {}
 
   debounce@1.2.1: {}
 

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { parse } from 'csv-parse/sync';
 import { expect, test } from '@playwright/test';
 
 test('follows a matching person through the section and dated assignment', async ({ page }) => {
@@ -28,7 +30,13 @@ test('follows a matching person through the section and dated assignment', async
 	await page.getByLabel('As of').fill('2040-01-01');
 	await page.waitForURL(/asOf=2040/);
 	await page.getByRole('link', { name: 'Enrollments', exact: true }).click();
+	await page.getByLabel('Search enrollments').fill(person);
 	await page.getByLabel('Include ended').check();
 	await page.getByRole('button', { name: 'Apply' }).click();
 	await expect(row).toContainText('Ended');
+	const download = page.waitForEvent('download');
+	await page.getByRole('link', { name: /Download CSV/ }).click();
+	const rows = parse(await readFile(await (await download).path()), { columns: true });
+	expect(rows.length).toBeGreaterThan(0);
+	for (const item of rows) expect(item).toMatchObject({ Person: person, Status: 'Ended' });
 });

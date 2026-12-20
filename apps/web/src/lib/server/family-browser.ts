@@ -1,3 +1,4 @@
+import { isCalendarDate } from '#lib/calendar-date.js';
 import { activeOn, type Family } from '@nicelion/oneroster-generator';
 import type { Roster, RoleRow } from '#lib/roster.js';
 import { isStaffRole } from '#lib/staff-role.js';
@@ -8,7 +9,9 @@ export function browseFamilies(
 	params: URLSearchParams,
 	effectiveDate?: string
 ) {
-	const current = (role: RoleRow) => !effectiveDate || activeOn(role, effectiveDate);
+	const requested = params.get('asOf');
+	const date = requested && isCalendarDate(requested) ? requested : effectiveDate;
+	const current = (role: RoleRow) => !date || activeOn(role, date);
 	const users = new Map(roster.users.map((user) => [user.sourcedId, user]));
 	const schools = new Map(roster.orgs.map((org) => [org.sourcedId, org.name]));
 	const roles = new Map<string, RoleRow[]>();

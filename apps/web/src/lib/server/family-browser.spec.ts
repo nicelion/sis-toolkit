@@ -74,3 +74,18 @@ test('school and staff filters respect the dates of saved assignments', () => {
 	expect(browseFamilies(snapshot.families!, roster, params, '2026-11-01').total).toBe(1);
 	expect(browseFamilies(snapshot.families!, roster, params, '2027-01-02').total).toBe(0);
 });
+
+test('keeps the explorer date when opening a family in a later revision', () => {
+	const snapshot = requireResult(generateBaseline(sarah as DistrictConfig));
+	const roster = rosterRows(snapshot.roster);
+	roster.roles = roster.roles.map((role) =>
+		role.orgSourcedId === 'washington' ? { ...role, beginDate: '2026-11-01' } : role
+	);
+	const family = browseFamilies(
+		snapshot.families!,
+		roster,
+		new URLSearchParams('family=lee&person=sarah&asOf=2026-10-31'),
+		'2026-11-01'
+	);
+	expect(family.selected?.person?.schools).toEqual([['lincoln', 'Lincoln']]);
+});
