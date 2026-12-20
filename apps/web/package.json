@@ -38,6 +38,7 @@
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^22",
 		"@vitest/browser-playwright": "^5.1.0",
+		"csv-parse": "^7.0.3",
 		"eslint": "^10.15.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.24.1",

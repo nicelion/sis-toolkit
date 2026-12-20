@@ -13,7 +13,12 @@ export function countRows(key: string, label: string, rows: DirectoryRow[]) {
 	return { key, label, total: rows.length, schools: Object.fromEntries(counts) };
 }
 
-export function browseDirectory(rows: DirectoryRow[], query: URLSearchParams, scope?: string) {
+export function browseDirectory(
+	rows: DirectoryRow[],
+	query: URLSearchParams,
+	scope?: string,
+	pagination: 'page' | 'all' = 'page'
+) {
 	const scoped = rows.filter((row) => !scope || row.schools.includes(scope));
 	const school = scope ? null : query.get('school');
 	const q = query.get('q')?.trim().toLowerCase() ?? '';
@@ -45,7 +50,7 @@ export function browseDirectory(rows: DirectoryRow[], query: URLSearchParams, sc
 			(descending ? -1 : 1) * collator.compare(a.values[sort], b.values[sort]) ||
 			a.id.localeCompare(b.id)
 	);
-	const size = 10;
+	const size = pagination === 'all' ? Math.max(1, matches.length) : 10;
 	const pages = Math.ceil(matches.length / size);
 	const page = Math.max(1, Math.min(pages, Math.floor(Number(query.get('page'))) || 1));
 	return {
@@ -59,4 +64,16 @@ export function browseDirectory(rows: DirectoryRow[], query: URLSearchParams, sc
 		page,
 		pages
 	};
+}
+
+export function directoryCsv({ columns, rows }: ReturnType<typeof browseDirectory>) {
+	function cell(value: string) {
+		// Spreadsheet readers can evaluate formulas even inside quoted CSV fields.
+		const text = /^([\t\r\n]|\s*[=+@\-＝＋＠－])/.test(value) ? "'" + value : value;
+		return '"' + text.replaceAll('"', '""') + '"';
+	}
+	const records = rows.map(({ values, id }) =>
+		columns.map((key, index) => cell(values[key] || (index === 0 ? id : ''))).join(',')
+	);
+	return [columns.map(cell).join(','), ...records, ''].join('\r\n');
 }

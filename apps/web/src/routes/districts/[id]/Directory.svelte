@@ -16,10 +16,11 @@
 		schools: Browser['schools'];
 	} = $props();
 	let params = $derived(page.url.searchParams);
-	function link(values: Record<string, string>) {
+	function link(values: Record<string, string>, csv = false) {
 		const next = new SvelteURLSearchParams(params.toString());
 		for (const [key, value] of new SvelteURLSearchParams(query)) next.set(key, value);
 		for (const [key, value] of Object.entries(values)) next.set(key, value);
+		if (csv) return resolve(`/districts/[id]/directory.csv?${next}`, { id: page.params.id! });
 		return resolve(`/districts/[id]?${next}`, { id: page.params.id! });
 	}
 </script>
@@ -126,6 +127,9 @@
 		</div>
 		<nav aria-label="Pagination" class="flex flex-wrap items-center gap-4 text-sm">
 			<span>{d.total} results</span>
+			<a class="secondary-button" href={link({}, true)} download>
+				Download CSV (all pages)
+			</a>
 			{#if d.page > 1}<a class="secondary-button" href={link({ page: String(d.page - 1) })}>
 					Previous
 				</a>{/if}

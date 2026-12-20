@@ -4,7 +4,12 @@ import { browseDirectory, countRows } from './directory';
 import { isCalendarDate } from '#lib/calendar-date.js';
 import type { Roster } from '#lib/roster.js';
 
-export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDate?: string) {
+export function browseRoster(
+	roster: Roster,
+	query: URLSearchParams,
+	effectiveDate?: string,
+	pagination: 'page' | 'all' = 'page'
+) {
 	const schools = roster.orgs.filter((row) => row.type === 'school');
 	const school = schools.find((row) => row.sourcedId === query.get('scope'));
 	const firstTerm = roster.academicSessions
@@ -20,7 +25,8 @@ export function browseRoster(roster: Roster, query: URLSearchParams, effectiveDa
 	const counts = directories.map(({ key, label, rows }) => countRows(key, label, rows));
 	const key = query.get('directory');
 	const selected = directories.find((item) => item.key === key);
-	const directory = selected && browseDirectory(selected.rows, query, school?.sourcedId);
+	const directory =
+		selected && browseDirectory(selected.rows, query, school?.sourcedId, pagination);
 	const student =
 		key === 'students' && query.has('record')
 			? studentProfile(roster, query.get('record')!, schools, asOf)
