@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { previewClasses, parseCourseSubjects } from '#lib/district-profile.js';
+	import {
+		previewClasses,
+		parseCourseSubjects,
+		type SchoolProfile
+	} from '#lib/district-profile.js';
 	import SubjectPicker from '#lib/SubjectPicker.svelte';
 	import type { PageProps } from './$types';
 
@@ -15,14 +19,34 @@
 		}))
 	);
 	let target = $derived(form?.values?.target ?? String(data.defaultClassCount));
-	let preview = $derived(
-		previewClasses(
-			Number(target),
-			courses.map((course) => ({
+	let school = $derived(data.schools[data.schoolIndex]);
+	let maxClassSize = $derived(form?.values?.maxClassSize ?? String(school.maxClassSize ?? ''));
+	let coursesPerStudent = $derived(
+		form?.values?.coursesPerStudent ?? String(school.coursesPerStudent ?? '')
+	);
+	let classSizePolicy = $derived(
+		form?.values?.classSizePolicy ?? school.classSizePolicy ?? 'error'
+	);
+	let preview = $derived.by(() => {
+		const schools = [...data.schools];
+		schools[data.schoolIndex] = {
+			...school,
+			maxClassSize: maxClassSize ? Number(maxClassSize) : undefined,
+			coursesPerStudent: coursesPerStudent ? Number(coursesPerStudent) : undefined,
+			classSizePolicy: classSizePolicy as SchoolProfile['classSizePolicy'],
+			counts: {
+				...school.counts,
+				classesPerSchool: Number(target),
+				coursesPerSchool: courses.length
+			},
+			courseDetails: courses.map((course) => ({
+				title: course.title,
+				subjects: course.subjects ? parseCourseSubjects(course.subjects) : undefined,
 				sections: course.sections === '' ? undefined : Number(course.sections)
 			}))
-		)
-	);
+		};
+		return previewClasses(schools, data.seed)?.[data.schoolIndex];
+	});
 	let courseGroups = $derived([
 		{ label: 'Predefined courses', courses: data.predefinedCourses },
 		{ label: 'Saved courses', courses: data.catalogCourses }
@@ -95,12 +119,58 @@
 					readonly={data.hasBaseline}
 				/>
 			</label>
+			<label class="block w-44 text-sm font-medium">
+				Courses per student
+				<input
+					class="form-input"
+					type="number"
+					name="coursesPerStudent"
+					min="0"
+					step="1"
+					placeholder="All eligible"
+					value={coursesPerStudent}
+					readonly={data.hasBaseline}
+					oninput={(event) => (coursesPerStudent = event.currentTarget.value)}
+				/>
+			</label>
+			<label class="block w-44 text-sm font-medium">
+				Maximum class size
+				<input
+					class="form-input"
+					type="number"
+					name="maxClassSize"
+					min="1"
+					step="1"
+					placeholder="Unlimited"
+					value={maxClassSize}
+					readonly={data.hasBaseline}
+					oninput={(event) => (maxClassSize = event.currentTarget.value)}
+				/>
+			</label>
+			<label class="block text-sm font-medium">
+				When classes fill up
+				<select
+					class="form-input"
+					name="classSizePolicy"
+					bind:value={classSizePolicy}
+					disabled={data.hasBaseline}
+				>
+					<option value="error">Stop and report</option>
+					<option value="overfill">Allow larger classes</option>
+					<option value="add-sections">Add sections</option>
+					<option value="skip">Skip excess enrollments</option>
+				</select>
+			</label>
 			<output class="mb-2 text-sm font-semibold">
 				{preview
 					? preview.counts.classes + ' classes planned'
-					: 'Check the class target and courses.'}
+					: 'Check the course plan and enrollment limits.'}
 			</output>
 		</div>
+		<p class="mt-2 text-sm text-slate-600">
+			Students take one section per selected course. Only students count toward the maximum. Leave
+			both limits blank for all eligible courses with unlimited seats.
+		</p>
 		{#if data.terms.length > 1}
 			<p class="mt-3 text-sm text-slate-600">
 				Leave terms unchecked to use the district selection.
@@ -110,7 +180,10 @@
 			<p class="mt-3 text-sm text-slate-600">
 				Blank titles are generated. Blank class counts use the values shown.
 			</p>
-			<p class="mt-1 text-sm text-slate-600">Leave the title and subjects blank to pick a SCED course for this school’s grades. Custom titles default to their own subject.</p>
+			<p class="mt-1 text-sm text-slate-600">
+				Leave the title and subjects blank to pick a SCED course for this school’s grades. Custom
+				titles default to their own subject.
+			</p>
 		{:else}
 			<p class="mt-3 text-sm text-slate-600">No courses in this plan.</p>
 		{/if}

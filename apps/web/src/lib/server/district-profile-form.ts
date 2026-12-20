@@ -72,6 +72,9 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 					}
 					return read(`school.${index}.${key}`);
 				}),
+				maxClassSize: savedSchool?.maxClassSize,
+				coursesPerStudent: savedSchool?.coursesPerStudent,
+				classSizePolicy: savedSchool?.classSizePolicy,
 				courseDetails: savedSchool?.courseDetails
 			};
 		}),

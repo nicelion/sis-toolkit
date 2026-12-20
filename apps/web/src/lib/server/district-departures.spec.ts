@@ -75,7 +75,7 @@ test('previews and exports an exact count of district departures within one scho
 	).toEqual(selectedIds);
 	expect(previewRosterScenario(id, input, modifiedAt).changes).toEqual(preview.changes);
 	expect(preview.changes.filter(({ file }) => file === 'roles')).toHaveLength(2);
-	expect(preview.changes.filter(({ file }) => file === 'enrollments')).toHaveLength(6);
+	expect(preview.changes.filter(({ file }) => file === 'enrollments')).toHaveLength(2);
 	expect(listRosterRevisions(id)).toEqual([{ revision: 1 }]);
 
 	const revision = saveRosterScenario(id, preview.token);

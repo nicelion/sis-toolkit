@@ -1,4 +1,4 @@
-import { resolveConfig, type IdFormats } from '@nicelion/oneroster-generator';
+import { resolveConfig, type IdFormats, type SchoolConfig } from '@nicelion/oneroster-generator';
 
 export const rosterCounts = {
 	studentsPerSchool: { label: 'Students', defaultValue: 100 },
@@ -91,6 +91,9 @@ export type SchoolProfile<Value extends number | string = number> = {
 	grades?: string[];
 	counts: Record<CountKey, Value>;
 	courseDetails?: CourseDetails[];
+	maxClassSize?: number;
+	coursesPerStudent?: number;
+	classSizePolicy?: SchoolConfig['classSizePolicy'];
 };
 
 export type DistrictProfile<Value extends number | string = number> = {
@@ -115,19 +118,30 @@ export function mapRosterCounts<Value>(
 	>;
 }
 
-export function previewClasses(classes: number, courses: { sections?: number }[]) {
+export function previewClasses(schools: SchoolProfile<number | string>[], seed: number) {
 	const result = resolveConfig({
-		schools: [{ counts: { classes }, courses: courses.map(({ sections }) => ({ sections })) }]
+		seed,
+		schools: schools.map(
+			({ counts, courseDetails, grades, coursesPerStudent, maxClassSize, classSizePolicy }) => ({
+				grades,
+				coursesPerStudent,
+				maxClassSize,
+				classSizePolicy,
+				counts: {
+					students: Number(counts.studentsPerSchool),
+					classes: Number(counts.classesPerSchool),
+					courses: Number(counts.coursesPerSchool)
+				},
+				courses:
+					courseDetails &&
+					Array.from({ length: Number(counts.coursesPerSchool) }, (_, index) => {
+						const { title, subjects, sections } = courseDetails[index] ?? {};
+						return { title, subjects, sections };
+					})
+			})
+		)
 	});
-	return result.valid ? result.data.schools[0] : undefined;
-}
-
-export function coursePlanClassCount({ counts, courseDetails }: SchoolProfile<string>) {
-	const courses = Array.from(
-		{ length: Number(counts.coursesPerSchool) },
-		(_, i) => courseDetails?.[i] ?? {}
-	);
-	return previewClasses(Number(counts.classesPerSchool), courses)?.counts.classes;
+	return result.valid ? result.data.schools : undefined;
 }
 
 export function blankSchool(): SchoolProfile<string> {

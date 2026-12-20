@@ -10,6 +10,7 @@
  
 */
 
+import { planEnrollments, type EnrollmentPlan } from "./enrollments.js";
 import { planCourses, type ResolvedCourse } from "./courses.js";
 import { idFormats, type IdKind } from "./identity.js";
 import { calendar, checkCalendar, resolveCalendar } from "./calendar.js";
@@ -76,6 +77,9 @@ const templates = z
   .strictObject({ student: text, teacher: text, admin: text, parent: text })
   .partial();
 const settings = z.strictObject({
+  classSizePolicy: z.enum(["overfill", "add-sections", "skip", "error"]).optional(),
+  maxClassSize: z.int().positive().optional(),
+  coursesPerStudent: count.optional(),
   terms,
   counts: counts.partial().optional(),
   grades: z.array(text).min(1).optional(),
@@ -97,7 +101,12 @@ export const studentOverride = person.extend({ grade: text.optional() });
 export const personOverride = person;
 const overrides = z
   .strictObject({
-    students: z.array(studentOverride),
+    students: z.array(studentOverride.extend({
+      enrollments: z.array(z.strictObject({
+        courseIndex: count,
+        sectionIndex: count.optional(),
+      })).optional(),
+    })),
     parents: z.array(person),
     teachers: z.array(person),
     admins: z.array(person),
@@ -146,6 +155,9 @@ export type DistrictConfig = z.infer<typeof district>;
 /** Organization identity and settings specific to a single school. */
 export type SchoolConfig = z.infer<typeof school>;
 type ResolvedSettings = {
+  classSizePolicy?: SchoolConfig["classSizePolicy"];
+  maxClassSize?: number;
+  coursesPerStudent?: number;
   terms?: string[];
   emails: z.infer<typeof templates>;
   usernames: z.infer<typeof templates>;
@@ -213,6 +225,9 @@ function inherit(
   return {
     counts,
     courses,
+    classSizePolicy: input.classSizePolicy ?? parent.classSizePolicy,
+    maxClassSize: input.maxClassSize ?? parent.maxClassSize,
+    coursesPerStudent: input.coursesPerStudent ?? parent.coursesPerStudent,
     terms: input.terms ?? parent.terms,
     grades: [...(input.grades ?? parent.grades)],
     collisionPolicy: input.collisionPolicy ?? parent.collisionPolicy,
@@ -254,6 +269,11 @@ export function checkOverrides(
 export function resolveConfig(
   input: unknown = {},
 ): Result<ResolvedDistrictConfig> {
+  return resolveDistrict(input);
+}
+
+// Keep transient section membership out of the public preview and persisted settings.
+export function resolveDistrict(input: unknown, memberships?: EnrollmentPlan[]): Result<ResolvedDistrictConfig> {
   const parsed = district.safeParse(input);
   if (!parsed.success) return invalidConfig(parsed.error);
   const { schoolCount, schools, defaults, ...config } = parsed.data;
@@ -377,6 +397,12 @@ export function resolveConfig(
       });
     }
     const courses = planCourses(counts, effective.courses, terms, seed, index, effective.grades);
+    if (!diagnostics.length && (memberships || effective.maxClassSize !== undefined ||
+      effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
+      const result = planEnrollments({ ...effective, overrides: plan.overrides, courses }, seed, index);
+      if (result.valid) memberships?.push(result.data);
+      else diagnostics.push(...result.diagnostics);
+    }
     counts.classes = courses.reduce(
       (total, course) => total + course.sections,
       0,

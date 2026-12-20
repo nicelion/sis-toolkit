@@ -1079,3 +1079,48 @@ test('replays a two-school transfer and arrival through TypeScript and the CLI',
 		])
 	);
 });
+
+test('previews, saves and exports section capacity settings', async ({ page, request }) => {
+	await page.goto('/districts/new');
+	await page.getByLabel('District name').fill('Seat Planning Schools');
+	await page.getByLabel('School name').fill('Harbor High');
+	await page.getByLabel('Students', { exact: true }).fill('11');
+	await page.getByRole('button', { name: 'School details for Harbor High' }).click();
+	for (const i of [6, 5, 4, 3, 2]) {
+		await page.getByRole('button', { name: 'Remove course ' + i }).click();
+	}
+	await page.getByLabel('Course title 1', { exact: true }).fill('Local History');
+	await page.getByLabel('Class target').fill('3');
+	await page.getByLabel('Courses per student').fill('1');
+	await page.getByLabel('Maximum class size').fill('3');
+	await page.getByRole('button', { name: 'Save course plan' }).click();
+	await expect(page.getByRole('alert')).toContainText('needs at least 4 sections');
+	const policy = page.getByLabel('When classes fill up');
+	for (const option of ['skip', 'overfill']) {
+		await policy.selectOption(option);
+		await expect(page.getByText('3 classes planned')).toBeVisible();
+	}
+	await policy.selectOption('add-sections');
+	await expect(page.getByText('4 classes planned')).toBeVisible();
+	await page.getByRole('button', { name: 'Save course plan' }).click();
+	await expect(page.getByLabel('Classes', { exact: true })).toHaveValue('4');
+	await page.getByRole('button', { name: 'School details for Harbor High' }).click();
+	await expect(policy).toHaveValue('add-sections');
+	await page.reload();
+	await expect(policy).toHaveValue('add-sections');
+	await expect(page.getByLabel('Maximum class size')).toHaveValue('3');
+	await expect(page.getByLabel('Courses per student')).toHaveValue('1');
+	await page.getByRole('link', { name: 'District settings' }).click();
+	await page.getByRole('link', { name: 'Roster exports' }).click();
+	await page.getByRole('button', { name: 'Generate baseline' }).click();
+	await page.getByRole('button', { name: 'Create complete Bulk export' }).click();
+	const zip = await request.get(
+		(await page.getByRole('link', { name: 'Download ZIP' }).getAttribute('href'))!
+	);
+	const { classes, enrollments } = parseRoster(await zip.body());
+	const students = enrollments.filter((row) => row.role === 'student');
+	expect(new Set(students.map((row) => row.userSourcedId)).size).toBe(11);
+	expect(
+		classes.map((c) => students.filter((e) => e.classSourcedId === c.sourcedId).length)
+	).toEqual([3, 3, 3, 2]);
+});

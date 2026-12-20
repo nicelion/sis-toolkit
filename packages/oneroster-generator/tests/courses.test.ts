@@ -94,11 +94,14 @@ it.each(["bulk", "delta"] as const)("writes linked SCED courses, classes and enr
       subjects: [area.name.replaceAll(",", "")], subjectCodes: [area.code] });
     const sections = files["classes.csv"]!.rows.filter(c => c.courseSourcedId === row.sourcedId);
     expect(sections).toHaveLength(i === 0 ? 2 : 1);
+    const students = files["enrollments.csv"]!.rows.filter(e =>
+      e.role === "student" && sections.some(s => s.sourcedId === e.classSourcedId));
+    expect(students.map(e => e.userSourcedId)).toEqual(["student-1"]);
     for (const section of sections) {
       expect(section).toMatchObject({ subjects: row.subjects, subjectCodes: row.subjectCodes });
       expect(section.title.startsWith(row.title + " ")).toBe(true);
       const enrolled = files["enrollments.csv"]!.rows.filter(e => e.classSourcedId === section.sourcedId);
-      expect(enrolled.map(e => e.role).sort()).toEqual(["student", "teacher"]);
+      expect(enrolled.filter(e => e.role === "teacher")).toHaveLength(1);
     }
   }
 });
@@ -164,7 +167,7 @@ it.each(["bulk", "delta"] as const)("keeps %s courses, classes and student enrol
     const enrollments = files["enrollments.csv"]!.rows.filter(e => e.classSourcedId === section.sourcedId);
     expect(enrollments.filter(e => e.role === "teacher")).toHaveLength(1);
     const students = enrollments.filter(e => e.role === "student");
-    expect(students).toHaveLength(2);
+    expect(students).toHaveLength(1);
     for (const enrollment of students) {
       const user = files["users.csv"]!.rows.find(u => u.sourcedId === enrollment.userSourcedId)!;
       expect(user.grades).toEqual(section.grades);

@@ -86,3 +86,23 @@ it("rejects superseded configuration shapes before writing", async () => {
   expect(await runCli(["generate", "--config", path, "--out", zip])).toBe(1);
   await expect(readFile(zip)).rejects.toMatchObject({ code: "ENOENT" });
 });
+
+it("passes class size policy and course load flags through to the generator", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "oneroster-capacity-"));
+  const path = join(dir, "school.json");
+  const zip = join(dir, "out.zip");
+  await writeFile(path, JSON.stringify({ schools: [{ courses: [{ title: "Maps" }, { title: "Art" }] }] }));
+  const args = ["generate", "--config", path, "--out", zip, "--students-per-school", "11",
+    "--classes-per-school", "2", "--max-class-size", "3", "--courses-per-student", "1"];
+  expect(await runCli(args)).toBe(1);
+  expect(await runCli([...args, "--class-size-policy", "add-sections"])).toBe(0);
+  const result = createOneRoster({ version: "1.2" }).parse(zip);
+  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
+  const files = result.data.files;
+  const students = files["enrollments.csv"]!.rows.filter(row => row.role === "student");
+  expect(students).toHaveLength(11);
+  expect(files["classes.csv"]!.rows).toHaveLength(4);
+  for (const c of files["classes.csv"]!.rows) {
+    expect(students.filter(row => row.classSourcedId === c.sourcedId).length).toBeLessThanOrEqual(3);
+  }
+});

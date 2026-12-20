@@ -121,6 +121,12 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   const seed = numberFlag(flags, "seed");
   const schoolCount = numberFlag(flags, "schools-per-district");
   const districtCount = numberFlag(flags, "districts");
+  const classSizePolicy = flags["class-size-policy"];
+  for (const name of ["class-size-policy", "max-class-size", "courses-per-student"]) {
+    if (flags[name] === true || flags[name] === "") throw Error(`--${name} requires a value`);
+  }
+  const maxClassSize = numberFlag(flags, "max-class-size");
+  const coursesPerStudent = numberFlag(flags, "courses-per-student");
   const counts = Object.fromEntries(Object.entries({
     students: numberFlag(flags, "students-per-school"),
     teachers: numberFlag(flags, "teachers-per-school"),
@@ -135,8 +141,14 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
     const next = { ...district };
     if (seed !== undefined) next.seed = seed;
     if (schoolCount !== undefined) next.schoolCount = schoolCount;
+    if (classSizePolicy !== undefined || maxClassSize !== undefined || coursesPerStudent !== undefined) {
+      next.defaults = { ...district.defaults,
+        ...(classSizePolicy !== undefined && { classSizePolicy: classSizePolicy as NonNullable<DistrictConfig["defaults"]>["classSizePolicy"] }),
+        ...(maxClassSize !== undefined && { maxClassSize }),
+        ...(coursesPerStudent !== undefined && { coursesPerStudent }) };
+    }
     if (Object.keys(counts).length) {
-      next.defaults = { ...district.defaults, counts: { ...district.defaults?.counts, ...counts } };
+      next.defaults = { ...next.defaults, counts: { ...district.defaults?.counts, ...counts } };
     }
     return next;
   }
@@ -250,7 +262,10 @@ Common generate flags:
   --admins-per-school 2
   --parents-per-student 2
   --courses-per-school 6
-  --classes-per-school 12`);
+  --classes-per-school 12
+  --max-class-size <positive integer>
+  --class-size-policy error|overfill|add-sections|skip
+  --courses-per-student <nonnegative integer>`);
 }
 
 function isCliEntryPoint(entryPath: string | undefined): boolean {

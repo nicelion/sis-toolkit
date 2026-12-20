@@ -30,7 +30,7 @@ it("moves a student into just the requested class and keeps their identity and s
     { orgSourcedId: "west", beginDate: "2025-10-01", roleType: "primary" }
   ]);
   expect(files["enrollments.csv"]!.rows.filter(r => r.userSourcedId === userId)).toMatchObject([
-    { endDate: "2025-10-01" }, { endDate: "2025-10-01" },
+    { endDate: "2025-10-01" },
     { classSourcedId: "class-2-1", beginDate: "2025-10-01", endDate: "2025-12-20" }
   ]);
 });
@@ -46,7 +46,7 @@ it("preserves dates and demotes the historical primary when returning without cl
     { beginDate: "2025-10-01", endDate: "2025-10-05" },
     { roleType: "primary", beginDate: "2025-10-05" }
   ]);
-  expect(files["enrollments.csv"]!.rows.filter(row => row.userSourcedId === userId)).toHaveLength(2);
+  expect(files["enrollments.csv"]!.rows.filter(row => row.userSourcedId === userId)).toHaveLength(1);
   expect(returned.createdIds[0]?.["roles.csv"]).toEqual(["role-student-1-3"]);
 });
 

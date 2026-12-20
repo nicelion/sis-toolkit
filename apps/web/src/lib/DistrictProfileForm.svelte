@@ -7,7 +7,7 @@
 	import {
 		blankSchool,
 		countKeys,
-		coursePlanClassCount,
+		previewClasses,
 		isCoursePlanCount,
 		prefixKeys,
 		rosterCounts,
@@ -26,6 +26,9 @@
 			}))
 		)
 	);
+	let advancedOpen = $derived(Boolean(error));
+	let seed = $state(untrack(() => initial.seed));
+	let preview = $derived(previewClasses(schools, Number(seed)));
 	let saving = $state(false);
 </script>
 
@@ -253,9 +256,12 @@
 								class="form-input tabular-nums read-only:bg-slate-100"
 								type="number"
 								name={readOnly ? undefined : `school.${index}.${key}`}
-								value={key === 'classesPerSchool' && school.courseDetails !== undefined
-									? coursePlanClassCount(school)
+								value={key === 'classesPerSchool'
+									? (preview?.[index]?.counts.classes ?? school.counts[key])
 									: school.counts[key]}
+								oninput={(event) => {
+									if (!readOnly) school.counts[key] = event.currentTarget.value;
+								}}
 								min="0"
 								step="1"
 								readonly={readOnly}
@@ -283,7 +289,7 @@
 		{/each}
 	</section>
 
-	<details class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6" open={Boolean(error)}>
+	<details class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6" bind:open={advancedOpen}>
 		<summary class="cursor-pointer rounded-sm text-lg font-semibold tracking-tight">
 			Advanced settings
 		</summary>
@@ -294,7 +300,8 @@
 					class="form-input tabular-nums"
 					type="number"
 					name="seed"
-					value={initial.seed}
+					value={seed}
+					oninput={(event) => (seed = event.currentTarget.value)}
 					step="1"
 					required
 				/>

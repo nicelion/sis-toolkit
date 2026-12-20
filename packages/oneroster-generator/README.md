@@ -92,14 +92,14 @@ The first two lines come from the plan. The totals come from parsing the saved Z
 Cedar North 1
 Cedar South 2
 Users: 5
-Enrollments: 10
+Enrollments: 7
 ```
 
-Each school has two classes. Every student and teacher belongs to both classes at their school, giving ten enrollments. To follow a reference, find `student-1` in `users.csv` and match its `primaryOrgSourcedId` to Cedar North’s `002` in `orgs.csv`.
+Each school has two sections of one course. Three students each take one section and two teachers each teach both sections, giving seven enrollments. To follow a reference, find `student-1` in `users.csv` and match its `primaryOrgSourcedId` to Cedar North’s `002` in `orgs.csv`.
 
 ## 5. Customize the next run
 
-Change `defaults.counts.students` to `4` and run the script again. Cedar South still has two students because of its override. Expect eight users and sixteen enrollments. Changing counts can shift ordinal IDs. To add students while retaining existing identities, save a district snapshot and apply an arrival instead.
+Change `defaults.counts.students` to `4` and run the script again. Cedar South still has two students because of its override. Expect eight users and ten enrollments. Changing counts can shift ordinal IDs. To add students while retaining existing identities, save a district snapshot and apply an arrival instead.
 
 ## Migrate the generator and harness
 
@@ -186,11 +186,11 @@ Open each ZIP in a separate folder and count data rows, excluding headers. The d
 | --- | ---: | ---: | ---: | --- |
 | `users.csv` | 5 | 6 | 2 | One student moved and one joined. |
 | `roles.csv` | 5 | 7 | 3 | One school role ended and two began. |
-| `enrollments.csv` | 10 | 12 | 4 | Two enrollments ended and two began. |
+| `enrollments.csv` | 7 | 9 | 3 | One enrollment ended and two began. |
 
 Find `student-1` in `users.csv`. Its `primaryOrgSourcedId` changes from `002` in the baseline to `003` in both exports. The bulk rows have blank `status` and `dateLastModified` fields. The delta timestamps the transfer on October 1 and the arrival on October 2.
 
-In the delta’s `enrollments.csv`, find the two rows for `student-1` with `endDate` set to `2025-10-01`. Both have `status=active` because ending an enrollment updates the record. An explicit removal would use `tobedeleted`.
+In the delta’s `enrollments.csv`, find the row for `student-1` with `endDate` set to `2025-10-01`. It has `status=active` because ending an enrollment updates the record. An explicit removal would use `tobedeleted`.
 
 ### 4. Test each import path
 
@@ -234,6 +234,78 @@ Set `idFormats` for district, school, schoolYear, term, student, parent, teacher
 - `{"kind":"uuid"}` derives a UUIDv8 from the first 16 bytes of SHA-256 over UTF-8 compact JSON `["oneroster-id-v1",42,"student",1]` (version tag, seed, kind, one-based candidate). Set the version nibble to 8 and the variant bits to 10 binary. The first student for seed 42 is `391aee9f-3100-8374-90d9-6102e4c41f36`. Seed 7 gives `8459ddf3-d60c-831b-b2f2-a0ac7810b243`.
 
 Fixed district and school `sourcedId` strings reserve their values first. Duplicates fail with `conflicting_input`. Generated candidates skip reserved values within their CSV file across all districts before file selection. All user roles share one space. The generator allocates each student before their parents even though the parent rows appear first. Repeating a request starts with independent reservations.
+
+## Plan student enrollments
+
+Each student takes one section of every scheduled course offered for their grade by default. The generator shuffles students separately for each course using the district seed, then fills the least occupied sections. Without fixed assignments, section sizes within a course differ by at most one student. Teacher assignments still rotate across classes and use no student seats.
+
+### 1. Set the course load and seat limit
+
+Save this as `schedule.json`. Put the settings under `defaults` to apply them district-wide or directly on a school to override them. In the web harness, open **School details** and use **Courses per student**, **Maximum class size** and **When classes fill up**.
+
+```json
+{
+  "seed": 42,
+  "defaults": {
+    "maxClassSize": 3,
+    "coursesPerStudent": 1,
+    "classSizePolicy": "add-sections"
+  },
+  "schools": [{
+    "counts": { "students": 11, "teachers": 1, "admins": 0, "parentsPerStudent": 0 },
+    "courses": [{ "title": "Local History", "sections": 3 }]
+  }]
+}
+```
+
+### 2. Preview and generate
+
+```ts
+import { readFileSync } from "node:fs";
+import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
+
+const config = JSON.parse(readFileSync("schedule.json", "utf8"));
+const plan = resolveConfig(config);
+if (!plan.valid) throw Error(JSON.stringify(plan.diagnostics));
+console.log(plan.data.schools[0]!.counts.classes); // 4
+const roster = generateFileSet(config);
+if (!roster.valid) throw Error(JSON.stringify(roster.diagnostics));
+const students = roster.data.files["enrollments.csv"]!.rows.filter(row => row.role === "student");
+console.log(students.length); // 11
+```
+
+### 3. Choose what happens when seats run out
+
+Change `classSizePolicy` and rerun the same example. The maximum counts students in each section.
+
+| Policy | Result for 11 students, 3 sections and 3 seats per section |
+| --- | --- |
+| `overfill` | Keep three sections and enroll all students in groups of 4, 4 and 3. |
+| `add-sections` | Grow to four sections of 3, 3, 3 and 2. Even an explicit positive section count can grow. |
+| `skip` | Fill the nine seats. The two remaining students stay in the roster without this enrollment. |
+| `error` (default) | Return a `class_capacity` diagnostic. Generation produces no partial roster. |
+
+Leave `maxClassSize` unset for unlimited seating. Set it to a positive integer to activate the policy. Leave `coursesPerStudent` unset for all eligible courses or set it to a nonnegative integer. Zero creates no automatic student enrollments. A request for more distinct courses than a student's grade offers returns `insufficient_courses`. Extra sections of the same course cannot satisfy that request. A course with zero sections stays unscheduled.
+
+### 4. Override a student's schedule
+
+Add this `overrides` object inside a school. Indexes start at zero. The first student takes the second section of the first course, the second takes no courses, and the third takes the first course in any available section.
+
+```json
+{
+  "overrides": {
+    "students": [
+      { "index": 0, "enrollments": [{ "courseIndex": 0, "sectionIndex": 1 }] },
+      { "index": 1, "enrollments": [] },
+      { "index": 2, "enrollments": [{ "courseIndex": 0 }] }
+    ]
+  }
+}
+```
+
+An explicit list replaces the student's entire automatic schedule. A course must be scheduled, grade-eligible and listed at most once. Section indexes refer to the original sections within that course. Fixed section requests reserve seats first. If too many requests specify one section, `overfill` accepts them, `skip` drops the excess in input order, and the other policies report a conflict. Omit `sectionIndex` to allow automatic placement in added sections.
+
+These settings apply during baseline generation. Dated arrivals and transfers continue to use their explicit class IDs. Saved snapshots keep their existing enrollments.
 
 ## Course plans
 

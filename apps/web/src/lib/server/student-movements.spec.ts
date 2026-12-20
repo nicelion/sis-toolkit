@@ -33,16 +33,17 @@ function createBaseline() {
 		teachersPerSchool: 1,
 		adminsPerSchool: 0,
 		parentsPerStudent: 0,
-		coursesPerSchool: 1,
+		coursesPerSchool: 3,
 		classesPerSchool: 4
 	};
+	const courseDetails = ['Math', 'Science', 'History'].map((title) => ({ title }));
 	const profile: DistrictProfile = {
 		name: 'Cedar Schools',
 		sourcedId: 'cedar',
 		seed: 401,
 		schools: [
-			{ name: 'Cedar North', sourcedId: sourceSchoolId, counts },
-			{ name: 'Cedar South', sourcedId: destinationSchoolId, counts }
+			{ name: 'Cedar North', sourcedId: sourceSchoolId, counts, courseDetails },
+			{ name: 'Cedar South', sourcedId: destinationSchoolId, counts, courseDetails }
 		],
 		calendar: defaultCalendar,
 		idPrefixes: {},
@@ -54,7 +55,7 @@ function createBaseline() {
 	const student = baseline.users.find(
 		(user) => user.sourcedId === 'student-1' && user.primaryOrgSourcedId === sourceSchoolId
 	)!;
-	const [sourceClass, openSection, anotherClass, priorClass] = baseline.classes.filter(
+	const [sourceClass, anotherClass, priorClass, openSection] = baseline.classes.filter(
 		({ schoolSourcedId }) => schoolSourcedId === sourceSchoolId
 	);
 	const sourceEnrollment = baseline.enrollments.find(

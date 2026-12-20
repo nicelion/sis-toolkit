@@ -81,9 +81,9 @@ Start with `manifest.csv` to see which files are present and how the receiver sh
 | `classes.csv` | 4 | Two sections of each course |
 | `users.csv` | 5 | Three students and two teachers |
 | `roles.csv` | 5 | Each user has a primary role |
-| `enrollments.csv` | 10 | Each of the five users belongs to both classes at their school |
+| `enrollments.csv` | 7 | Three student assignments and four teaching assignments |
 
-Find `student-1` in `users.csv`. Its `primaryOrgSourcedId` is `002`, the ID of Cedar North in `orgs.csv`. Look up the same student ID in `roles.csv` and `enrollments.csv` to find the student role and two class assignments.
+Find `student-1` in `users.csv`. Its `primaryOrgSourcedId` is `002`, the ID of Cedar North in `orgs.csv`. Look up the same student ID in `roles.csv` and `enrollments.csv` to find the student role and one class assignment.
 
 ## 5. Try a different roster size
 
@@ -128,9 +128,27 @@ pnpm exec oneroster generate \
 | `--admins-per-school` | `2` | Number of administrators in each school. |
 | `--parents-per-student` | `2` | Number of parent users linked to each student. |
 | `--courses-per-school` | `6` | Number of courses in each school. |
-| `--classes-per-school` | `12` | Number of classes in each school. |
+| `--classes-per-school` | `12` | Initial class target for each school. |
+| `--courses-per-student` | All eligible | Number of distinct courses per student. Zero leaves students unscheduled. |
+| `--max-class-size` | Unlimited | Positive number of student seats per section. Teachers do not use seats. |
+| `--class-size-policy` | `error` | `error`, `overfill`, `add-sections` or `skip`. |
 
 Flags override the corresponding global config values. The CLI creates missing output directories when writing a valid ZIP.
+
+## Distribute students across sections
+
+The generator places a student in one section per selected course. The seed controls the distribution. Try the following command with the earlier `district.json` to give Cedar North 11 students, one course and three initial sections. Cedar South keeps its two students.
+
+```sh
+pnpm exec oneroster generate --config district.json --students-per-school 11 \
+  --classes-per-school 3 --courses-per-student 1 --max-class-size 3 \
+  --class-size-policy add-sections --out schedule.zip
+pnpm exec oneroster validate schedule.zip
+```
+
+In `enrollments.csv`, count rows with role `student` by `classSourcedId` at school `002`. Expect four sections with 3, 3, 3 and 2 students. Try `overfill` to keep three sections with 4, 4 and 3 students. Use `skip` to leave two students without a seat or `error` to stop and report the shortage.
+
+The equivalent JSON keys are `coursesPerStudent`, `maxClassSize` and `classSizePolicy` under `defaults` or on a school. To specify one student's complete schedule, set `overrides.students[i].enrollments` in the school configuration.
 
 ## Generator configuration
 

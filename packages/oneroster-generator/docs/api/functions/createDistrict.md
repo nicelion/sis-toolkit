@@ -14,14 +14,15 @@ Start a new session from generated records.
 
 | Parameter | Type |
 | ------ | ------ |
-| `config?` | \{ `calendar?`: \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \}; `defaults?`: \{ `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \}; `district?`: \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \}; `idFormats?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\>; `idPrefixes?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\>; `schoolCount?`: `number`; `schools?`: `object`[]; `seed?`: `number`; `systemCode?`: `string`; `systemName?`: `string`; \} |
+| `config?` | \{ `calendar?`: \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \}; `defaults?`: \{ `classSizePolicy?`: `"error"` \| `"overfill"` \| `"add-sections"` \| `"skip"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassSize?`: `number`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \}; `district?`: \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \}; `idFormats?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\>; `idPrefixes?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\>; `schoolCount?`: `number`; `schools?`: `object`[]; `seed?`: `number`; `systemCode?`: `string`; `systemName?`: `string`; \} |
 | `config.calendar?` | \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \} |
 | `config.calendar.endDate?` | `string` |
 | `config.calendar.startDate?` | `string` |
 | `config.calendar.terms?` | `object`[] |
 | `config.calendar.title?` | `string` |
 | `config.calendar.year?` | `string` |
-| `config.defaults?` | \{ `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \} |
+| `config.defaults?` | \{ `classSizePolicy?`: `"error"` \| `"overfill"` \| `"add-sections"` \| `"skip"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassSize?`: `number`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \} |
+| `config.defaults.classSizePolicy?` | `"error"` \| `"overfill"` \| `"add-sections"` \| `"skip"` |
 | `config.defaults.collisionPolicy?` | `"suffix"` \| `"reject"` \| `"allow"` |
 | `config.defaults.counts?` | \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \} |
 | `config.defaults.counts.admins?` | `number` |
@@ -31,6 +32,7 @@ Start a new session from generated records.
 | `config.defaults.counts.students?` | `number` |
 | `config.defaults.counts.teachers?` | `number` |
 | `config.defaults.courses?` | `object`[] |
+| `config.defaults.coursesPerStudent?` | `number` |
 | `config.defaults.domain?` | `string` |
 | `config.defaults.emails?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} |
 | `config.defaults.emails.admin?` | `string` |
@@ -38,6 +40,7 @@ Start a new session from generated records.
 | `config.defaults.emails.student?` | `string` |
 | `config.defaults.emails.teacher?` | `string` |
 | `config.defaults.grades?` | `string`[] |
+| `config.defaults.maxClassSize?` | `number` |
 | `config.defaults.terms?` | `string`[] |
 | `config.defaults.usernames?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} |
 | `config.defaults.usernames.admin?` | `string` |

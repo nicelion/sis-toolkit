@@ -2,7 +2,11 @@ import { resolveConfig } from '@nicelion/oneroster-generator';
 import { districtConfig } from '#lib/server/district-roster.js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { parseCourseSubjects, type CourseDetails } from '#lib/district-profile.js';
+import {
+	parseCourseSubjects,
+	type CourseDetails,
+	type SchoolProfile
+} from '#lib/district-profile.js';
 import { listCatalogCourses, predefinedCourses } from '#lib/server/course-catalog.js';
 import { getDistrictProfile, updateDistrictProfile } from '#lib/server/district-profiles.js';
 import { getBaselineCounts } from '#lib/server/roster-exports.js';
@@ -33,6 +37,9 @@ export const load: PageServerLoad = ({ params }) => {
 				terms: course?.terms ?? []
 			};
 		}),
+		seed: district.seed,
+		schools: district.schools,
+		schoolIndex: district.schools.indexOf(school),
 		defaultClassCount: school.counts.classesPerSchool,
 		hasBaseline,
 		catalogCourses: hasBaseline ? [] : listCatalogCourses(),
@@ -59,7 +66,13 @@ export const actions: Actions = {
 			terms: formData.getAll('terms.' + index).map(text)
 		}));
 		const target = text(formData.get('target') ?? undefined);
-		const values = { courseDetails, target };
+		const maxClassSize = text(formData.get('maxClassSize') ?? undefined);
+		const coursesPerStudent = text(formData.get('coursesPerStudent') ?? undefined);
+		const classSizePolicy = text(formData.get('classSizePolicy') ?? undefined) || 'error';
+		const values = { courseDetails, target, maxClassSize, coursesPerStudent, classSizePolicy };
+		school.maxClassSize = maxClassSize ? Number(maxClassSize) : undefined;
+		school.coursesPerStudent = coursesPerStudent ? Number(coursesPerStudent) : undefined;
+		school.classSizePolicy = classSizePolicy as SchoolProfile['classSizePolicy'];
 		if (!/^\d+$/.test(target))
 			return fail(400, { values, error: 'Enter a nonnegative whole number for the class target.' });
 		const courses: CourseDetails[] = [];

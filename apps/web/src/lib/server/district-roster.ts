@@ -31,9 +31,22 @@ export function districtConfig(profile: DistrictProfile): DistrictConfig {
 			abbreviation: profile.abbreviation || undefined
 		},
 		schools: profile.schools.map(
-			({ name, sourcedId, abbreviation, counts, grades, courseDetails }) => {
+			({
+				name,
+				sourcedId,
+				abbreviation,
+				counts,
+				grades,
+				courseDetails,
+				maxClassSize,
+				coursesPerStudent,
+				classSizePolicy
+			}) => {
 				return {
 					name,
+					maxClassSize,
+					coursesPerStudent,
+					classSizePolicy,
 					sourcedId: sourcedId || undefined,
 					abbreviation: abbreviation || undefined,
 					grades: grades ?? [...defaultSchoolGrades],

@@ -1,3 +1,4 @@
+import type { EnrollmentPlan } from "./enrollments.js";
 import type { GenerationOptions } from "./generate.js";
 import type { IdAllocator, IdKind } from "./identity.js";
 import type { ResolvedDistrictConfig, SchoolConfig } from "./config.js";
@@ -65,7 +66,7 @@ export const defaultPrefixes: IdPrefixes = {
 type Override = NonNullable<NonNullable<SchoolConfig["overrides"]>["students"]>[number];
 export type UserAddress = (schoolIndex: number, role: string, firstName: string, lastName: string, sourcedId: string, override?: Override) => Pick<UserRow, "username" | "email">;
 
-export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOptions, ids: IdAllocator,
+export function buildRoster(plan: ResolvedDistrictConfig, memberships: EnrollmentPlan[], options: GenerationOptions, ids: IdAllocator,
   path: string, address: UserAddress): AuthoredFileSet {
   const prefixes = { ...defaultPrefixes, ...plan.idPrefixes };
   const { mode = "bulk" } = options;
@@ -198,7 +199,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOpt
       add(id, "siteAdministrator", admin);
     }
 
-    const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices, sections }, courseIndex) => {
+    const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices }, courseIndex) => {
       courseOrdinal += 1;
       const courseId = allocate("course", `${prefixes.course}-${schoolOrdinal}-${courseIndex + 1}`, schoolIndex);
       const course: CourseRow = {
@@ -214,11 +215,11 @@ export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOpt
         subjectCodes: scedCode ? [scedCode.slice(0, 2)] : subjects.map((_, index) => `SUB-${courseOrdinal}-${index + 1}`)
       };
       courses.push(course);
-      return { course, sections, termIds: choices?.map(title => termIds.get(title)!) ?? [] };
+      return { course, members: memberships[schoolIndex]![courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? [] };
     });
 
     let classIndex = 0;
-    for (const { course, termIds } of coursesForClasses(allocations)) {
+    for (const { course, termIds, members } of coursesForClasses(allocations)) {
       classOrdinal += 1;
       const classId = allocate("class", `${prefixes.class}-${schoolOrdinal}-${classIndex + 1}`, schoolIndex);
       const classRow: ClassRow = {
@@ -255,8 +256,8 @@ export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOpt
         );
       }
 
-      for (const student of school.students) {
-        if (!student.grades?.some(grade => course.grades?.includes(grade))) continue;
+      for (const index of members) {
+        const student = school.students[index]!;
         enrollments.push(
           createEnrollment(
             allocate("enrollment", `${prefixes.enrollment}-${classId}-${student.sourcedId}`, schoolIndex),
@@ -300,14 +301,13 @@ export function buildRoster(plan: ResolvedDistrictConfig, options: GenerationOpt
 }
 
 // Visit each course in order until its resolved allocation is exhausted.
-function* coursesForClasses(allocations: { course: CourseRow; sections: number; termIds: string[] }[]) {
-  let remaining = allocations.filter(({ sections }) => sections > 0);
-  while (remaining.length) {
-    for (const allocation of remaining) {
-      yield allocation;
-      allocation.sections -= 1;
+function* coursesForClasses(allocations: { course: CourseRow; members: number[][]; termIds: string[] }[]) {
+  let remaining = allocations;
+  for (let section = 0; remaining.length; section++) {
+    remaining = remaining.filter(({ members }) => section < members.length);
+    for (const { course, members, termIds } of remaining) {
+      yield { course, members: members[section]!, termIds };
     }
-    remaining = remaining.filter(({ sections }) => sections > 0);
   }
 }
 

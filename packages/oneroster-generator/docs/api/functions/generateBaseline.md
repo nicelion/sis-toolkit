@@ -14,14 +14,15 @@ Generate and retain one complete district, ready for storage or independent sess
 
 | Parameter | Type |
 | ------ | ------ |
-| `input?` | \{ `calendar?`: \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \}; `defaults?`: \{ `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \}; `district?`: \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \}; `idFormats?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\>; `idPrefixes?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\>; `schoolCount?`: `number`; `schools?`: `object`[]; `seed?`: `number`; `systemCode?`: `string`; `systemName?`: `string`; \} |
+| `input?` | \{ `calendar?`: \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \}; `defaults?`: \{ `classSizePolicy?`: `"error"` \| `"overfill"` \| `"add-sections"` \| `"skip"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassSize?`: `number`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \}; `district?`: \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \}; `idFormats?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\>; `idPrefixes?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\>; `schoolCount?`: `number`; `schools?`: `object`[]; `seed?`: `number`; `systemCode?`: `string`; `systemName?`: `string`; \} |
 | `input.calendar?` | \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \} |
 | `input.calendar.endDate?` | `string` |
 | `input.calendar.startDate?` | `string` |
 | `input.calendar.terms?` | `object`[] |
 | `input.calendar.title?` | `string` |
 | `input.calendar.year?` | `string` |
-| `input.defaults?` | \{ `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \} |
+| `input.defaults?` | \{ `classSizePolicy?`: `"error"` \| `"overfill"` \| `"add-sections"` \| `"skip"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassSize?`: `number`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \} |
+| `input.defaults.classSizePolicy?` | `"error"` \| `"overfill"` \| `"add-sections"` \| `"skip"` |
 | `input.defaults.collisionPolicy?` | `"suffix"` \| `"reject"` \| `"allow"` |
 | `input.defaults.counts?` | \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \} |
 | `input.defaults.counts.admins?` | `number` |
@@ -31,6 +32,7 @@ Generate and retain one complete district, ready for storage or independent sess
 | `input.defaults.counts.students?` | `number` |
 | `input.defaults.counts.teachers?` | `number` |
 | `input.defaults.courses?` | `object`[] |
+| `input.defaults.coursesPerStudent?` | `number` |
 | `input.defaults.domain?` | `string` |
 | `input.defaults.emails?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} |
 | `input.defaults.emails.admin?` | `string` |
@@ -38,6 +40,7 @@ Generate and retain one complete district, ready for storage or independent sess
 | `input.defaults.emails.student?` | `string` |
 | `input.defaults.emails.teacher?` | `string` |
 | `input.defaults.grades?` | `string`[] |
+| `input.defaults.maxClassSize?` | `number` |
 | `input.defaults.terms?` | `string`[] |
 | `input.defaults.usernames?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} |
 | `input.defaults.usernames.admin?` | `string` |
