@@ -5,7 +5,7 @@ import type { OperationContext } from "./scenario.js";
 
 const text = z.string().refine(value => value.trim().length > 0);
 const pair = z.strictObject({ studentId: text, adultId: text });
-const change = z.discriminatedUnion("kind", [
+const familyChange = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("change-surname"), userId: text, familyName: text }),
   z.strictObject({ kind: z.literal("link-sibling"), studentId: text, siblingId: text }),
   pair.extend({ kind: z.literal("remove-family-link") }),
@@ -15,11 +15,19 @@ const change = z.discriminatedUnion("kind", [
   })
 ]);
 
-/** Edit a family's membership, relationships or names using existing user IDs. */
-export type FamilyChange = z.infer<typeof change>;
+/**
+ * Edit a family using existing user IDs. Use `set-family-link` to add or update
+ * one adult's relationship to one active student. Supply relationship and
+ * guardian, plus a role override for an unmapped custom label.
+ * To replace a guardian, combine `remove-family-link` and `set-family-link`
+ * in one scenario. Removing a link leaves adult membership intact.
+ * `link-sibling` moves studentId to siblingId's primary family with their own
+ * contacts. `change-surname` sets familyName without regenerating credentials.
+ */
+export type FamilyChange = z.infer<typeof familyChange>;
 
 export function changeFamily({ draft, effectiveDate, fail }: OperationContext, operation: FamilyChange) {
-  const parsed = change.safeParse(operation);
+  const parsed = familyChange.safeParse(operation);
   if (!parsed.success) return fail("invalid_operation", "Supply a valid family change.", parsed.error.issues[0]?.path.join("."));
   const users = draft.roster.files["users.csv"]?.rows ?? [];
   if (parsed.data.kind === "change-surname") {
