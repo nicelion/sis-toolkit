@@ -29,16 +29,19 @@ export function browseRoster(
 	const visible = items.filter(
 		(item) => item.status === 'Current' || query.has(item.status.toLowerCase())
 	);
-	const { courseRows, sectionRows, course, section } = browseOfferings(
+	const { courseRows, sectionRows, sectionConditions, course, section } = browseOfferings(
 		roster,
 		query,
 		visible,
+		asOf,
+		school?.sourcedId,
 		snapshot
 	);
 	const students = studentRows(roster, schools, asOf);
 	const conflicts = scheduleConflicts(roster, items, school?.sourcedId);
 	const conditions = [
 		...peopleConditions(roster, asOf, students, items, snapshot?.families ?? [], school?.sourcedId),
+		...sectionConditions,
 		...conflicts.conditions
 	];
 	const directories = [

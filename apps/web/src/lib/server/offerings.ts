@@ -1,11 +1,13 @@
 import type { Assignment } from './enrollments';
-import type { Snapshot } from '@nicelion/oneroster-generator';
-import type { Roster } from '#lib/roster.js';
+import { classTerms, classTermEndOn, type Snapshot } from '@nicelion/oneroster-generator';
+import { bulkFiles, type Roster } from '#lib/roster.js';
 
 export function browseOfferings(
 	roster: Roster,
 	query: URLSearchParams,
 	items: Assignment[],
+	asOf: string,
+	scope?: string,
 	snapshot?: Snapshot
 ) {
 	const schools = new Map(roster.orgs.map((row) => [row.sourcedId, row.name]));
@@ -49,6 +51,18 @@ export function browseOfferings(
 		item.row.userSourcedId,
 		item.row.sourcedId
 	];
+	const dates = classTerms(bulkFiles(roster));
+	const limits = new Map(
+		snapshot?.settings.schools.map((school) => [school.sourcedId, school.maxClassSize])
+	);
+	const overcapacity = new Set<string>();
+	const empty = new Set<string>();
+	const unstaffed = new Set<string>();
+	const sectionConditions = [
+		{ directory: 'sections', label: 'No active students', ids: empty },
+		{ directory: 'sections', label: 'No active teachers', ids: unstaffed },
+		{ directory: 'sections', label: 'Overcapacity', ids: overcapacity }
+	];
 	const sectionRows = roster.classes.map((row) => {
 		const members = bySection.get(row.sourcedId) ?? [];
 		const students = new Set(
@@ -57,6 +71,12 @@ export function browseOfferings(
 				.map((item) => item.row.userSourcedId)
 		);
 		const teachers = members.filter((item) => item.row.role === 'teacher');
+		if ((!scope || scope === row.schoolSourcedId) && classTermEndOn(row.sourcedId, asOf, dates)) {
+			const maximum = limits.get(row.schoolSourcedId);
+			if (maximum !== undefined && students.size > maximum) overcapacity.add(row.sourcedId);
+			if (!students.size) empty.add(row.sourcedId);
+			if (!teachers.some((item) => item.status === 'Current')) unstaffed.add(row.sourcedId);
+		}
 		const term = row.termSourcedIds.map(termName);
 		return {
 			id: row.sourcedId,
@@ -101,6 +121,7 @@ export function browseOfferings(
 	return {
 		courseRows,
 		sectionRows,
+		sectionConditions,
 		section: section && {
 			row: section,
 			members: (bySection.get(section.sourcedId) ?? []).map((item) => ({
@@ -110,8 +131,7 @@ export function browseOfferings(
 			school: schools.get(section.schoolSourcedId),
 			course: courses.get(section.courseSourcedId),
 			terms: section.termSourcedIds.map(termName),
-			capacity: snapshot?.settings.schools.find((row) => row.sourcedId === section.schoolSourcedId)
-				?.maxClassSize
+			capacity: limits.get(section.schoolSourcedId)
 		},
 		course: course && {
 			row: course,
