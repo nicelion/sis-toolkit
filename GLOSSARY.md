@@ -76,9 +76,21 @@ The connection between one adult and one student in a **Family**. The same adult
 
 Whether an adult is a guardian of a particular student. A **Family relationship** such as grandmother does not by itself establish guardianship.
 
+**School membership**
+
+A person’s dated role at a school as a student, staff member, parent, guardian, or relative. A person can have multiple roles at multiple schools, with or without **Class enrollments**.
+
+**Course**
+
+A subject of study, such as Algebra I, that a school can offer in multiple **Sections**.
+
+**Section**
+
+A particular offering of a **Course** at a school. Each section corresponds to one OneRoster class and has its own roster of students and teachers.
+
 **Class enrollment**
 
-A dated association between a user and a class at a school, with a role in that class.
+A dated association between a user and a **Section** at a school, with a role in that section.
 
 **School transfer**
 
