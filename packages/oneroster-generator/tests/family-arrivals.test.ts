@@ -133,3 +133,17 @@ it("copies one sibling's individual links without granting every adult in the fa
     studentId: "alex", adultId: "jo", relationship: "aunt", guardian: true, role: "guardian"
   });
 });
+
+it("can reuse an active staff member for a newly arriving family", () => {
+  const session = unwrap(createDistrict({
+    schools: [{ sourcedId: "west", counts: { students: 0, teachers: 1, admins: 0 } }],
+    families: { mode: "realistic", staffParents: 1, compositionWeights: { singleParent: 1 }, studentsWithoutContacts: 0 }
+  }));
+  const teacher = session.current.roster.files["users.csv"]!.rows[0]!;
+  const after = arrive(session, { family: { strategy: "new" } });
+  expect(after.families![0]!.adultIds).toEqual([teacher.sourcedId]);
+  expect(after.roster.files["users.csv"]!.rows[0]).toEqual({ ...teacher, agentSourcedIds: after.families![0]!.studentIds });
+  expect(after.roster.files["roles.csv"]!.rows.filter(row => row.userSourcedId === teacher.sourcedId)).toMatchObject([
+    { role: "teacher", roleType: "primary" }, { role: "parent", roleType: "secondary" }
+  ]);
+});
