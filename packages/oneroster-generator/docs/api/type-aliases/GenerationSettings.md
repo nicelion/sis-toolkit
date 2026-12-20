@@ -18,6 +18,12 @@ Future generation conventions, with school overrides keyed by saved sourced ID.
 
 District abbreviation for generated usernames, addresses, and IDs.
 
+### families?
+
+> `optional` **families?**: `Partial`\<`Omit`\<[`FamilySettings`](FamilySettings.md), `"explicit"`\>\>
+
+Future family preferences without baseline reservations.
+
 ### schools?
 
 > `optional` **schools?**: `Record`\<`string`, `Omit`\<[`SchoolConfig`](SchoolConfig.md), `"name"` \| `"sourcedId"` \| `"overrides"`\>\>

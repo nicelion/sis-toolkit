@@ -1,7 +1,7 @@
 import { enrollmentRoles } from "./creation.js";
 import { gradeKey } from "./course-grades.js";
 import { gap } from "./grouping.js";
-import { defaultCompositionWeights, type FamilySettings } from "./families.js";
+import { familyDefaults, defaultCompositionWeights, type FamilySettings } from "./families.js";
 import { activeOn } from "./assignments.js";
 import type { Snapshot } from "./snapshot.js";
 
@@ -85,7 +85,7 @@ export function familyReport({ roster, families = [], settings, effectiveDate }:
   const sizes: string[] = [];
   const compositions: string[] = [];
   const gaps: string[] = [];
-  const deviations = { familySize: 0, gradeGap: 0, school: 0 };
+  const deviations = { familySize: 0, gradeGap: 0, school: 0, composition: 0 };
   const memberships = new Map<string, number>();
   const grade = (id: string) => users.get(id)?.grades?.[0];
   let siblings = 0, sameSchool = 0, sameSurname = 0;
@@ -133,9 +133,9 @@ export function familyReport({ roster, families = [], settings, effectiveDate }:
     compare("Siblings", "Shared surname", preferences.sharedSurnameProbability!, sameSurname, siblings);
     compare("Students", "Hyphenated surname", preferences.hyphenatedSurnameProbability!,
       [...students.keys()].filter(id => users.get(id)?.familyName?.includes("-")).length, students.size);
-    compare("Students", "No contacts", preferences.studentsWithoutContacts ?? 0.01, counts.studentsWithoutContacts, students.size);
-    compare("Staff", "Parents", preferences.staffParents ?? 0.15, counts.staffParents, staff.size);
-    compare("Contacts", "Multiple families", preferences.overlappingAdults ?? 0.03,
+    compare("Students", "No contacts", preferences.studentsWithoutContacts ?? familyDefaults.studentsWithoutContacts, counts.studentsWithoutContacts, students.size);
+    compare("Staff", "Parents", preferences.staffParents ?? familyDefaults.staffParents, counts.staffParents, staff.size);
+    compare("Contacts", "Multiple families", preferences.overlappingAdults ?? familyDefaults.overlappingAdults,
       [...adults].filter(id => (memberships.get(id) ?? 0) > 1).length, counts.adults);
     notes.push("Weights guide sampling. Totals include explicit families and later changes. Sibling comparisons use the first enrolled child in each family.");
     const grades = new Set([...students.keys()].flatMap(id => (users.get(id)?.grades ?? []).map(gradeKey)));
@@ -145,7 +145,8 @@ export function familyReport({ roster, families = [], settings, effectiveDate }:
       notes.push("Only one school has students, so siblings cannot attend different schools.");
     if (deviations.familySize) notes.push(`Too few students remained for a requested family size. Families affected · ${deviations.familySize}`);
     if (deviations.gradeGap) notes.push(`No sibling was available at a requested grade gap. Families affected · ${deviations.gradeGap}`);
+    if (deviations.composition) notes.push(`No requested composition fit the adult limit. Used a single parent · ${deviations.composition}`);
     if (deviations.school) notes.push(`No sibling matched the preferred school placement. Families affected · ${deviations.school}`);
   }
-  return { settings: preferences, counts, comparisons, notes };
+  return { settings: structuredClone(preferences), counts, comparisons, notes };
 }

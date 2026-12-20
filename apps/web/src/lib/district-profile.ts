@@ -25,6 +25,25 @@ export const familyPreferences = {
 	maxAdults: 'Maximum adults'
 } as const;
 
+export function mergeFamilyPreferences(
+	overrides: string,
+	preset: string,
+	preferences: Record<string, number | undefined>,
+	ids: boolean,
+	relationships: boolean
+): Record<string, unknown> {
+	const custom = parseOverrides(overrides);
+	const supplied = Object.fromEntries(
+		Object.entries(preferences).filter(([, value]) => value !== undefined)
+	);
+	return {
+		...custom,
+		...supplied,
+		preset,
+		metadata: ids || relationships ? { ids, relationships } : custom.metadata
+	};
+}
+
 export const rosterCounts = {
 	studentsPerSchool: { label: 'Students', defaultValue: 100 },
 	teachersPerSchool: { label: 'Teachers', defaultValue: 10 },

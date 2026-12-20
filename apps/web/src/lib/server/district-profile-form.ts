@@ -3,6 +3,7 @@ import { districtConfig } from './district-roster.js';
 import {
 	countKeys,
 	familyPreferences,
+	mergeFamilyPreferences,
 	parseOverrides,
 	defaultSchoolGrades,
 	emailRoleKeys,
@@ -94,18 +95,18 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 		return { values, error: 'Choose a valid family mode.' };
 	if (familyMode === 'realistic') {
 		try {
-			const options = parseOverrides(read('familyOverrides'));
-			options.preset = read('familyPreset') || 'realistic';
+			const preferences: Record<string, number> = {};
 			for (const key of Object.keys(familyPreferences)) {
 				const input = read('family.' + key);
-				if (input) options[key] = Number(input);
+				if (input) preferences[key] = Number(input);
 			}
-			if (read('family.ids') || read('family.relationships'))
-				options.metadata = {
-					ids: !!read('family.ids'),
-					relationships: !!read('family.relationships')
-				};
-			values.familyOptions = options;
+			values.familyOptions = mergeFamilyPreferences(
+				read('familyOverrides'),
+				read('familyPreset') || 'realistic',
+				preferences,
+				!!read('family.ids'),
+				!!read('family.relationships')
+			);
 		} catch {
 			return { values, error: 'Enter a JSON object for family overrides.' };
 		}

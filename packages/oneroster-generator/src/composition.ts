@@ -1,5 +1,5 @@
 import type { Faker } from "@faker-js/faker";
-import { resolveFamilyRole, defaultCompositionWeights, type Family, type FamilySettings } from "./families.js";
+import { familyDefaults, resolveFamilyRole, defaultCompositionWeights, type Family, type FamilySettings } from "./families.js";
 import type { StudentPosition } from "./grouping.js";
 
 /** Reserve a fraction of new adults for a second family with the same relationship.
@@ -14,7 +14,7 @@ export function familyComposer(allocateAdult: (schoolIndex: number) => string,
       if (reused) return reused;
       const parent = resolveFamilyRole({ relationship: label, guardian: true }, settings.relationshipRoles) === "parent";
       const adult = (parent ? staff.pop() : undefined) ?? allocateAdult(schoolIndex);
-      if (overlap.datatype.boolean(settings.overlappingAdults ?? 0.03)) pending.push([label, adult]);
+      if (overlap.datatype.boolean(settings.overlappingAdults ?? familyDefaults.overlappingAdults)) pending.push([label, adult]);
       return adult;
     });
     for (const [label, adult] of pending) {
@@ -30,16 +30,21 @@ function composeFamily(id: string, students: StudentPosition[], settings: Family
   random: Faker, allocateAdult: (schoolIndex: number, relationship: string) => string): Family {
   const weights = settings.compositionWeights ?? defaultCompositionWeights;
   const choices = Object.keys(defaultCompositionWeights) as (keyof typeof defaultCompositionWeights)[];
-  const composition = random.helpers.weightedArrayElement(
-    choices.map(value => ({ value, weight: weights[value] ?? 0 })).filter(choice => choice.weight > 0)
-  );
+  const minimumAdults = {
+    twoSharedParents: 2, singleParent: 1, separatedParents: 2, blended: students.length > 1 ? 3 : 2,
+    parentsAndExtendedFamily: 4, grandparentLed: 1, otherGuardians: 1
+  };
+  const feasible = choices.filter(value => minimumAdults[value] <= (settings.maxAdults ?? familyDefaults.maxAdults))
+    .map(value => ({ value, weight: weights[value] ?? 0 })).filter(choice => choice.weight > 0);
+  const composition = feasible.length ? random.helpers.weightedArrayElement(feasible) : "singleParent";
   const family: Family = {
     id, composition, studentIds: students.map(student => student.studentId), adultIds: [], relationships: []
   };
-  const children = students.filter(() => !random.datatype.boolean(settings.studentsWithoutContacts ?? 0.01));
+  if (!feasible.length) family.deviations = ["composition"];
+  const children = students.filter(() => !random.datatype.boolean(settings.studentsWithoutContacts ?? familyDefaults.studentsWithoutContacts));
   if (!children.length) return family;
   function contact(group: StudentPosition[], relationship: string, guardian: (index: number) => boolean = () => true) {
-    if (!group.length || family.adultIds.length >= (settings.maxAdults ?? 6)) return;
+    if (!group.length) return;
     const adultId = allocateAdult(group[0]!.schoolIndex, relationship);
     family.adultIds.push(adultId);
     group.forEach(({ studentId }, index) => {

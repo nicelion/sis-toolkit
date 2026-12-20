@@ -2,7 +2,7 @@ import { en, Faker } from "@faker-js/faker";
 import { familyComposer } from "./composition.js";
 import type { StudentInput } from "./creation.js";
 import type { createUser } from "./engine.js";
-import type { Family, FamilySettings } from "./families.js";
+import { familyDefaults, type Family, type FamilySettings } from "./families.js";
 import { assignSurnames, groupingDefaults, type StudentPosition } from "./grouping.js";
 
 type User = ReturnType<typeof createUser>;
@@ -10,18 +10,19 @@ type User = ReturnType<typeof createUser>;
 /** Work only on detached records. Students in the same batch can become siblings. */
 export function familyArrivals(families: Family[], preferences: FamilySettings, people: Map<string, User>,
   staff: string[], seed: number[], allocateAdult: () => string, createAdult: (id: string, random: Faker) => User) {
+  const streams = { names: 14, composition: 20, overlap: 21, selection: 22, staff: 23 };
   function stream(index: number) {
     const random = new Faker({ locale: [en] });
     random.seed([...seed, index]);
     return random;
   }
-  const selection = stream(22);
-  const names = stream(14);
-  const sample = stream(23);
+  const selection = stream(streams.selection);
+  const names = stream(streams.names);
+  const sample = stream(streams.staff);
   const assigned = new Set(families.flatMap(family => family.adultIds));
   const candidates = sample.helpers.shuffle([...new Set(staff)].filter(id =>
-    people.get(id)?.enabledUser && !assigned.has(id) && sample.datatype.boolean(preferences.staffParents ?? 0.15)));
-  const compose = familyComposer(allocateAdult, preferences, stream(20), stream(21), candidates);
+    people.get(id)?.enabledUser && !assigned.has(id) && sample.datatype.boolean(preferences.staffParents ?? familyDefaults.staffParents)));
+  const compose = familyComposer(allocateAdult, preferences, stream(streams.composition), stream(streams.overlap), candidates);
   const familyIds = new Set(families.map(family => family.id));
   let ordinal = familyIds.size;
   function newFamily(position: StudentPosition, count?: number): Family {
@@ -44,8 +45,8 @@ export function familyArrivals(families: Family[], preferences: FamilySettings, 
       if (!selected) return;
     } else if (parentsPerStudent === undefined && choice?.strategy !== "new" &&
       selection.datatype.boolean(preferences.existingFamilyProbability ?? groupingDefaults.existingFamilyProbability)) {
-      const candidates = families.filter(item => item.studentIds.length > 0 && item.studentIds.length < (preferences.maxChildren ?? 8) &&
-        item.adultIds.length <= (preferences.maxAdults ?? 6));
+      const candidates = families.filter(item => item.studentIds.length > 0 && item.studentIds.length < (preferences.maxChildren ?? familyDefaults.maxChildren) &&
+        item.adultIds.length <= (preferences.maxAdults ?? familyDefaults.maxAdults));
       if (candidates.length) selected = selection.helpers.arrayElement(candidates);
     }
 
@@ -56,8 +57,9 @@ export function familyArrivals(families: Family[], preferences: FamilySettings, 
       const sibling = people.get(selected.studentIds[0]!);
       if (!sibling) return;
       if (!fixedName) student.familyName = sibling.familyName;
-      const links = selected.relationships.filter(row => row.studentId === sibling.sourcedId && row.role)
-        .map(pair => ({ ...pair, studentId }));
+      const template = selected.relationships.filter(row => row.studentId === sibling.sourcedId);
+      if (template.some(row => !row.role)) return;
+      const links = template.map(pair => ({ ...pair, studentId }));
       selected.studentIds.push(studentId);
       selected.relationships.push(...links);
       return links;

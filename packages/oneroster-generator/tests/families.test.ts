@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { createOneRoster } from "@nicelion/oneroster";
-import { createDistrict, openDistrict, type Result } from "../src/index.js";
+import { createDistrict, resolveConfig, openDistrict, type Result } from "../src/index.js";
 
 function unwrap<T>(result: Result<T>): T {
   if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
@@ -85,4 +85,14 @@ it("opens realistic snapshots saved before presets without changing their revisi
   delete saved.revisionId;
   saved.revisionId = createHash("sha256").update(JSON.stringify(saved)).digest("hex");
   expect(unwrap(openDistrict(saved)).current).toEqual(saved);
+});
+
+it("isolates nested family weights between resolutions", () => {
+  for (const preset of ["realistic", "minimal", "complex"] as const) {
+    const resolve = () => unwrap(resolveConfig({ families: { mode: "realistic", preset } })).families!;
+    const first = resolve();
+    const value = first.familySizeWeights![1];
+    first.familySizeWeights![1] = 999;
+    expect(resolve().familySizeWeights![1]).toBe(value);
+  }
 });

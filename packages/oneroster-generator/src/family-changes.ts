@@ -10,7 +10,7 @@ const familyChange = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("link-sibling"), studentId: text, siblingId: text }),
   pair.extend({ kind: z.literal("remove-family-link") }),
   pair.extend({
-    kind: z.literal("set-family-link"), relationship: text, guardian: z.boolean(),
+    kind: z.literal("set-family-link"), familyId: text.optional(), relationship: text, guardian: z.boolean(),
     role: z.enum(["parent", "guardian", "relative"]).optional()
   })
 ]);
@@ -18,7 +18,8 @@ const familyChange = z.discriminatedUnion("kind", [
 /**
  * Edit a family using existing user IDs. Use `set-family-link` to add or update
  * one adult's relationship to one active student. Supply relationship and
- * guardian, plus a role override for an unmapped custom label.
+ * guardian and, for an unassigned student, a new or existing familyId.
+ * Supply a role override for an unmapped custom label.
  * To replace a guardian, combine `remove-family-link` and `set-family-link`
  * in one scenario. Removing a link leaves adult membership intact.
  * `link-sibling` moves studentId to siblingId's primary family with their own
@@ -39,17 +40,18 @@ export function changeFamily({ draft, effectiveDate, fail }: OperationContext, o
   }
   const roles = draft.roster.files["roles.csv"]?.rows ?? [];
   const { studentId } = parsed.data;
-  const family = draft.families?.find(row => row.studentIds.includes(studentId));
+  let family = draft.families?.find(row => row.studentIds.includes(studentId));
   const student = users.find(row => row.sourcedId === studentId);
-  if (!family || !student || !roles.some(row => row.userSourcedId === studentId && row.role === "student" && activeOn(row, effectiveDate)))
-    return fail("invalid_student", "Choose an active student with a known family.", "studentId");
+  if (!student || !roles.some(row => row.userSourcedId === studentId && row.role === "student" && activeOn(row, effectiveDate)))
+    return fail("invalid_student", "Choose an active student.", "studentId");
   if (parsed.data.kind === "link-sibling") {
     const { siblingId } = parsed.data;
     const target = draft.families?.find(row => row.studentIds.includes(siblingId));
-    if (!target || target === family)
+    if (!target || target === family || siblingId === studentId)
       return fail("invalid_sibling", "Choose a sibling from another family.", "siblingId");
-    family.studentIds = family.studentIds.filter(id => id !== studentId);
     target.studentIds.push(studentId);
+    if (!family) return;
+    family.studentIds = family.studentIds.filter(id => id !== studentId);
     for (const pair of family.relationships) {
       if (pair.studentId !== studentId) continue;
       if (!target.adultIds.includes(pair.adultId)) target.adultIds.push(pair.adultId);
@@ -62,15 +64,30 @@ export function changeFamily({ draft, effectiveDate, fail }: OperationContext, o
   const adult = users.find(row => row.sourcedId === adultId);
   if (!adult || roles.some(row => row.userSourcedId === adultId && row.role === "student"))
     return fail("invalid_adult", "Choose an existing adult.", "adultId");
+  if (parsed.data.kind === "set-family-link" && parsed.data.familyId) {
+    const id = parsed.data.familyId;
+    if (family && family.id !== id) return fail("invalid_family", "Student already has another primary family.", "familyId");
+    if (!family) {
+      const families = draft.families ??= [];
+      family = families.find(row => row.id === id);
+      if (!family) {
+        family = { id, studentIds: [], adultIds: [], relationships: [] };
+        families.push(family);
+      }
+      family.studentIds.push(studentId);
+    }
+  }
+  if (!family) return fail("invalid_family", "Specify the student's primary family.", "familyId");
   const current = family.relationships.find(row => row.studentId === studentId && row.adultId === adultId);
   if (parsed.data.kind === "remove-family-link") {
     if (!current) return fail("unknown_link", "Choose an existing family relationship.", "adultId");
+    if (!current.role) return fail("ambiguous_family_role", "Set the adult’s role for this student before removing the link.", "adultId");
     family.relationships = family.relationships.filter(row => row !== current);
     student.agentSourcedIds = student.agentSourcedIds?.filter(id => id !== adultId);
     adult.agentSourcedIds = adult.agentSourcedIds?.filter(id => id !== studentId);
     return;
   }
-  const { kind, ...link } = parsed.data;
+  const { kind, familyId, ...link } = parsed.data;
   const role = resolveFamilyRole(link, draft.settings.families?.relationshipRoles);
   if (!role) return fail("invalid_relationship", "Specify a role for this relationship.", "relationship");
   if (!family.adultIds.includes(adultId)) family.adultIds.push(adultId);

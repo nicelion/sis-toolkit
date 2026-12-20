@@ -199,7 +199,7 @@ export function createRecords(context: CreationContext, operation: CreationOpera
 }
 
 export function appendArrivals(context: CreationContext, operation: CreationOperation | EntityOperation,
-  ids: IdAllocator, effectiveDate?: string): Result<CreatedRecords> {
+  ids: IdAllocator, effectiveDate?: string, provisionalRoles?: Set<string>): Result<CreatedRecords> {
   const parsed = arrival.safeParse(operation);
   if (!parsed.success) {
     const result = invalidConfig(parsed.error);
@@ -285,7 +285,11 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
     const person = createUser(faker, { schoolIndex, role, address, id, orgId: op.school, pendingAddresses: join ? pendingAddresses : undefined,
       status: undefined, dateLastModified: undefined, grade, agentSourcedIds, override });
     users.push(person);
-    roles.push({ ...createRole(id, role, op.school, undefined, undefined, user => allocate("role", user)), beginDate: effectiveDate });
+    const managed = provisionalRoles && role === "parent" && op.group === "parent" &&
+      children.every(child => families?.some(family => family.studentIds.includes(child.sourcedId)));
+    const assignment = createRole(id, role, op.school, undefined, undefined, user => allocate("role", user));
+    if (managed) provisionalRoles.add(assignment.sourcedId);
+    roles.push({ ...assignment, beginDate: effectiveDate });
     return person;
   }
   try {
@@ -298,7 +302,13 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
       const override = overrides.get(i);
       const user = override?.sourcedId ?? allocate(kind, String(i + 1));
       if (op.group === "parent") {
-        for (const child of children) child.agentSourcedIds = [...child.agentSourcedIds ?? [], user];
+        for (const child of children) {
+          child.agentSourcedIds = [...child.agentSourcedIds ?? [], user];
+          const family = families?.find(row => row.studentIds.includes(child.sourcedId));
+          if (!family) continue;
+          if (!family.adultIds.includes(user)) family.adultIds.push(user);
+          family.relationships.push({ studentId: child.sourcedId, adultId: user, relationship: "parent", role: "parent" });
+        }
         add(user, "parent", [...op.studentIds], "", override);
       } else if (op.group === "staff") {
         add(user, op.role, [], "", override);
@@ -306,14 +316,15 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
         const grade = override?.grade ?? op.grade ?? school.grades[i % school.grades.length]!;
         const student = add(user, "student", [], grade, override);
         const links = join({ studentId: user, schoolIndex, grade }, student, !!override?.familyName, op);
-        if (!links) return failure("family.familyId", "invalid_family", "Choose an existing family with a student.");
+        if (!links) return failure("family.familyId", "invalid_family", "Choose a family with a student and specify any ambiguous contact roles first.");
         for (const pair of links) {
           const adult = people.get(pair.adultId);
           if (!adult || !pair.role) return failure("family.familyId", "invalid_family");
           adult.enabledUser = true;
           adult.agentSourcedIds = [...adult.agentSourcedIds ?? [], user];
           student.agentSourcedIds!.push(pair.adultId);
-          ensureFamilyRole(roles, pair.adultId, op.school, pair.role, effectiveDate, id => allocate("role", id));
+          const added = ensureFamilyRole(roles, { adultId: pair.adultId, school: op.school, role: pair.role }, effectiveDate, id => allocate("role", id));
+          if (added) provisionalRoles?.add(added.sourcedId);
         }
       } else {
         const links: string[] = [];
@@ -339,7 +350,7 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
   files["users.csv"] = { mode: "bulk", rows: users };
   files["roles.csv"] = { mode: "bulk", rows: roles };
   if (classes.length) files["enrollments.csv"] = { mode: "bulk", rows: enrollments };
-  if (join && families) writeFamilyMetadata(roster, families, preferences?.metadata);
+  if ((join || op.group === "parent") && families) writeFamilyMetadata(roster, families, preferences?.metadata);
   const checked = createOneRoster({ version: "1.2" }).validate(roster);
   return checked.valid
     ? { valid: true, data: { roster, settings, families, reservations: ids.snapshot() }, diagnostics: checked.diagnostics }

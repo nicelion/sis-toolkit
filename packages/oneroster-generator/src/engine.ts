@@ -1,5 +1,5 @@
 import { explicitFamilies } from "./explicit.js";
-import type { Family } from "./families.js";
+import { assignmentKey, familyDefaults, type Family } from "./families.js";
 import { assignSurnames, groupStudents } from "./grouping.js";
 import { familyComposer } from "./composition.js";
 import type { SchoolSchedule } from "./timetable.js";
@@ -82,14 +82,15 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
   const faker = new Faker({ locale: [en], seed });
 
   // Keep names independent of school naming and the number of family contacts.
+  const streams = { studentNames: 10, staffNames: 11, parentNames: 12, grouping: 13, surnames: 14, composition: 20, overlap: 21, staff: 22 };
   function nameStream(stream: number) {
     const source = new Faker({ locale: [en] });
     source.seed([seed, stream]);
     return source;
   }
-  const studentNames = nameStream(10);
-  const staffNames = nameStream(11);
-  const parentNames = nameStream(12);
+  const studentNames = nameStream(streams.studentNames);
+  const staffNames = nameStream(streams.staffNames);
+  const parentNames = nameStream(streams.parentNames);
 
   function allocate(kind: IdKind, fallback: string, schoolIndex?: number) {
     const school = schoolIndex === undefined ? undefined : plan.schools[schoolIndex];
@@ -326,7 +327,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       people.set(id, user);
       return id;
     }
-    const surnameSource = nameStream(14);
+    const surnameSource = nameStream(streams.surnames);
     const assigned = new Set<string>();
     const staff = roles.filter(row => row.role === "teacher" || row.role === "siteAdministrator");
     const primary = new Set(staff
@@ -344,16 +345,16 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     }
     // Sample once per staff member. Reserved contacts keep only their explicit links.
     const reservedAdults = new Set(districtFamilies.flatMap(family => family.adultIds));
-    const sample = nameStream(22);
+    const sample = nameStream(streams.staff);
     const candidates = sample.helpers.shuffle(staff.map(row => row.userSourcedId)
-      .filter(id => !reservedAdults.has(id) && sample.datatype.boolean(plan.families!.staffParents ?? 0.15)));
-    const composeFamily = familyComposer(allocateAdult, plan.families, nameStream(20), nameStream(21), candidates);
+      .filter(id => !reservedAdults.has(id) && sample.datatype.boolean(plan.families!.staffParents ?? familyDefaults.staffParents)));
+    const composeFamily = familyComposer(allocateAdult, plan.families, nameStream(streams.composition), nameStream(streams.overlap), candidates);
     const remaining = positions.filter(position => !reserved.has(position.studentId));
     let ordinal = 0;
-    for (const { group, deviations } of groupStudents(remaining, plan.families, nameStream(13))) {
+    for (const { group, deviations } of groupStudents(remaining, plan.families, nameStream(streams.grouping))) {
       do { ordinal++; } while (familyIds.has(`family-${ordinal}`));
       const family = composeFamily(`family-${ordinal}`, group);
-      if (deviations.length) family.deviations = deviations;
+      if (deviations.length) family.deviations = [...family.deviations ?? [], ...deviations];
       districtFamilies.push(family);
     }
     for (const family of districtFamilies) {
@@ -364,7 +365,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
         people.get(adultId)!.agentSourcedIds!.push(studentId);
         const schoolIndex = schoolByStudent.get(studentId)!;
         const orgId = schools[schoolIndex]!.sourcedId;
-        const key = JSON.stringify([adultId, orgId, role]);
+        const key = assignmentKey({ adultId, school: orgId, role: role! });
         if (assigned.has(key)) continue;
         assigned.add(key);
         const assignment = JSON.stringify([adultId, orgId]);

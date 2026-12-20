@@ -94,14 +94,15 @@ const presets = {
   }
 };
 
+export const familyDefaults = {
+  ...groupingDefaults, compositionWeights: defaultCompositionWeights,
+  maxAdults: 6, studentsWithoutContacts: 0.01, overlappingAdults: 0.03, staffParents: 0.15
+};
+
 export function resolveFamilies(settings: FamilySettings): FamilySettings {
   if (settings.mode !== "realistic") return settings;
   const preset = settings.preset ?? "realistic";
-  return {
-    preset, ...groupingDefaults, compositionWeights: defaultCompositionWeights,
-    maxAdults: 6, studentsWithoutContacts: 0.01, overlappingAdults: 0.03, staffParents: 0.15,
-    ...presets[preset], ...settings
-  };
+  return structuredClone({ preset, ...familyDefaults, ...presets[preset], ...settings });
 }
 
 const id = z.string().min(1);
@@ -123,7 +124,7 @@ export const family = z.strictObject({
   /** Selected household pattern. */
   composition: composition.optional(),
   /** Preferences that could not be satisfied during grouping. */
-  deviations: z.array(z.enum(["familySize", "gradeGap", "school"])).optional(),
+  deviations: z.array(z.enum(["familySize", "gradeGap", "school", "composition"])).optional(),
   /** Students whose primary family is this one. */
   studentIds: z.array(id),
   /** Adult members, including those shared with other families. */
@@ -135,6 +136,16 @@ export const family = z.strictObject({
 export type Family = z.infer<typeof family>;
 /** One explicit student–adult link, independent of family membership. */
 export type FamilyRelationship = z.infer<typeof relationship>;
+
+export interface FamilyAssignment {
+  adultId: string;
+  school: string;
+  role: NonNullable<FamilyRelationship["role"]>;
+}
+
+export function assignmentKey({ adultId, school, role }: FamilyAssignment) {
+  return JSON.stringify([adultId, school, role]);
+}
 
 /** Adult membership can overlap, but a student belongs to one primary family. */
 export function validMembership(families: Family[]): boolean {

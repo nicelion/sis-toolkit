@@ -69,6 +69,7 @@ test('reopens dated family changes and their exports', async ({ page }, info) =>
 		await expect(saved).toBeOK();
 		await page.goto(base);
 		await page.getByRole('link', { name: /Lee District/ }).click();
+		await page.waitForURL('**/districts/*');
 		const district = page.url();
 		await page.goto(district + '/exports');
 		await page.getByRole('button', { name: 'Generate baseline' }).click();
@@ -81,6 +82,7 @@ test('reopens dated family changes and their exports', async ({ page }, info) =>
 		await page.getByRole('button', { name: 'Preview sibling arrival' }).click();
 		const preview = page.getByRole('region', { name: 'Scenario preview' });
 		await expect(preview).toContainText('student · User');
+		await expect(preview).toContainText(/Emma.*surname and contacts/);
 		await page.getByRole('link', { name: 'Cancel' }).click();
 		await expect(page.getByRole('link', { name: /Revision 2/ })).toHaveCount(0);
 		await page.getByLabel('Effective date').fill('2026-09-01');

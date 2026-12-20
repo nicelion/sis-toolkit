@@ -31,12 +31,15 @@ export function updateSettings(context: OperationContext, operation: SettingsCha
   }
   const { draft } = context;
   const previous = draft.config;
-  const { schools, defaults, ...patch } = parsed.data.settings;
+  const { schools, defaults, families, ...patch } = parsed.data.settings;
   const overrides = new Map(Object.entries(schools ?? {}));
   const config = {
     ...previous, ...patch,
     // Explicit families, like school overrides, only reserve positions in the baseline.
-    families: previous.families ? { ...previous.families, explicit: undefined } : (draft.settings.families ? undefined : { mode: "fixed" as const }),
+    families: {
+      mode: draft.settings.families?.mode ?? "fixed", ...previous.families, ...families, explicit: undefined,
+      metadata: families?.metadata ? { ...previous.families?.metadata, ...families.metadata } : previous.families?.metadata
+    },
     district: { ...previous.district, ...patch.district },
     calendar: { ...previous.calendar, ...patch.calendar },
     idFormats: { ...previous.idFormats, ...patch.idFormats },

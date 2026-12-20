@@ -82,6 +82,7 @@ export interface OperationContext {
   index: number;
   diagnostics: GeneratorDiagnostic[];
   conflicts: Conflicts;
+  provisionalRoles: Set<string>;
   calendar: { yearId?: string };
   fail(code: string, message: string, path?: string): void;
 }
@@ -120,7 +121,7 @@ function execute(context: OperationContext, operation: Operation) {
       const school = context.references.resolve(context, operation.school, "school", "school");
       if (school === undefined) return;
       operation.school = school;
-      const result = appendArrivals(context.draft, operation, context.ids, context.effectiveDate);
+      const result = appendArrivals(context.draft, operation, context.ids, context.effectiveDate, context.provisionalRoles);
       for (const diagnostic of result.diagnostics) {
         const path = "operations[" + context.index + "]" + (diagnostic.path ? "." + diagnostic.path : "");
         context.diagnostics.push({ ...diagnostic, operationIndex: context.index, path });
@@ -185,6 +186,7 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
   const diagnostics: GeneratorDiagnostic[] = [];
   const references = new References();
   const calendar = {};
+  const provisionalRoles = new Set<string>();
   const conflicts = new Conflicts();
   const resolvedOperations = scenario.operations.map(operation => structuredClone(operation));
   const createdIds: IdReservations[] = [];
@@ -194,7 +196,7 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
         path: "operations[" + index + "]" + (path ? "." + path : "") });
     };
     try {
-      const context = { source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, calendar, fail };
+      const context = { source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, provisionalRoles, calendar, fail };
       execute(context, operation);
       if (index === resolvedOperations.length - 1 && !diagnostics.some(item => item.severity === "error"))
         reconcileFamilyRoles(context);
