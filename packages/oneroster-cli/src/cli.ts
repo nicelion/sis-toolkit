@@ -121,6 +121,10 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   const seed = numberFlag(flags, "seed");
   const schoolCount = numberFlag(flags, "schools-per-district");
   const districtCount = numberFlag(flags, "districts");
+  const familyMode = flags["family-mode"];
+  if (familyMode !== undefined && familyMode !== "fixed" && familyMode !== "realistic" && familyMode !== "none") {
+    throw Error("--family-mode requires realistic, fixed or none");
+  }
   const classSizePolicy = flags["class-size-policy"];
   const scheduleConflictPolicy = flags["schedule-conflict-policy"];
   const periodsPerDay = numberFlag(flags, "periods-per-day");
@@ -143,6 +147,8 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   function apply(district: DistrictConfig): DistrictConfig {
     if (!district || typeof district !== "object" || Array.isArray(district)) return district;
     const next = { ...district };
+    if (familyMode === "fixed" || familyMode === "realistic" || familyMode === "none") next.families = { mode: familyMode };
+    else if (counts.parentsPerStudent !== undefined) next.families = { mode: "fixed" };
     if (seed !== undefined) next.seed = seed;
     if (schoolCount !== undefined) next.schoolCount = schoolCount;
     const settings = Object.fromEntries(Object.entries({
@@ -266,7 +272,8 @@ Common generate flags:
   --max-classes-per-teacher <positive integer>
   --teacher-capacity-policy error|overload|add-teachers|skip
   --admins-per-school 2
-  --parents-per-student 2
+  --family-mode realistic|fixed|none
+  --parents-per-student 2 (selects fixed mode)
   --courses-per-school 6
   --classes-per-school 12
   --max-class-size <positive integer>

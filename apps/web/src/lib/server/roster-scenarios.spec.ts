@@ -37,7 +37,7 @@ afterEach(() => {
 	rmSync(directory, { recursive: true, force: true });
 });
 
-function createBaseline() {
+function createBaseline(familyMode?: DistrictProfile['familyMode']) {
 	const counts = {
 		studentsPerSchool: 2,
 		teachersPerSchool: 1,
@@ -48,6 +48,7 @@ function createBaseline() {
 	};
 	const profile: DistrictProfile = {
 		name: 'Pine Valley Schools',
+		familyMode,
 		seed: 314,
 		sourcedId: 'pine-valley',
 		schools: [
@@ -270,4 +271,16 @@ test('preserves the generator snapshot and bulk manifest with generated organiza
 	const parsed = createOneRoster({ version: '1.2' }).parse(zip);
 	if (!parsed.valid) throw Error('Expected a valid export');
 	expect(parsed.data.manifest['source.systemCode']).toBeUndefined();
+});
+
+test('reopens shared families from SQLite and downloads their validated bulk ZIP', () => {
+	const { id, baseline } = createBaseline('realistic');
+	const reopened = getRosterSnapshot(id)!.snapshot;
+	expect(reopened.families).toEqual(baseline.snapshot.families);
+	const family = reopened.families!.find((family) => family.studentIds.length > 1)!;
+	const { zip, dataset } = downloadRoster(id, saveBulkExport(id, undefined, 1));
+	expect(createOneRoster({ version: '1.2' }).validate(zip).valid).toBe(true);
+	expect(
+		dataset.users.find((user) => user.sourcedId === family.adultIds[0])?.agentSourcedIds
+	).toEqual(family.studentIds);
 });

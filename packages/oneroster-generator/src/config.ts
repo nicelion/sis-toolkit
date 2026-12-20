@@ -10,6 +10,7 @@
  
 */
 
+import { familySettings, type FamilySettings } from "./families.js";
 import { planTeaching } from "./teaching.js";
 import { planSchedule, type SchoolSchedule } from "./timetable.js";
 import { planEnrollments } from "./enrollments.js";
@@ -130,6 +131,7 @@ const school = identity.extend({
   idFormats: idFormats.optional(),
 });
 const district = z.strictObject({
+  families: familySettings.optional(),
   seed: count.optional(),
   calendar: calendar.optional(),
   idFormats: idFormats.optional(),
@@ -379,16 +381,21 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     }
     fixedIds.add(plan.sourcedId);
   });
+  const legacy = defaults?.counts?.parentsPerStudent !== undefined ||
+    schools?.some(school => school.counts?.parentsPerStudent !== undefined || school.overrides?.parents?.length);
+  const families: FamilySettings = config.families ?? { mode: legacy ? "fixed" : "realistic" };
   const resolved = inherit(
     { ...base, terms: year.terms.length === 1 ? [...termNames] : undefined },
     defaults,
   );
+  if (families.mode === "none") resolved.counts.parentsPerStudent = 0;
   const plans: SchoolConfig[] =
     schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
   const seed = config.seed ?? 42;
   const effectiveSchools = plans.map((plan, index) => {
     const effective = inherit(resolved, plan);
     const { counts, terms } = effective;
+    if (families.mode === "none") counts.parentsPerStudent = 0;
     for (const group of [
       "students",
       "parents",
@@ -397,7 +404,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     ] as const) {
       const count =
         group === "parents"
-          ? counts.students * counts.parentsPerStudent
+          ? (families.mode === "fixed" ? counts.students * counts.parentsPerStudent : 0)
           : counts[group];
       checkOverrides(
         plan.overrides?.[group],
@@ -504,6 +511,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     diagnostics: [],
     data: {
       ...config,
+      families,
       calendar: year,
       seed,
       defaults: resolved,

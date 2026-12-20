@@ -22,6 +22,7 @@ export function validationMessage(errors: Diagnostic[]): string {
 export function districtConfig(profile: DistrictProfile): DistrictConfig {
 	return {
 		seed: profile.seed,
+		families: profile.familyMode ? { mode: profile.familyMode } : undefined,
 		systemName: profile.name,
 		systemCode: profile.sourcedId || undefined,
 		defaults: { emails: profile.emailTemplates, terms: profile.classTerms },
@@ -62,7 +63,10 @@ export function districtConfig(profile: DistrictProfile): DistrictConfig {
 						students: counts.studentsPerSchool,
 						teachers: counts.teachersPerSchool,
 						admins: counts.adminsPerSchool,
-						parentsPerStudent: counts.parentsPerStudent,
+						parentsPerStudent:
+							!profile.familyMode || profile.familyMode === 'fixed'
+								? counts.parentsPerStudent
+								: undefined,
 						courses: counts.coursesPerSchool,
 						classes: counts.classesPerSchool
 					},

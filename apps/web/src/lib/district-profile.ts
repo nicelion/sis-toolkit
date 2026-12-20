@@ -1,4 +1,9 @@
-import { resolveConfig, type IdFormats, type SchoolConfig } from '@nicelion/oneroster-generator';
+import {
+	resolveConfig,
+	type FamilySettings,
+	type IdFormats,
+	type SchoolConfig
+} from '@nicelion/oneroster-generator';
 
 export const rosterCounts = {
 	studentsPerSchool: { label: 'Students', defaultValue: 100 },
@@ -104,6 +109,7 @@ export type DistrictProfile<Value extends number | string = number> = {
 	name: string;
 	abbreviation?: string;
 	seed: Value;
+	familyMode?: FamilySettings['mode'];
 	sourcedId: string;
 	schools: SchoolProfile<Value>[];
 	calendar: AcademicCalendar;

@@ -31,6 +31,7 @@
 	let preview = $derived(
 		previewClasses(schools, Number(seed), initial.calendar, initial.classTerms)
 	);
+	let familyMode = $state(untrack(() => initial.familyMode ?? 'fixed'));
 	let saving = $state(false);
 </script>
 
@@ -79,6 +80,14 @@
 			<label class="block text-sm font-medium">
 				District abbreviation <span class="font-normal text-slate-600">(optional)</span>
 				<input class="form-input" name="abbreviation" bind:value={districtAbbreviation} />
+			</label>
+			<label class="block text-sm font-medium">
+				Family contacts
+				<select class="form-input" name="familyMode" bind:value={familyMode}>
+					<option value="realistic">Realistic families</option>
+					<option value="fixed">Fixed parents per student</option>
+					<option value="none">No contacts</option>
+				</select>
 			</label>
 		</div>
 	</section>
@@ -252,7 +261,10 @@
 				<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 					{#each countKeys as key (key)}
 						{@const readOnly = isCoursePlanCount(key)}
-						<label class="block text-sm font-medium">
+						<label
+							class="block text-sm font-medium"
+							class:hidden={key === 'parentsPerStudent' && familyMode !== 'fixed'}
+						>
 							{rosterCounts[key].label}
 							<input
 								class="form-input tabular-nums read-only:bg-slate-100"
