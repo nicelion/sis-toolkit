@@ -108,3 +108,28 @@ it("keeps a primary family for explicit parent counts, including contact-free st
     expect(after.families![1]!.relationships).toHaveLength(parentsPerStudent);
   }
 });
+
+it("copies one sibling's individual links without granting every adult in the family access", () => {
+  const session = unwrap(createDistrict({
+    schools: [{ sourcedId: "east", grades: ["02"], counts: { students: 2 } }, { sourcedId: "west", counts: { students: 0 } }],
+    families: { mode: "realistic", metadata: { ids: true, relationships: true }, explicit: [{
+      id: "selected", composition: "blended",
+      students: ["ava", "ben"].map(sourcedId => ({ schoolIndex: 0, grade: "02", sourcedId })),
+      adults: [{ sourcedId: "jo" }, { sourcedId: "sam" }],
+      relationships: [
+        { studentId: "ava", adultId: "jo", relationship: "aunt", guardian: true },
+        { studentId: "ben", adultId: "sam", relationship: "parent", guardian: false }
+      ]
+    }] }
+  }));
+  const before = session.current.roster.files["users.csv"]!.rows.find(row => row.sourcedId === "sam");
+  const after = arrive(session, { family: { strategy: "existing", familyId: "selected" }, overrides: [{ index: 0, sourcedId: "alex" }] });
+  const users = after.roster.files["users.csv"]!.rows;
+  expect(users.find(row => row.sourcedId === "sam")).toEqual(before);
+  expect(users.find(row => row.sourcedId === "alex")).toMatchObject({
+    agentSourcedIds: ["jo"], "metadata.familyRelationships": '{"jo":"aunt"}', "metadata.familyIds": '["selected"]'
+  });
+  expect(after.families![0]!.relationships.at(-1)).toEqual({
+    studentId: "alex", adultId: "jo", relationship: "aunt", guardian: true, role: "guardian"
+  });
+});

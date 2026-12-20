@@ -27,7 +27,7 @@ export function familyArrivals(families: Family[], preferences: FamilySettings, 
     const { studentId } = position;
     const adultIds = Array.from({ length: count }, allocateAdult);
     return {
-      id, composition: count === 1 ? "singleParent" : "twoSharedParents", studentIds: [studentId], adultIds,
+      id, composition: count === 1 ? "singleParent" : count === 2 ? "twoSharedParents" : undefined, studentIds: [studentId], adultIds,
       relationships: adultIds.map(adultId => ({ studentId, adultId, role: "parent", relationship: "parent", guardian: true }))
     };
   }

@@ -1,3 +1,4 @@
+import { writeFamilyMetadata } from "./family-exchange.js";
 import { familyArrivals } from "./family-arrivals.js";
 import type { Family } from "./families.js";
 import { ensureFamilyRole } from "./family-roles.js";
@@ -108,7 +109,7 @@ export interface StudentInput extends ArrivalInput {
   grade?: string;
   /** In realistic mode, choose a primary family per arrival. Defaults to automatic. */
   family?: z.infer<typeof familyChoice>;
-  /** New parents per student. Defaults to the school setting. */
+  /** Fixed new parent count per student. Omit when selecting a family. */
   parentsPerStudent?: number;
   /** Existing classes at the school. Omit for no enrollments. */
   classIds?: string[];
@@ -323,6 +324,7 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
   files["users.csv"] = { mode: "bulk", rows: users };
   files["roles.csv"] = { mode: "bulk", rows: roles };
   if (classes.length) files["enrollments.csv"] = { mode: "bulk", rows: enrollments };
+  if (join && families) writeFamilyMetadata(roster, families, preferences?.metadata);
   const checked = createOneRoster({ version: "1.2" }).validate(roster);
   return checked.valid
     ? { valid: true, data: { roster, settings, families, reservations: ids.snapshot() }, diagnostics: checked.diagnostics }
