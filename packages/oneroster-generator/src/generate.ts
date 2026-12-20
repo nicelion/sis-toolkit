@@ -1,3 +1,4 @@
+import type { Family } from "./families.js";
 import { AddressRegistry, addressRole } from "./addresses.js";
 import { IdAllocator, IdError } from "./identity.js";
 import { createOneRoster, type AuthoredFileSet, type Mode } from "@nicelion/oneroster";
@@ -47,6 +48,12 @@ export function userAddress(plan: ResolvedDistrictConfig, path: string,
 
 /** Generate and validate one or more synthetic districts as a single exchange. */
 export function generateFileSet(input: FileSetConfig = {}, options: GenerationOptions = {}): Result<AuthoredFileSet> {
+  const result = generateRoster(input, options);
+  return result.valid ? { ...result, data: result.data.roster } : result;
+}
+
+export function generateRoster(input: FileSetConfig, options: GenerationOptions = {}): Result<{ roster: AuthoredFileSet; families: Family[] }> {
+  const families: Family[] = [];
   const selection = output.safeParse(options);
   if (!selection.success) return invalidConfig(selection.error);
   const multi = input && typeof input === "object" && "districts" in input;
@@ -100,7 +107,7 @@ export function generateFileSet(input: FileSetConfig = {}, options: GenerationOp
       });
     }
     for (const [index, plan] of plans.entries()) {
-      const district = buildRoster(plan, memberships[index]!, options, ids, location(index), userAddress(plan, location(index), addresses));
+      const district = buildRoster(plan, memberships[index]!, options, ids, location(index), userAddress(plan, location(index), addresses), families);
       if (addresses.diagnostics.length) return { valid: false, diagnostics: addresses.diagnostics };
       for (const [file, part] of Object.entries(district.files)) {
         const key = file as keyof typeof roster.files;
@@ -115,5 +122,5 @@ export function generateFileSet(input: FileSetConfig = {}, options: GenerationOp
     throw error;
   }
   const { valid, diagnostics } = createOneRoster({ version: "1.2" }).validate(roster);
-  return valid ? { valid, data: roster, diagnostics } : { valid, diagnostics };
+  return valid ? { valid, data: { roster, families }, diagnostics } : { valid, diagnostics };
 }

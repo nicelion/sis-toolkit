@@ -35,6 +35,7 @@ export function updateSettings(context: OperationContext, operation: SettingsCha
   const overrides = new Map(Object.entries(schools ?? {}));
   const config = {
     ...previous, ...patch,
+    families: previous.families ?? (draft.settings.families ? undefined : { mode: "fixed" as const }),
     district: { ...previous.district, ...patch.district },
     calendar: { ...previous.calendar, ...patch.calendar },
     idFormats: { ...previous.idFormats, ...patch.idFormats },

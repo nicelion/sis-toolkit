@@ -43,7 +43,9 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 		endDate: String(termEnds[i] ?? '')
 	}));
 	const choices = formData.getAll('classTerm').map((index) => terms[Number(index)]?.title ?? '');
+	const familyMode = read('familyMode');
 	const values: DistrictProfile<string> = {
+		familyMode: familyMode === 'none' || familyMode === 'realistic' ? familyMode : 'fixed',
 		name: read('name'),
 		abbreviation: read('abbreviation'),
 		seed: read('seed'),

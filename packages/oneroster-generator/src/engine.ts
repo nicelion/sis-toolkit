@@ -1,3 +1,6 @@
+import type { Family } from "./families.js";
+import { groupStudents } from "./grouping.js";
+import { composeFamily } from "./composition.js";
 import type { SchoolSchedule } from "./timetable.js";
 import type { GenerationOptions } from "./generate.js";
 import type { IdAllocator, IdKind } from "./identity.js";
@@ -67,7 +70,7 @@ type Override = NonNullable<NonNullable<SchoolConfig["overrides"]>["students"]>[
 export type UserAddress = (schoolIndex: number, role: string, firstName: string, lastName: string, sourcedId: string, override?: Override) => Pick<UserRow, "username" | "email">;
 
 export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSchedule[], options: GenerationOptions, ids: IdAllocator,
-  path: string, address: UserAddress): AuthoredFileSet {
+  path: string, address: UserAddress, families: Family[]): AuthoredFileSet {
   const prefixes = { ...defaultPrefixes, ...plan.idPrefixes };
   const { mode = "bulk" } = options;
   const { seed, calendar: { year: schoolYear, terms } } = plan;
@@ -192,7 +195,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       const override = students.get(i);
       const id = override?.sourcedId ?? allocate("student", `${prefixes.student}-${studentOrdinal}`, schoolIndex);
       const links: string[] = [];
-      if (counts.parentsPerStudent) {
+      if (plan.families?.mode === "fixed" && counts.parentsPerStudent) {
         const start = nextRow;
         nextRow += counts.parentsPerStudent;
         addParents.push(() => {
@@ -301,6 +304,40 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
   }
 
   for (const populate of addParents) populate();
+
+  if (plan.families?.mode === "realistic") {
+    const positions = schools.flatMap((school, schoolIndex) => school.students.map(user => ({
+      studentId: user.sourcedId, schoolIndex, grade: user.grades![0]!
+    })));
+    const people = new Map(users.map(user => [user.sourcedId, user]));
+    function allocateAdult(schoolIndex: number) {
+      const id = allocate("parent", `${prefixes.parent}-${++parentOrdinal}`, schoolIndex);
+      const user = createUser(parentNames, {
+        id, schoolIndex, role: "parent", address, orgId: schools[schoolIndex]!.sourcedId,
+        status, dateLastModified, grade: "", agentSourcedIds: []
+      });
+      users.push(user);
+      people.set(id, user);
+      return id;
+    }
+    const assigned = new Set<string>();
+    for (const [index, group] of groupStudents(positions).entries()) {
+      const family = composeFamily(`family-${index + 1}`, group, allocateAdult);
+      families.push(family);
+      const schoolByStudent = new Map(group.map(student => [student.studentId, student.schoolIndex]));
+      for (const { studentId, adultId, role } of family.relationships) {
+        people.get(studentId)!.agentSourcedIds!.push(adultId);
+        people.get(adultId)!.agentSourcedIds!.push(studentId);
+        const schoolIndex = schoolByStudent.get(studentId)!;
+        const orgId = schools[schoolIndex]!.sourcedId;
+        const key = JSON.stringify([adultId, orgId, role]);
+        if (assigned.has(key)) continue;
+        assigned.add(key);
+        roles.push(createRole(adultId, role, orgId, status, dateLastModified,
+          () => allocate("role", `${prefixes.role}-${adultId}-${orgId}`, schoolIndex)));
+      }
+    }
+  }
 
   // Select only after generation so partial Deltas keep the full roster's IDs.
   const files: AuthoredFileSet["files"] = {
