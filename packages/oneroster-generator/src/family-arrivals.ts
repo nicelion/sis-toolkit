@@ -9,7 +9,7 @@ type User = ReturnType<typeof createUser>;
 
 /** Work only on detached records. Students in the same batch can become siblings. */
 export function familyArrivals(families: Family[], preferences: FamilySettings, people: Map<string, User>,
-  seed: number[], allocateAdult: () => string, createAdult: (id: string, random: Faker) => User) {
+  staff: string[], seed: number[], allocateAdult: () => string, createAdult: (id: string, random: Faker) => User) {
   function stream(index: number) {
     const random = new Faker({ locale: [en] });
     random.seed([...seed, index]);
@@ -17,7 +17,11 @@ export function familyArrivals(families: Family[], preferences: FamilySettings, 
   }
   const selection = stream(22);
   const names = stream(14);
-  const compose = familyComposer(allocateAdult, preferences, stream(20), stream(21));
+  const sample = stream(23);
+  const assigned = new Set(families.flatMap(family => family.adultIds));
+  const candidates = sample.helpers.shuffle([...new Set(staff)].filter(id =>
+    people.get(id)?.enabledUser && !assigned.has(id) && sample.datatype.boolean(preferences.staffParents ?? 0.15)));
+  const compose = familyComposer(allocateAdult, preferences, stream(20), stream(21), candidates);
   const familyIds = new Set(families.map(family => family.id));
   let ordinal = familyIds.size;
   function newFamily(position: StudentPosition, count?: number): Family {
