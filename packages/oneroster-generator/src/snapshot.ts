@@ -1,3 +1,5 @@
+import { matchesFamilyMetadata } from "./family-exchange.js";
+import { family, validMembership, type Family } from "./families.js";
 import { planCourses } from "./courses.js";
 import type { RecordChange } from "./changes.js";
 import type { DeletionFact } from "./deletion.js";
@@ -6,11 +8,13 @@ import { z } from "zod";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
 import { resolveConfig, type DistrictConfig, type ResolvedDistrictConfig, type Result } from "./config.js";
-import { generateFileSet } from "./generate.js";
+import { generateRoster } from "./generate.js";
 import { identitySpaces, type IdReservations } from "./identity.js";
 
 /** A deeply frozen, JSON-serializable revision of one district. */
 export interface Snapshot {
+  /** Known primary families. Absent when family boundaries are unknown. */
+  readonly families?: Family[];
   /** All bulk records, suitable for the CSV writer. */
   readonly roster: AuthoredFileSet;
   /** Explicit overrides with organization IDs bound to the saved rows. */
@@ -109,9 +113,9 @@ export function childSnapshot(previous: Snapshot, draft: Snapshot,
 
 /** Generate and retain one complete district, ready for storage or independent sessions. */
 export function generateBaseline(input: DistrictConfig = {}): Result<Snapshot> {
-  const generated = generateFileSet(input);
+  const generated = generateRoster(input);
   if (!generated.valid) return generated;
-  const roster = generated.data;
+  const { roster, families } = generated.data;
   const { schoolCount, schools, ...options } = input;
   const orgs = roster.files["orgs.csv"]!.rows;
   const config = {
@@ -122,7 +126,7 @@ export function generateBaseline(input: DistrictConfig = {}): Result<Snapshot> {
   const resolved = resolveConfig(config);
   if (!resolved.valid) return resolved;
   const data = sealSnapshot({
-    roster, config, settings: resolved.data, reservations: observedIds(roster),
+    families, roster, config, settings: resolved.data, reservations: observedIds(roster),
     revision: 0, parentId: null, ancestors: []
   });
   return { valid: true, data, diagnostics: generated.diagnostics };
@@ -131,6 +135,7 @@ export function generateBaseline(input: DistrictConfig = {}): Result<Snapshot> {
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 export const idReservations = z.partialRecord(z.enum(identitySpaces), z.array(z.string().min(1)));
 export const snapshotEnvelope = z.strictObject({
+  families: z.array(family).optional(),
   incompleteIdHistory: z.literal(true).optional(),
   revisionId: digest, revision: z.int().nonnegative(), parentId: digest.nullable(),
   ancestors: z.array(digest),
@@ -162,6 +167,7 @@ export function validateSnapshot(input: unknown): Result<Snapshot> {
   }
   const parsed = snapshotEnvelope.safeParse(saved);
   if (!parsed.success) return invalid(String(parsed.error.issues[0]?.path[0] ?? "$"));
+  if (saved.families && !validMembership(saved.families)) return invalid("families");
   const { ancestors, revision, revisionId, parentId, roster, config, settings, reservations } = saved;
   if (ancestors.length !== revision || new Set(ancestors).size !== revision || ancestors.includes(revisionId)) {
     return invalid("ancestors");
@@ -172,8 +178,18 @@ export function validateSnapshot(input: unknown): Result<Snapshot> {
   if (!orgs || orgs.filter(org => org.type === "district").length !== 1) return invalid("roster");
   const validated = createOneRoster({ version: "1.2" }).validate(roster);
   if (!validated.valid) return { valid: false, diagnostics: validated.diagnostics };
+  if (!matchesFamilyMetadata(roster, saved.families ?? [], settings.families?.metadata)) return invalid("families");
   const resolved = resolveConfig(config);
   if (!resolved.valid) return invalid("config");
+  // Family settings were not part of the original revision hash.
+  if (!settings.families && !config.families && !saved.families) delete resolved.data.families;
+  // Before presets only the grouping defaults were materialized in realistic settings.
+  if (settings.families?.mode === "realistic" && !settings.families.preset && resolved.data.families) {
+    for (const key of ["preset", "maxChildren", "maxAdults", "compositionWeights",
+      "overlappingAdults", "staffParents", "studentsWithoutContacts"] as const) {
+      if (config.families?.[key] === undefined) delete resolved.data.families[key];
+    }
+  }
   const stored = canonicalJson(settings);
   if (canonicalJson(resolved.data) !== stored &&
     canonicalJson(legacyCourseSettings(resolved.data, config, "sced")) !== stored &&

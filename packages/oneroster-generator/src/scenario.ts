@@ -1,3 +1,6 @@
+import { changeFamily, type FamilyChange } from "./family-changes.js";
+import { reconcileFamilyRoles, type RoleResolution } from "./family-roles.js";
+import { writeFamilyMetadata } from "./family-exchange.js";
 import { Conflicts } from "./conflicts.js";
 import { changeIdentity, type EmailChange, type UsernameChange, type UserIdReplacement } from "./user-identity.js";
 import { progress, type GradeAdvancement, type Graduation, type DistrictDeparture } from "./progression.js";
@@ -37,7 +40,7 @@ export interface GroupAccessChange {
 }
 
 /** A serializable step within a roster scenario. */
-export type Operation = EmailChange | UsernameChange | UserIdReplacement | GradeAdvancement | Graduation | DistrictDeparture | StaffRoleChange | SchoolCreation | CreationOperation | CreateSchoolYear | CopyClassSchedule | AccessChange | GroupAccessChange | SettingsChange | SchoolTransfer | ClassPlacement | ClassEnrollmentChange | RecordDeletion;
+export type Operation = FamilyChange | EmailChange | UsernameChange | UserIdReplacement | GradeAdvancement | Graduation | DistrictDeparture | StaffRoleChange | SchoolCreation | CreationOperation | CreateSchoolYear | CopyClassSchedule | AccessChange | GroupAccessChange | SettingsChange | SchoolTransfer | ClassPlacement | ClassEnrollmentChange | RecordDeletion;
 
 /** An ordered, atomic batch against one district revision. */
 export interface Scenario {
@@ -79,6 +82,8 @@ export interface OperationContext {
   index: number;
   diagnostics: GeneratorDiagnostic[];
   conflicts: Conflicts;
+  provisionalRoles: Set<string>;
+  roleResolutions: RoleResolution[];
   calendar: { yearId?: string };
   fail(code: string, message: string, path?: string): void;
 }
@@ -96,6 +101,10 @@ const groupAccess = access.omit({ userId: true }).extend({ users: z.unknown() })
 
 function execute(context: OperationContext, operation: Operation) {
   switch (operation.kind) {
+    case "change-surname":
+    case "link-sibling":
+    case "remove-family-link":
+    case "set-family-link": return changeFamily(context, operation);
     case "replace-user-id":
     case "change-email":
     case "change-username": return changeIdentity(context, operation);
@@ -113,12 +122,15 @@ function execute(context: OperationContext, operation: Operation) {
       const school = context.references.resolve(context, operation.school, "school", "school");
       if (school === undefined) return;
       operation.school = school;
-      const result = appendArrivals(context.draft, operation, context.ids, context.effectiveDate);
+      const result = appendArrivals(context.draft, operation, context.ids, context.effectiveDate, context.provisionalRoles);
       for (const diagnostic of result.diagnostics) {
         const path = "operations[" + context.index + "]" + (diagnostic.path ? "." + diagnostic.path : "");
         context.diagnostics.push({ ...diagnostic, operationIndex: context.index, path });
       }
-      if (result.valid) context.draft.roster = result.data.roster;
+      if (result.valid) {
+        context.draft.roster = result.data.roster;
+        if (result.data.families) context.draft.families = result.data.families;
+      }
       return;
     }
     case "delete": return deleteRecord(context, operation);
@@ -175,6 +187,8 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
   const diagnostics: GeneratorDiagnostic[] = [];
   const references = new References();
   const calendar = {};
+  const roleResolutions: RoleResolution[] = [];
+  const provisionalRoles = new Set<string>();
   const conflicts = new Conflicts();
   const resolvedOperations = scenario.operations.map(operation => structuredClone(operation));
   const createdIds: IdReservations[] = [];
@@ -184,7 +198,10 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
         path: "operations[" + index + "]" + (path ? "." + path : "") });
     };
     try {
-      execute({ source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, calendar, fail }, operation);
+      const context = { source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, provisionalRoles, roleResolutions, calendar, fail };
+      execute(context, operation);
+      if (index === resolvedOperations.length - 1 && !diagnostics.some(item => item.severity === "error"))
+        reconcileFamilyRoles(context);
     } catch (error) {
       if (!(error instanceof IdError)) throw error;
       diagnostics.push({ ...error.diagnostic, operationIndex: index });
@@ -199,6 +216,7 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
     draft.reservations = reservations;
   });
   if (diagnostics.some(item => item.severity === "error")) return { valid: false, diagnostics };
+  writeFamilyMetadata(draft.roster, draft.families ?? [], draft.settings.families?.metadata);
   const { changes, summary } = compareRosters(source.roster, draft.roster);
   const proposed = childSnapshot(source, draft, scenario, changes);
   if (!proposed.valid) return proposed;

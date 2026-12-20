@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FamilyReport from '#lib/FamilyReport.svelte';
 	import { resolve } from '$app/paths';
 	import AccessChangeFields from '#lib/AccessChangeFields.svelte';
 	import ClassPlacementFields from '#lib/ClassPlacementFields.svelte';
@@ -130,6 +131,9 @@
 					effectiveDate={data.selected.scenario.effectiveDate}
 				/>
 			{/if}
+		{/if}
+		{#if data.familyReport}
+			<FamilyReport report={data.familyReport} />
 		{/if}
 		{#if data.savedChanges.length}
 			<ScenarioChanges changes={data.savedChanges} />

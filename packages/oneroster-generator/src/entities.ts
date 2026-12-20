@@ -1,7 +1,7 @@
 import { createOneRoster, type AuthoredFileSet } from "@nicelion/oneroster";
 import { planCourses } from "./courses.js";
 import type { Result } from "./config.js";
-import type { CreationContext } from "./creation.js";
+import type { CreationContext, CreatedRecords } from "./creation.js";
 import { IdAllocator, IdError, files } from "./identity.js";
 
 /** Entity kinds created from individual CSV fields. Use arrivals for users and linked roles. */
@@ -41,7 +41,7 @@ export function createRole(fields: EntityFields<"role">): EntityOperation { retu
 /** Build an enrollment for an existing user and class. */
 export function createEnrollment(fields: EntityFields<"enrollment">): EntityOperation { return { kind: "enrollment", fields }; }
 
-export function appendEntity(context: CreationContext, op: EntityOperation, ids: IdAllocator, abbreviation?: string): Result<Required<CreationContext>> {
+export function appendEntity(context: CreationContext, op: EntityOperation, ids: IdAllocator, abbreviation?: string): Result<CreatedRecords> {
   const settings = structuredClone(context.settings);
   const { kind, fields } = op;
   function invalid(path: string): Result<never> {
@@ -94,6 +94,6 @@ export function appendEntity(context: CreationContext, op: EntityOperation, ids:
   }
   const checked = createOneRoster({ version: "1.2" }).validate(roster);
   return checked.valid
-    ? { valid: true, data: { roster, settings, reservations: ids.snapshot() }, diagnostics: checked.diagnostics }
+    ? { valid: true, data: { roster, settings, families: structuredClone(context.families), reservations: ids.snapshot() }, diagnostics: checked.diagnostics }
     : { valid: false, diagnostics: checked.diagnostics };
 }

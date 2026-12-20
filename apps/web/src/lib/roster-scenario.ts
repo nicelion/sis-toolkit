@@ -1,4 +1,8 @@
-import type { GroupAccessChange, SettingsChange } from '@nicelion/oneroster-generator';
+import type {
+	FamilyChange,
+	GroupAccessChange,
+	SettingsChange
+} from '@nicelion/oneroster-generator';
 import type { Roster } from '#lib/roster.js';
 import type { ClassPlacement } from './class-placement.js';
 import type { DistrictDeparture } from './district-departure.js';
@@ -30,6 +34,7 @@ export type SchoolTransfer = {
 };
 
 export type RosterOperation =
+	| Extract<FamilyChange, { kind: 'set-family-link' | 'remove-family-link' }>
 	| SettingsChange
 	| AccessChange
 	| GroupAccessChange

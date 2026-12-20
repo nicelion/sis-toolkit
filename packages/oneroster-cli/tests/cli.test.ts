@@ -113,3 +113,12 @@ describe("CLI", () => {
     expect(stderr).toHaveBeenCalledWith(warning);
   });
 });
+
+it("can disable family contacts from the command line", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "oneroster-cli-family-"));
+  const zip = path.join(dir, "none.zip");
+  expect(await runCli(["generate", "--family-mode", "none", "--out", zip])).toBe(0);
+  const parsed = createOneRoster({ version: "1.2" }).parse(zip);
+  if (!parsed.valid) throw Error(JSON.stringify(parsed.diagnostics));
+  expect(parsed.data.files["roles.csv"]!.rows.some(row => row.role === "parent")).toBe(false);
+});

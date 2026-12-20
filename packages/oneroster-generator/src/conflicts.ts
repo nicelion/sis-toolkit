@@ -6,6 +6,7 @@ type AssignmentChange = "staff-role-change" | "placement-role" | "continue" | "c
 
 export class Conflicts {
   private readonly users = new Map<string, Set<UserChange>>();
+  readonly replacements = new Map<string, string>();
   readonly assignments = new Set<`${AssignmentChange}:${string}`>();
 
   user(id: string) {
@@ -18,6 +19,7 @@ export class Conflicts {
 
   replace(id: string, replacement: string) {
     // Selections can still refer to the source revision. Share all checks across both IDs.
+    this.replacements.set(id, replacement);
     this.users.set(replacement, this.user(id).add("replacement"));
   }
 

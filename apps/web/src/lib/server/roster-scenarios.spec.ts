@@ -1,3 +1,5 @@
+import fixture from '../../../../../packages/oneroster-generator/examples/sarah.json';
+import { readDistrictProfileForm } from './district-profile-form';
 import { createOneRoster } from '@nicelion/oneroster';
 import { exportSimulation } from './simulation';
 import { applyScenario, generateBaseline, runSimulation } from '@nicelion/oneroster-generator';
@@ -37,7 +39,7 @@ afterEach(() => {
 	rmSync(directory, { recursive: true, force: true });
 });
 
-function createBaseline() {
+function createBaseline(familyMode?: DistrictProfile['familyMode']) {
 	const counts = {
 		studentsPerSchool: 2,
 		teachersPerSchool: 1,
@@ -48,6 +50,7 @@ function createBaseline() {
 	};
 	const profile: DistrictProfile = {
 		name: 'Pine Valley Schools',
+		familyMode,
 		seed: 314,
 		sourcedId: 'pine-valley',
 		schools: [
@@ -270,4 +273,68 @@ test('preserves the generator snapshot and bulk manifest with generated organiza
 	const parsed = createOneRoster({ version: '1.2' }).parse(zip);
 	if (!parsed.valid) throw Error('Expected a valid export');
 	expect(parsed.data.manifest['source.systemCode']).toBeUndefined();
+});
+
+test('reopens shared families from SQLite and downloads their validated bulk ZIP', () => {
+	const { id, baseline } = createBaseline('realistic');
+	const reopened = getRosterSnapshot(id)!.snapshot;
+	expect(reopened.families).toEqual(baseline.snapshot.families);
+	const family = reopened.families!.find((family) => family.studentIds.length > 1)!;
+	const { zip, dataset } = downloadRoster(id, saveBulkExport(id, undefined, 1));
+	expect(createOneRoster({ version: '1.2' }).validate(zip).valid).toBe(true);
+	expect(
+		dataset.users.find((user) => user.sourcedId === family.adultIds[0])?.agentSourcedIds
+	).toEqual(family.studentIds);
+});
+
+test('shows the generator population report for a reopened roster revision', async () => {
+	const { familyReport } = await import('@nicelion/oneroster-generator');
+	const { load } = await import('../../routes/districts/[id]/scenarios/+page.server.js');
+	const { id, baseline } = createBaseline('realistic');
+	const page = await load({
+		params: { id },
+		url: new URL('http://localhost/?revision=1')
+	} as Parameters<typeof load>[0]);
+	expect(page).toMatchObject({ familyReport: familyReport(baseline.snapshot) });
+});
+
+test('saves family overrides and staff reservations through the profile editor', () => {
+	const form = new FormData();
+	const { terms, ...year } = defaultCalendar;
+	for (const [key, value] of Object.entries(year)) form.set('calendar.' + key, value);
+	form.set('calendar.termTitle', terms[0].title);
+	form.set('calendar.termStartDate', terms[0].startDate);
+	form.set('calendar.termEndDate', terms[0].endDate);
+	form.set('name', 'District');
+	form.set('seed', '58');
+	form.set('familyMode', 'realistic');
+	form.set('familyPreset', 'minimal');
+	form.set('family.staffParents', '0.4');
+	form.set('family.ids', 'on');
+	form.set('familyOverrides', JSON.stringify({ explicit: fixture.families.explicit }));
+	for (const [index, school] of fixture.schools.entries()) {
+		form.append('school', String(index));
+		const prefix = 'school.' + index + '.';
+		form.set(prefix + 'name', school.name);
+		form.set(prefix + 'grade', '03');
+		form.set(prefix + 'studentsPerSchool', String(school.counts.students));
+		form.set(prefix + 'teachersPerSchool', '1');
+		form.set(prefix + 'adminsPerSchool', '0');
+		form.set(prefix + 'parentsPerStudent', '2');
+		if (school.overrides) form.set(prefix + 'overrides', JSON.stringify(school.overrides));
+	}
+	const { profile, error } = readDistrictProfileForm(form);
+	if (!profile) throw Error(error);
+	const saved = getDistrictProfile(createDistrictProfile(profile))!;
+	const baseline = generateDistrictBaseline(saved);
+	expect(baseline.settings.families).toMatchObject({
+		preset: 'minimal',
+		staffParents: 0.4,
+		metadata: { ids: true }
+	});
+	expect(baseline.families?.[0]).toMatchObject({ id: 'lee', adultIds: ['sarah'] });
+	form.set('family.staffParents', '2');
+	expect(readDistrictProfileForm(form).error).toContain('staffParents');
+	form.set('familyOverrides', '{');
+	expect(readDistrictProfileForm(form).error).toContain('JSON');
 });

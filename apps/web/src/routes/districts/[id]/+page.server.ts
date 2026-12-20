@@ -18,6 +18,7 @@ export const load: PageServerLoad = ({ params }) => {
 			values: {
 				name: '',
 				seed: '42',
+				familyMode: 'realistic' as const,
 				sourcedId: '',
 				schools: [blankSchool()],
 				calendar: defaultCalendar,

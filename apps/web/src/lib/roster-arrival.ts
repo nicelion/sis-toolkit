@@ -6,7 +6,7 @@ export type RosterArrival = {
 	count: number;
 	classIds: readonly string[];
 } & (
-	| { group: 'student'; grade: string; parentsPerStudent?: number }
+	| { group: 'student'; grade: string; familyId?: string; parentsPerStudent?: number }
 	| { group: 'staff'; role: StaffRole }
 );
 

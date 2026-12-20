@@ -14,58 +14,78 @@ Missing rows stay reserved but do not constitute proof of explicit deletion.
 
 ## Parameters
 
-| Parameter | Type |
-| ------ | ------ |
-| `roster` | [`AuthoredFileSet`](/library/api/type-aliases/AuthoredFileSet) |
-| `config` | \{ `calendar?`: \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \}; `defaults?`: \{ `classSizePolicy?`: `"error"` \| `"add-sections"` \| `"skip"` \| `"overfill"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassesPerTeacher?`: `number`; `maxClassSize?`: `number`; `periodsPerDay?`: `number`; `scheduleConflictPolicy?`: `"error"` \| `"add-periods"` \| `"add-sections"` \| `"skip"` \| `"allow-conflicts"`; `teacherCapacityPolicy?`: `"error"` \| `"skip"` \| `"overload"` \| `"add-teachers"`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \}; `district?`: \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \}; `idFormats?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\>; `idPrefixes?`: `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\>; `schoolCount?`: `number`; `schools?`: `object`[]; `seed?`: `number`; `systemCode?`: `string`; `systemName?`: `string`; \} |
-| `config.calendar?` | \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \} |
-| `config.calendar.endDate?` | `string` |
-| `config.calendar.startDate?` | `string` |
-| `config.calendar.terms?` | `object`[] |
-| `config.calendar.title?` | `string` |
-| `config.calendar.year?` | `string` |
-| `config.defaults?` | \{ `classSizePolicy?`: `"error"` \| `"add-sections"` \| `"skip"` \| `"overfill"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassesPerTeacher?`: `number`; `maxClassSize?`: `number`; `periodsPerDay?`: `number`; `scheduleConflictPolicy?`: `"error"` \| `"add-periods"` \| `"add-sections"` \| `"skip"` \| `"allow-conflicts"`; `teacherCapacityPolicy?`: `"error"` \| `"skip"` \| `"overload"` \| `"add-teachers"`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \} |
-| `config.defaults.classSizePolicy?` | `"error"` \| `"add-sections"` \| `"skip"` \| `"overfill"` |
-| `config.defaults.collisionPolicy?` | `"suffix"` \| `"reject"` \| `"allow"` |
-| `config.defaults.counts?` | \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \} |
-| `config.defaults.counts.admins?` | `number` |
-| `config.defaults.counts.classes?` | `number` |
-| `config.defaults.counts.courses?` | `number` |
-| `config.defaults.counts.parentsPerStudent?` | `number` |
-| `config.defaults.counts.students?` | `number` |
-| `config.defaults.counts.teachers?` | `number` |
-| `config.defaults.courses?` | `object`[] |
-| `config.defaults.coursesPerStudent?` | `number` |
-| `config.defaults.domain?` | `string` |
-| `config.defaults.emails?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} |
-| `config.defaults.emails.admin?` | `string` |
-| `config.defaults.emails.parent?` | `string` |
-| `config.defaults.emails.student?` | `string` |
-| `config.defaults.emails.teacher?` | `string` |
-| `config.defaults.grades?` | `string`[] |
-| `config.defaults.maxClassesPerTeacher?` | `number` |
-| `config.defaults.maxClassSize?` | `number` |
-| `config.defaults.periodsPerDay?` | `number` |
-| `config.defaults.scheduleConflictPolicy?` | `"error"` \| `"add-periods"` \| `"add-sections"` \| `"skip"` \| `"allow-conflicts"` |
-| `config.defaults.teacherCapacityPolicy?` | `"error"` \| `"skip"` \| `"overload"` \| `"add-teachers"` |
-| `config.defaults.terms?` | `string`[] |
-| `config.defaults.usernames?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} |
-| `config.defaults.usernames.admin?` | `string` |
-| `config.defaults.usernames.parent?` | `string` |
-| `config.defaults.usernames.student?` | `string` |
-| `config.defaults.usernames.teacher?` | `string` |
-| `config.district?` | \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \} |
-| `config.district.abbreviation?` | `string` |
-| `config.district.name?` | `string` |
-| `config.district.sourcedId?` | `string` |
-| `config.idFormats?` | `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\> |
-| `config.idPrefixes?` | `Partial`\<`Record`\<`"parent"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"role"` \| `"school"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\> |
-| `config.schoolCount?` | `number` |
-| `config.schools?` | `object`[] |
-| `config.seed?` | `number` |
-| `config.systemCode?` | `string` |
-| `config.systemName?` | `string` |
-| `transition?` | [`SavedTransition`](../interfaces/SavedTransition.md) |
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `roster` | [`AuthoredFileSet`](/library/api/type-aliases/AuthoredFileSet) | - |
+| `config` | \{ `calendar?`: \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \}; `defaults?`: \{ `classSizePolicy?`: `"error"` \| `"add-sections"` \| `"skip"` \| `"overfill"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassesPerTeacher?`: `number`; `maxClassSize?`: `number`; `periodsPerDay?`: `number`; `scheduleConflictPolicy?`: `"error"` \| `"add-periods"` \| `"add-sections"` \| `"skip"` \| `"allow-conflicts"`; `teacherCapacityPolicy?`: `"error"` \| `"skip"` \| `"overload"` \| `"add-teachers"`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \}; `district?`: \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \}; `families?`: \{ `compositionWeights?`: `Partial`\<`Record`\<`"twoSharedParents"` \| `"singleParent"` \| `"separatedParents"` \| `"blended"` \| `"parentsAndExtendedFamily"` \| `"grandparentLed"` \| `"otherGuardians"`, `number`\>\>; `existingFamilyProbability?`: `number`; `explicit?`: `object`[]; `familySizeWeights?`: `Partial`\<`Record`\<`"1"` \| `"2"` \| `"3"` \| `"4"` \| `"5+"`, `number`\>\>; `gradeGapWeights?`: `Partial`\<`Record`\<`"0"` \| `"1"` \| `"2"` \| `"3"` \| `"4"` \| `"5-6"` \| `"7+"`, `number`\>\>; `hyphenatedSurnameProbability?`: `number`; `maxAdults?`: `number`; `maxChildren?`: `number`; `metadata?`: \{ `ids?`: `boolean`; `relationships?`: `boolean`; \}; `mode`: `"realistic"` \| `"fixed"` \| `"none"`; `overlappingAdults?`: `number`; `preset?`: `"realistic"` \| `"complex"` \| `"minimal"`; `relationshipRoles?`: `Record`\<`string`, `"guardian"` \| `"parent"` \| `"relative"`\>; `sameSchoolProbability?`: `number`; `sharedSurnameProbability?`: `number`; `staffParents?`: `number`; `studentsWithoutContacts?`: `number`; \}; `idFormats?`: `Partial`\<`Record`\<`"school"` \| `"parent"` \| `"role"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\>; `idPrefixes?`: `Partial`\<`Record`\<`"school"` \| `"parent"` \| `"role"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\>; `schoolCount?`: `number`; `schools?`: `object`[]; `seed?`: `number`; `systemCode?`: `string`; `systemName?`: `string`; \} | - |
+| `config.calendar?` | \{ `endDate?`: `string`; `startDate?`: `string`; `terms?`: `object`[]; `title?`: `string`; `year?`: `string`; \} | - |
+| `config.calendar.endDate?` | `string` | - |
+| `config.calendar.startDate?` | `string` | - |
+| `config.calendar.terms?` | `object`[] | - |
+| `config.calendar.title?` | `string` | - |
+| `config.calendar.year?` | `string` | - |
+| `config.defaults?` | \{ `classSizePolicy?`: `"error"` \| `"add-sections"` \| `"skip"` \| `"overfill"`; `collisionPolicy?`: `"suffix"` \| `"reject"` \| `"allow"`; `counts?`: \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \}; `courses?`: `object`[]; `coursesPerStudent?`: `number`; `domain?`: `string`; `emails?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; `grades?`: `string`[]; `maxClassesPerTeacher?`: `number`; `maxClassSize?`: `number`; `periodsPerDay?`: `number`; `scheduleConflictPolicy?`: `"error"` \| `"add-periods"` \| `"add-sections"` \| `"skip"` \| `"allow-conflicts"`; `teacherCapacityPolicy?`: `"error"` \| `"skip"` \| `"overload"` \| `"add-teachers"`; `terms?`: `string`[]; `usernames?`: \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \}; \} | - |
+| `config.defaults.classSizePolicy?` | `"error"` \| `"add-sections"` \| `"skip"` \| `"overfill"` | - |
+| `config.defaults.collisionPolicy?` | `"suffix"` \| `"reject"` \| `"allow"` | - |
+| `config.defaults.counts?` | \{ `admins?`: `number`; `classes?`: `number`; `courses?`: `number`; `parentsPerStudent?`: `number`; `students?`: `number`; `teachers?`: `number`; \} | - |
+| `config.defaults.counts.admins?` | `number` | - |
+| `config.defaults.counts.classes?` | `number` | - |
+| `config.defaults.counts.courses?` | `number` | - |
+| `config.defaults.counts.parentsPerStudent?` | `number` | - |
+| `config.defaults.counts.students?` | `number` | - |
+| `config.defaults.counts.teachers?` | `number` | - |
+| `config.defaults.courses?` | `object`[] | - |
+| `config.defaults.coursesPerStudent?` | `number` | - |
+| `config.defaults.domain?` | `string` | - |
+| `config.defaults.emails?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} | - |
+| `config.defaults.emails.admin?` | `string` | - |
+| `config.defaults.emails.parent?` | `string` | - |
+| `config.defaults.emails.student?` | `string` | - |
+| `config.defaults.emails.teacher?` | `string` | - |
+| `config.defaults.grades?` | `string`[] | - |
+| `config.defaults.maxClassesPerTeacher?` | `number` | - |
+| `config.defaults.maxClassSize?` | `number` | - |
+| `config.defaults.periodsPerDay?` | `number` | - |
+| `config.defaults.scheduleConflictPolicy?` | `"error"` \| `"add-periods"` \| `"add-sections"` \| `"skip"` \| `"allow-conflicts"` | - |
+| `config.defaults.teacherCapacityPolicy?` | `"error"` \| `"skip"` \| `"overload"` \| `"add-teachers"` | - |
+| `config.defaults.terms?` | `string`[] | - |
+| `config.defaults.usernames?` | \{ `admin?`: `string`; `parent?`: `string`; `student?`: `string`; `teacher?`: `string`; \} | - |
+| `config.defaults.usernames.admin?` | `string` | - |
+| `config.defaults.usernames.parent?` | `string` | - |
+| `config.defaults.usernames.student?` | `string` | - |
+| `config.defaults.usernames.teacher?` | `string` | - |
+| `config.district?` | \{ `abbreviation?`: `string`; `name?`: `string`; `sourcedId?`: `string`; \} | - |
+| `config.district.abbreviation?` | `string` | - |
+| `config.district.name?` | `string` | - |
+| `config.district.sourcedId?` | `string` | - |
+| `config.families?` | \{ `compositionWeights?`: `Partial`\<`Record`\<`"twoSharedParents"` \| `"singleParent"` \| `"separatedParents"` \| `"blended"` \| `"parentsAndExtendedFamily"` \| `"grandparentLed"` \| `"otherGuardians"`, `number`\>\>; `existingFamilyProbability?`: `number`; `explicit?`: `object`[]; `familySizeWeights?`: `Partial`\<`Record`\<`"1"` \| `"2"` \| `"3"` \| `"4"` \| `"5+"`, `number`\>\>; `gradeGapWeights?`: `Partial`\<`Record`\<`"0"` \| `"1"` \| `"2"` \| `"3"` \| `"4"` \| `"5-6"` \| `"7+"`, `number`\>\>; `hyphenatedSurnameProbability?`: `number`; `maxAdults?`: `number`; `maxChildren?`: `number`; `metadata?`: \{ `ids?`: `boolean`; `relationships?`: `boolean`; \}; `mode`: `"realistic"` \| `"fixed"` \| `"none"`; `overlappingAdults?`: `number`; `preset?`: `"realistic"` \| `"complex"` \| `"minimal"`; `relationshipRoles?`: `Record`\<`string`, `"guardian"` \| `"parent"` \| `"relative"`\>; `sameSchoolProbability?`: `number`; `sharedSurnameProbability?`: `number`; `staffParents?`: `number`; `studentsWithoutContacts?`: `number`; \} | - |
+| `config.families.compositionWeights?` | `Partial`\<`Record`\<`"twoSharedParents"` \| `"singleParent"` \| `"separatedParents"` \| `"blended"` \| `"parentsAndExtendedFamily"` \| `"grandparentLed"` \| `"otherGuardians"`, `number`\>\> | Relative frequencies of household patterns. |
+| `config.families.existingFamilyProbability?` | `number` | Probability of joining an existing family on arrival. |
+| `config.families.explicit?` | `object`[] | Families reserved before sampling. |
+| `config.families.familySizeWeights?` | `Partial`\<`Record`\<`"1"` \| `"2"` \| `"3"` \| `"4"` \| `"5+"`, `number`\>\> | Relative frequencies by student count. |
+| `config.families.gradeGapWeights?` | `Partial`\<`Record`\<`"0"` \| `"1"` \| `"2"` \| `"3"` \| `"4"` \| `"5-6"` \| `"7+"`, `number`\>\> | Relative frequencies by difference in grade. |
+| `config.families.hyphenatedSurnameProbability?` | `number` | Probability of assigning a hyphenated surname. |
+| `config.families.maxAdults?` | `number` | Maximum adult count per generated family. |
+| `config.families.maxChildren?` | `number` | Maximum number of students per generated family. |
+| `config.families.metadata?` | \{ `ids?`: `boolean`; `relationships?`: `boolean`; \} | Optional users.csv extensions for precise labels and family memberships. |
+| `config.families.metadata.ids?` | `boolean` | Include family IDs in user metadata. |
+| `config.families.metadata.relationships?` | `boolean` | Include relationship labels in user metadata. |
+| `config.families.mode?` | `"realistic"` \| `"fixed"` \| `"none"` | Choose weighted families, fixed contacts or no contacts. |
+| `config.families.overlappingAdults?` | `number` | Target proportion of adults shared by families. |
+| `config.families.preset?` | `"realistic"` \| `"complex"` \| `"minimal"` | Base preferences before district overrides. |
+| `config.families.relationshipRoles?` | `Record`\<`string`, `"guardian"` \| `"parent"` \| `"relative"`\> | OneRoster roles keyed by relationship label. |
+| `config.families.sameSchoolProbability?` | `number` | Probability of preferring siblings at the same school. |
+| `config.families.sharedSurnameProbability?` | `number` | Probability of sharing the family surname. |
+| `config.families.staffParents?` | `number` | Target proportion of staff who are parents. |
+| `config.families.studentsWithoutContacts?` | `number` | Probability of a student having no contacts. |
+| `config.idFormats?` | `Partial`\<`Record`\<`"school"` \| `"parent"` \| `"role"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, \{ `kind`: `"uuid"`; \} \| \{ `end?`: `number`; `kind`: `"sequence"`; `padding?`: `number`; `prefix?`: `string`; `start?`: `number`; \} \| \{ `end?`: `number`; `kind`: `"template"`; `padding?`: `number`; `start?`: `number`; `template`: `string`; \}\>\> | - |
+| `config.idPrefixes?` | `Partial`\<`Record`\<`"school"` \| `"parent"` \| `"role"` \| `"student"` \| `"teacher"` \| `"schoolYear"` \| `"term"` \| `"district"` \| `"admin"` \| `"course"` \| `"class"` \| `"enrollment"`, `string`\>\> | - |
+| `config.schoolCount?` | `number` | - |
+| `config.schools?` | `object`[] | - |
+| `config.seed?` | `number` | - |
+| `config.systemCode?` | `string` | - |
+| `config.systemName?` | `string` | - |
+| `transition?` | [`SavedTransition`](../interfaces/SavedTransition.md) | - |
 
 ## Returns
 

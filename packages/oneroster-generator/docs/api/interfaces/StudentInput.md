@@ -34,6 +34,44 @@ Number of people, including any positions with overrides.
 
 ***
 
+### family?
+
+> `optional` **family?**: \{ `familyId`: `string`; `strategy`: `"existing"`; \} \| \{ `strategy`: `"automatic"` \| `"new"`; \}
+
+In realistic mode, choose a primary family per arrival. Defaults to automatic.
+
+#### Union Members
+
+##### Type Literal
+
+\{ `familyId`: `string`; `strategy`: `"existing"`; \}
+
+##### familyId
+
+> **familyId**: `string` = `id`
+
+Existing district family ID.
+
+##### strategy
+
+> **strategy**: `"existing"`
+
+Join the named primary family.
+
+***
+
+##### Type Literal
+
+\{ `strategy`: `"automatic"` \| `"new"`; \}
+
+##### strategy
+
+> **strategy**: `"automatic"` \| `"new"`
+
+Sample a placement or always create a family.
+
+***
+
 ### grade?
 
 > `optional` **grade?**: `string`
@@ -58,7 +96,7 @@ Include individual grade choices.
 
 > `optional` **parentsPerStudent?**: `number`
 
-New parents per student. Defaults to the school setting.
+Fixed new parent count per student. Omit when selecting a family.
 
 ***
 

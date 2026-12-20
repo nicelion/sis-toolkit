@@ -10,6 +10,8 @@
  
 */
 
+import { reserveFamilies } from "./explicit.js";
+import { familySettings, resolveFamilies, type FamilySettings } from "./families.js";
 import { planTeaching } from "./teaching.js";
 import { planSchedule, type SchoolSchedule } from "./timetable.js";
 import { planEnrollments } from "./enrollments.js";
@@ -130,6 +132,7 @@ const school = identity.extend({
   idFormats: idFormats.optional(),
 });
 const district = z.strictObject({
+  families: familySettings.optional(),
   seed: count.optional(),
   calendar: calendar.optional(),
   idFormats: idFormats.optional(),
@@ -150,12 +153,15 @@ const district = z.strictObject({
 export const generationSettings = district.pick({
   seed: true, calendar: true, idFormats: true, idPrefixes: true, defaults: true
 }).extend({
+  families: familySettings.omit({ explicit: true }).partial().optional(),
   district: identity.pick({ abbreviation: true }).optional(),
   schools: z.record(text, school.omit({ name: true, sourcedId: true, overrides: true })).optional()
 });
 
 /** Future generation conventions, with school overrides keyed by saved sourced ID. */
 export type GenerationSettings = Pick<DistrictConfig, "seed" | "calendar" | "idFormats" | "idPrefixes" | "defaults"> & {
+  /** Future family preferences without baseline reservations. */
+  families?: Partial<Omit<FamilySettings, "explicit">>;
   /** District abbreviation for generated usernames, addresses, and IDs. */
   district?: Pick<NonNullable<DistrictConfig["district"]>, "abbreviation">;
   /** Overrides indexed by exact school sourced ID. */
@@ -379,16 +385,23 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     }
     fixedIds.add(plan.sourcedId);
   });
+  const legacy = defaults?.counts?.parentsPerStudent !== undefined ||
+    schools?.some(school => school.counts?.parentsPerStudent !== undefined || school.overrides?.parents?.length);
+  const requested: FamilySettings = config.families ?? { mode: legacy ? "fixed" : "realistic" };
+  const families = resolveFamilies(requested);
   const resolved = inherit(
     { ...base, terms: year.terms.length === 1 ? [...termNames] : undefined },
     defaults,
   );
+  if (families.mode === "none") resolved.counts.parentsPerStudent = 0;
   const plans: SchoolConfig[] =
     schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
+  reserveFamilies(families, plans, resolved, diagnostics);
   const seed = config.seed ?? 42;
   const effectiveSchools = plans.map((plan, index) => {
     const effective = inherit(resolved, plan);
     const { counts, terms } = effective;
+    if (families.mode === "none") counts.parentsPerStudent = 0;
     for (const group of [
       "students",
       "parents",
@@ -397,7 +410,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     ] as const) {
       const count =
         group === "parents"
-          ? counts.students * counts.parentsPerStudent
+          ? (families.mode === "fixed" ? counts.students * counts.parentsPerStudent : 0)
           : counts[group];
       checkOverrides(
         plan.overrides?.[group],
@@ -504,6 +517,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     diagnostics: [],
     data: {
       ...config,
+      families,
       calendar: year,
       seed,
       defaults: resolved,
