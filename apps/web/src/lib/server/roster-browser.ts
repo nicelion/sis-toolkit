@@ -1,3 +1,4 @@
+import { scheduleConflicts } from './conflicts';
 import { peopleConditions } from './conditions';
 import { districtSchedule } from './schedule';
 import { assignments, enrollmentRows } from './enrollments';
@@ -35,14 +36,11 @@ export function browseRoster(
 		snapshot
 	);
 	const students = studentRows(roster, schools, asOf);
-	const conditions = peopleConditions(
-		roster,
-		asOf,
-		students,
-		items,
-		snapshot?.families ?? [],
-		school?.sourcedId
-	);
+	const conflicts = scheduleConflicts(roster, items, school?.sourcedId);
+	const conditions = [
+		...peopleConditions(roster, asOf, students, items, snapshot?.families ?? [], school?.sourcedId),
+		...conflicts.conditions
+	];
 	const directories = [
 		{ key: 'students', label: 'Students', rows: students },
 		{ key: 'adults', label: 'Parents & Guardians', rows: adultRows(roster, schools, asOf) },
@@ -88,7 +86,10 @@ export function browseRoster(
 			: undefined;
 	return {
 		indicators: conditions.map(({ ids, ...condition }) => ({ ...condition, total: ids.size })),
-		schedule: student || staff ? districtSchedule(roster, items, query.get('record')!) : undefined,
+		schedule:
+			student || staff
+				? districtSchedule(roster, items, query.get('record')!, conflicts.enrollmentIds)
+				: undefined,
 		enrollment,
 		schools,
 		school,
