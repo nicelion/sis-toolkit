@@ -389,16 +389,11 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     "roles.csv": { mode, rows: roles },
     "enrollments.csv": { mode, rows: enrollments }
   };
-  const selected = options.files?.map((file) => {
-    const name = file.endsWith(".csv") ? file : `${file}.csv`;
-    if (!Object.hasOwn(files, name)) throw new Error(`Unsupported OneRoster generated file: ${file}`);
-    return name;
-  });
   return {
     manifest: { "source.systemName": plan.systemName, "source.systemCode": plan.systemCode },
     files: Object.fromEntries(
       Object.entries(files).filter(
-        ([name, file]) => file.rows.length && (!selected || selected.includes(name))
+        ([, file]) => file.rows.length
       )
     )
   };

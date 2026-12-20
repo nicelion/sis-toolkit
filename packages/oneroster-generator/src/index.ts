@@ -40,3 +40,5 @@ export * from "./simulation.js";
 export { generateBulkOmission, type BulkOmissionExport } from "./omission.js";
 export { activeOn, activeEnrollment, classTerms, classTermEndOn } from "./assignments.js";
 export { nextGrades } from "./progression.js";
+export { familyReport } from "./family-report.js";
+export { generateFileSetWithFamilyReports } from "./generate.js";

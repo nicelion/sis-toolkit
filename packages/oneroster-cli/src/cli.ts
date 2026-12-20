@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createOneRoster, type Diagnostic, type Mode } from "@nicelion/oneroster";
 import {
   runSimulation,
-  generateFileSet,
+  generateFileSet, generateFileSetWithFamilyReports,
   type FileSetConfig,
   type DistrictConfig,
   type GeneratedDataFile
@@ -99,7 +99,12 @@ async function runGenerate(parsed: ParsedArgs): Promise<number> {
 
   const configPath = stringFlag(parsed, "config");
   const config = configPath ? JSON.parse(await readFile(configPath, "utf8")) : {};
-  const generated = generateFileSet(withFlags(config, parsed.flags), {
+  const report = stringFlag(parsed, "family-report");
+  if ("family-report" in parsed.flags && !report) throw Error("--family-report requires a path");
+  if (report && [out, configPath].some(path => path && resolve(path) === resolve(report)))
+    throw Error("Choose a separate path for --family-report.");
+  const generate = report ? generateFileSetWithFamilyReports : generateFileSet;
+  const generated = generate(withFlags(config, parsed.flags), {
     mode: stringFlag(parsed, "mode") as Mode | undefined,
     files: listFlag(parsed.flags, "files")
   });
@@ -107,12 +112,17 @@ async function runGenerate(parsed: ParsedArgs): Promise<number> {
     for (const d of generated.diagnostics) console.error(`${d.severity} [${d.code}] ${d.path ?? ""}: ${d.message}`);
     return 1;
   }
-  const result = oneRoster.write(generated.data, "zip");
+  const data = generated.data;
+  const result = oneRoster.write("roster" in data ? data.roster : data, "zip");
   printDiagnostics(result.diagnostics);
   if (!result.valid) return 1;
 
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, result.data);
+  if (report && "reports" in data) {
+    await mkdir(dirname(report), { recursive: true });
+    await writeFile(report, JSON.stringify(data.reports, null, 2) + "\n");
+  }
   console.log(`Wrote ${out}`);
   return 0;
 }
@@ -260,6 +270,7 @@ function printUsage() {
   oneroster replay <simulation.json> [--out ./final.zip]
 
 Common generate flags:
+  --family-report <path>   Save JSON settings and population comparisons by district
   --mode bulk|delta
   --files users,enrollments
   --seed 42

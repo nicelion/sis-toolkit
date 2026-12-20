@@ -1,3 +1,4 @@
+import { familyReport } from "./family-report.js";
 import { writeFamilyMetadata } from "./family-exchange.js";
 import type { Family } from "./families.js";
 import { AddressRegistry, addressRole } from "./addresses.js";
@@ -53,10 +54,18 @@ export function generateFileSet(input: FileSetConfig = {}, options: GenerationOp
   return result.valid ? { ...result, data: result.data.roster } : result;
 }
 
-export function generateRoster(input: FileSetConfig, options: GenerationOptions = {}): Result<{ roster: AuthoredFileSet; families: Family[] }> {
+/** Report each district before selecting files, in input order, from the same generation pass. */
+export function generateFileSetWithFamilyReports(input: FileSetConfig = {}, options: GenerationOptions = {}) {
+  const reports: ReturnType<typeof familyReport>[] = [];
+  const result = generateRoster(input, options, reports);
+  return result.valid ? { ...result, data: { roster: result.data.roster, reports } } : result;
+}
+
+export function generateRoster(input: FileSetConfig, options: GenerationOptions = {}, reports?: ReturnType<typeof familyReport>[]): Result<{ roster: AuthoredFileSet; families: Family[] }> {
   const families: Family[] = [];
   const selection = output.safeParse(options);
   if (!selection.success) return invalidConfig(selection.error);
+  const selected = options.files?.map(file => file.endsWith(".csv") ? file : file + ".csv");
   const multi = input && typeof input === "object" && "districts" in input;
   const parsed = multiple.safeParse(multi ? input : { districts: [input] });
   if (!parsed.success) return invalidConfig(parsed.error);
@@ -113,9 +122,12 @@ export function generateRoster(input: FileSetConfig, options: GenerationOptions 
     for (const [index, plan] of plans.entries()) {
       const firstFamily = families.length;
       const district = buildRoster(plan, memberships[index]!, options, ids, location(index), userAddress(plan, location(index), addresses), families);
-      writeFamilyMetadata(district, families.slice(firstFamily), plan.families?.metadata);
+      const members = families.slice(firstFamily);
+      reports?.push(familyReport({ roster: district, families: members, settings: plan }));
+      writeFamilyMetadata(district, members, plan.families?.metadata);
       if (addresses.diagnostics.length) return { valid: false, diagnostics: addresses.diagnostics };
       for (const [file, part] of Object.entries(district.files)) {
+        if (selected && !selected.includes(file)) continue;
         const key = file as keyof typeof roster.files;
         const existing = roster.files[key];
         Object.assign(roster.files, {
