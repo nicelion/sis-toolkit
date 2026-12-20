@@ -1,4 +1,5 @@
 import { peopleConditions } from './conditions';
+import { districtSchedule } from './schedule';
 import { assignments, enrollmentRows } from './enrollments';
 import { adultRows, familyConnections } from './adults';
 import { browseOfferings } from './offerings';
@@ -27,10 +28,12 @@ export function browseRoster(
 	const visible = items.filter(
 		(item) => item.status === 'Current' || query.has(item.status.toLowerCase())
 	);
-	const { courseRows, sectionRows, course, section } = browseOfferings(
+	const { courseRows, sectionRows, sectionConditions, course, section } = browseOfferings(
 		roster,
 		query,
 		visible,
+		asOf,
+		school?.sourcedId,
 		snapshot
 	);
 	const students = studentRows(roster, schools, asOf);
@@ -42,6 +45,7 @@ export function browseRoster(
 		snapshot?.families ?? [],
 		school?.sourcedId
 	);
+	conditions.push(...sectionConditions);
 	const directories = [
 		{ key: 'students', label: 'Students', rows: students },
 		{ key: 'adults', label: 'Parents & Guardians', rows: adultRows(roster, schools, asOf) },
@@ -106,6 +110,7 @@ export function browseRoster(
 	return {
 		raw: rawRecords(),
 		indicators: conditions.map(({ ids, ...condition }) => ({ ...condition, total: ids.size })),
+		schedule: student || staff ? districtSchedule(roster, items, query.get('record')!) : undefined,
 		enrollment,
 		schools,
 		school,
