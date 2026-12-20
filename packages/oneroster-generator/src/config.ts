@@ -11,6 +11,7 @@ import { groupingDefaults } from "./grouping.js";
  
 */
 
+import { reserveFamilies } from "./explicit.js";
 import { familySettings, type FamilySettings } from "./families.js";
 import { planTeaching } from "./teaching.js";
 import { planSchedule, type SchoolSchedule } from "./timetable.js";
@@ -393,6 +394,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   if (families.mode === "none") resolved.counts.parentsPerStudent = 0;
   const plans: SchoolConfig[] =
     schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
+  reserveFamilies(families, plans, resolved, diagnostics);
   const seed = config.seed ?? 42;
   const effectiveSchools = plans.map((plan, index) => {
     const effective = inherit(resolved, plan);

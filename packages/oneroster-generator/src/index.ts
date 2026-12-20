@@ -1,5 +1,5 @@
 export { resolveFamilyRole } from "./families.js";
-export type { Family, FamilySettings, FamilyRelationship } from "./families.js";
+export type { Family, ExplicitFamily, FamilySettings, FamilyRelationship } from "./families.js";
 export { restoreRevision, type SavedTransition } from "./restore.js";
 export { compareRosters } from "./changes.js";
 export type { GeneratedDataFile } from "./engine.js";

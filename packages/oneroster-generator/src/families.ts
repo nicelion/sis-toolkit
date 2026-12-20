@@ -8,7 +8,20 @@ export const defaultCompositionWeights = {
 const composition = z.enum(Object.keys(defaultCompositionWeights) as (keyof typeof defaultCompositionWeights)[]);
 const role = z.enum(["parent", "guardian", "relative"]);
 const probability = z.number().min(0).max(1);
+const text = z.string().refine(value => value.trim().length > 0);
+const member = z.strictObject({ sourcedId: text, givenName: text.optional(), familyName: text.optional() });
+const explicitFamily = z.strictObject({
+  id: text, composition,
+  students: z.array(member.extend({ schoolIndex: z.number().int().nonnegative(), grade: text })).min(1),
+  adults: z.array(z.union([member, z.strictObject({ ref: text })])),
+  relationships: z.array(z.strictObject({
+    studentId: text, adultId: text, relationship: text, guardian: z.boolean(), role: role.optional()
+  }))
+});
+/** Reserved family members and links. School positions use zero-based indexes. */
+export type ExplicitFamily = z.infer<typeof explicitFamily>;
 export const familySettings = z.strictObject({
+  explicit: z.array(explicitFamily).optional(),
   ...groupingSettings.shape,
   mode: z.enum(["realistic", "fixed", "none"]),
   compositionWeights: z.partialRecord(composition, z.number().nonnegative())
