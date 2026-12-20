@@ -1,12 +1,13 @@
 import type { Assignment } from './enrollments';
-import { classTerms, classTermEndOn, type Snapshot } from '@nicelion/oneroster-generator';
-import { bulkFiles, type Roster } from '#lib/roster.js';
+import { type classTerms, classTermEndOn, type Snapshot } from '@nicelion/oneroster-generator';
+import { type Roster } from '#lib/roster.js';
 
 export function browseOfferings(
 	roster: Roster,
 	query: URLSearchParams,
 	items: Assignment[],
 	asOf: string,
+	dates: ReturnType<typeof classTerms>,
 	scope?: string,
 	snapshot?: Snapshot
 ) {
@@ -27,7 +28,7 @@ export function browseOfferings(
 			schools: [row.orgSourcedId],
 			filters: {
 				grade: row.grades ?? [],
-				term: [...new Set(sections.flatMap((section) => section.termSourcedIds.map(termName)))]
+				term: [...new Set(sections.flatMap((section) => section.termSourcedIds))]
 			},
 			values: {
 				Course: row.title,
@@ -51,7 +52,6 @@ export function browseOfferings(
 		item.row.userSourcedId,
 		item.row.sourcedId
 	];
-	const dates = classTerms(bulkFiles(roster));
 	const limits = new Map(
 		snapshot?.settings.schools.map((school) => [school.sourcedId, school.maxClassSize])
 	);
@@ -59,9 +59,9 @@ export function browseOfferings(
 	const empty = new Set<string>();
 	const unstaffed = new Set<string>();
 	const sectionConditions = [
-		{ directory: 'sections', label: 'No active students', ids: empty },
-		{ directory: 'sections', label: 'No active teachers', ids: unstaffed },
-		{ directory: 'sections', label: 'Overcapacity', ids: overcapacity }
+		{ directory: 'sections', key: 'no-students', label: 'No active students', ids: empty },
+		{ directory: 'sections', key: 'no-teachers', label: 'No active teachers', ids: unstaffed },
+		{ directory: 'sections', key: 'overcapacity', label: 'Overcapacity', ids: overcapacity }
 	];
 	const sectionRows = roster.classes.map((row) => {
 		const members = bySection.get(row.sourcedId) ?? [];
@@ -81,7 +81,7 @@ export function browseOfferings(
 		return {
 			id: row.sourcedId,
 			schools: [row.schoolSourcedId],
-			filters: { grade: row.grades ?? [], term },
+			filters: { grade: row.grades ?? [], term: row.termSourcedIds },
 			links: { Assignments: { directory: 'enrollments', sectionId: row.sourcedId } },
 			search: [
 				row.title,
@@ -119,6 +119,12 @@ export function browseOfferings(
 			? roster.classes.find((row) => row.sourcedId === query.get('record'))
 			: undefined;
 	return {
+		termLabels: new Map(
+			roster.academicSessions.map((row) => [
+				row.sourcedId,
+				row.title + ' (' + row.startDate + ' – ' + row.endDate + ')'
+			])
+		),
 		courseRows,
 		sectionRows,
 		sectionConditions,

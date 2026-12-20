@@ -43,6 +43,8 @@
 				if (!['scope', 'revision', 'asOf', 'page'].includes(key) && !(key === 'school' && scope))
 					next.set(key, value);
 		}
+		if ((scope || undefined) !== school?.sourcedId)
+			for (const key of ['record', 'sectionId', 'raw']) next.delete(key);
 		return resolve(`/districts/[id]?${next}`, { id });
 	}
 	let raw = $derived(page.url.searchParams.has('raw'));
@@ -261,10 +263,10 @@
 				<section class="grid gap-3">
 					<h2 class="text-lg font-semibold">Roster checks</h2>
 					<div class="grid gap-2 sm:grid-cols-2">
-						{#each browser.indicators as indicator (indicator.label)}
+						{#each browser.indicators as indicator (indicator.key)}
 							<a
 								class="rounded-xl border border-slate-200 bg-white p-4 text-sm font-semibold hover:border-teal-700"
-								href={directoryLink(indicator.directory, school?.sourcedId, indicator.label)}
+								href={directoryLink(indicator.directory, school?.sourcedId, indicator.key)}
 							>
 								<span
 									class="mb-1 block text-xs"

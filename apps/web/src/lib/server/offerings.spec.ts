@@ -24,7 +24,8 @@ test('keeps empty courses and out-of-session sections distinct across schools wi
 		(row) => row.sourcedId === roster.classes[0].termSourcedIds[0]
 	)!;
 	const found = browse(
-		'directory=sections&school=lincoln&grade=03&q=algebra&term=' + encodeURIComponent(term.title)
+		'directory=sections&school=lincoln&grade=03&q=algebra&term=' +
+			encodeURIComponent(term.sourcedId)
 	);
 	expect(found.directory?.rows.map((row) => row.id)).toEqual([roster.classes[0].sourcedId]);
 	expect(browse('directory=sections&term=missing').directory?.total).toBe(0);
@@ -50,4 +51,44 @@ test('looks up section capacity by school in the inspected revision', () => {
 	config.schools![0].maxClassSize = 20;
 	config.schools![1].maxClassSize = 15;
 	expect(inspect(requireResult(generateBaseline(config)))?.capacity).toBe(20);
+});
+
+test.each(['sections', 'courses'])(
+	'%s filter distinguishes matching term names across years',
+	(directory) => {
+		const roster = rosterRows(requireResult(generateBaseline(sarah as DistrictConfig)).roster);
+		const term = roster.academicSessions.find(
+			(row) => row.sourcedId === roster.classes[0].termSourcedIds[0]
+		)!;
+		roster.academicSessions.push({
+			...term,
+			sourcedId: 'later',
+			startDate: '2030-08-01',
+			endDate: '2030-12-20'
+		});
+		roster.classes[1] = { ...roster.classes[1], termSourcedIds: ['later'] };
+		const result = browseRoster(
+			roster,
+			new URLSearchParams({ directory, term: 'later' })
+		).directory!;
+		expect(result.rows.map((row) => row.values.School)).toEqual(['Washington']);
+		expect(result.filters.find((filter) => filter.key === 'term')?.options).toContainEqual({
+			value: 'later',
+			label: term.title + ' (2030-08-01 – 2030-12-20)'
+		});
+	}
+);
+
+test('keeps a selected grade visible after switching to a school without that grade', () => {
+	const roster = rosterRows(requireResult(generateBaseline(sarah as DistrictConfig)).roster);
+	roster.classes = roster.classes.map((row, i) => ({ ...row, grades: [i ? '09' : '03'] }));
+	const result = browseRoster(
+		roster,
+		new URLSearchParams('directory=sections&scope=washington&grade=03')
+	).directory!;
+	expect(result.total).toBe(0);
+	expect(result.filters.find((filter) => filter.key === 'grade')?.options).toContainEqual({
+		value: '03',
+		label: '03 (unavailable)'
+	});
 });

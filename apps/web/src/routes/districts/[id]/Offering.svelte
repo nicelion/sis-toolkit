@@ -1,16 +1,9 @@
 <script lang="ts">
-	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
+	import { rosterLink } from '#lib/roster-navigation.js';
 	import type { PageData } from './$types';
 	type Browser = NonNullable<NonNullable<PageData['dashboard']>['browser']>;
 	let { browser, query }: { browser: Browser; query: string } = $props();
 	let { course, section } = $derived(browser);
-	function link(directory: string, id: string) {
-		return resolve(
-			`/districts/[id]?${query}&directory=${directory}&record=${encodeURIComponent(id)}`,
-			{ id: page.params.id! }
-		);
-	}
 </script>
 
 {#if course}
@@ -26,7 +19,11 @@
 			<li>
 				<a
 					class="grid gap-1 rounded-xl border border-slate-200 bg-white p-4 wrap-anywhere hover:border-teal-700"
-					href={link('sections', item.sourcedId)}
+					href={rosterLink(query, {
+						directory: 'sections',
+						record: item.sourcedId,
+						schoolId: item.schoolSourcedId
+					})}
 				>
 					<span class="font-semibold text-teal-800">{item.title}</span>
 					<span class="text-sm text-slate-600">
@@ -46,7 +43,7 @@
 		<p>
 			Course · <a
 				class="font-semibold text-teal-800 hover:underline"
-				href={link('courses', section.row.courseSourcedId)}
+				href={rosterLink(query, { directory: 'courses', record: section.row.courseSourcedId })}
 			>
 				{section.course}
 			</a>

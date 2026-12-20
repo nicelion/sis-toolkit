@@ -33,11 +33,9 @@ test('overlapping periods flag each affected student and teacher once from start
 			roster,
 			new URLSearchParams({ directory, condition, scope, asOf, ended: 'on', upcoming: 'on' })
 		).directory?.rows.map((row) => row.id);
-	const students = 'Potential student schedule conflicts';
+	const students = 'student-conflicts';
 	expect(browse('students', students, '2025-10-01')).toEqual(['emma']);
-	expect(browse('staff', 'Potential teacher schedule conflicts', '2025-10-31', 'lincoln')).toEqual([
-		'sarah'
-	]);
+	expect(browse('staff', 'teacher-conflicts', '2025-10-31', 'lincoln')).toEqual(['sarah']);
 	expect(browse('students', students, '2025-10-01', 'washington')).toEqual([]);
 	expect(browse('students', students, '2025-09-30')).toEqual([]);
 	expect(browse('students', students, '2025-11-01')).toEqual([]);

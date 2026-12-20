@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rosterLink } from '#lib/roster-navigation.js';
 	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
 	type Browser = NonNullable<NonNullable<PageData['dashboard']>['browser']>;
@@ -21,10 +22,7 @@
 {#snippet member(row: typeof person, directory: string)}
 	<a
 		class="font-semibold text-teal-800 hover:underline"
-		href={resolve(
-			`/districts/[id]?${query}&directory=${directory}&record=${encodeURIComponent(row.id)}`,
-			{ id }
-		)}
+		href={rosterLink(query, { directory, record: row.id })}
 	>
 		{row.name}
 	</a>

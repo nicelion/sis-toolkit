@@ -11,7 +11,6 @@ const studentTemplate =
 
 test('creates, reopens, and updates a district profile', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'No districts yet' })).toBeVisible();
 	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Pine Valley School District');
 	await page.getByLabel('District abbreviation').fill('pv');

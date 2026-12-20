@@ -28,8 +28,18 @@ export function scheduleConflicts(roster: Roster, items: Assignment[], scope?: s
 		for (const item of group) enrollmentIds.add(item.row.sourcedId);
 	}
 	const conditions: Condition[] = [
-		{ directory: 'students', label: 'Potential student schedule conflicts', ids: students },
-		{ directory: 'staff', label: 'Potential teacher schedule conflicts', ids: teachers }
+		{
+			directory: 'students',
+			key: 'student-conflicts',
+			label: 'Potential student schedule conflicts',
+			ids: students
+		},
+		{
+			directory: 'staff',
+			key: 'teacher-conflicts',
+			label: 'Potential teacher schedule conflicts',
+			ids: teachers
+		}
 	];
 	return { conditions, enrollmentIds };
 }

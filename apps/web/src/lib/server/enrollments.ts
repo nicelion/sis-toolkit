@@ -1,8 +1,7 @@
-import { activeEnrollment, classTerms } from '@nicelion/oneroster-generator';
-import { bulkFiles, type Roster } from '#lib/roster.js';
+import { activeEnrollment, type classTerms } from '@nicelion/oneroster-generator';
+import { type Roster } from '#lib/roster.js';
 
-export function assignments(roster: Roster, asOf: string) {
-	const terms = classTerms(bulkFiles(roster));
+export function assignments(roster: Roster, asOf: string, terms: ReturnType<typeof classTerms>) {
 	const users = new Map(roster.users.map((r) => [r.sourcedId, r]));
 	const sections = new Map(roster.classes.map((r) => [r.sourcedId, r]));
 	const schools = new Map(roster.orgs.map((r) => [r.sourcedId, r.name]));

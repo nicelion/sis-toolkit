@@ -20,7 +20,8 @@ export function browseDirectory(
 	query: URLSearchParams,
 	scope?: string,
 	pagination: 'page' | 'all' = 'page',
-	conditions: Condition[] = []
+	conditions: Condition[] = [],
+	termLabels = new Map<string, string>()
 ) {
 	const scoped = rows.filter((row) => !scope || row.schools.includes(scope));
 	const school = scope ? null : query.get('school');
@@ -29,16 +30,21 @@ export function browseDirectory(
 		new Set(scoped.flatMap((row) => Object.keys(row.filters ?? {}))),
 		(key) => ({
 			key,
-			options: [...new Set(scoped.flatMap((row) => row.filters?.[key] ?? []))].sort(),
+			options: [...new Set(scoped.flatMap((row) => row.filters?.[key] ?? []))]
+				.sort()
+				.map((value) => ({
+					value,
+					label: key === 'term' ? (termLabels.get(value) ?? value) : value
+				})),
 			selected: query.get(key)
 		})
 	);
 	const selected = query.get('condition');
-	const condition = conditions.find((item) => item.label === selected);
+	const condition = conditions.find((item) => item.key === selected);
 
 	const matches = scoped.filter(
 		(row) =>
-			(!condition || condition.ids.has(row.id)) &&
+			(!selected || condition?.ids.has(row.id)) &&
 			(!query.has('sectionId') || row.links?.Section?.record === query.get('sectionId')) &&
 			(!school || row.schools.includes(school)) &&
 			filters.every(({ key, selected }) => !selected || row.filters?.[key]?.includes(selected)) &&
@@ -47,8 +53,16 @@ export function browseDirectory(
 					value.toLowerCase().includes(q)
 				))
 	);
-	if (conditions.length)
-		filters.push({ key: 'condition', options: conditions.map((item) => item.label), selected });
+	if (conditions.length || selected)
+		filters.push({
+			key: 'condition',
+			options: conditions.map((item) => ({ value: item.key, label: item.label })),
+			selected
+		});
+	for (const { selected, options } of filters) {
+		if (selected && !options.some((option) => option.value === selected))
+			options.push({ value: selected, label: selected + ' (unavailable)' });
+	}
 	const columns = Object.keys(scoped[0]?.values ?? {}).filter(
 		(key) => key !== 'sourcedId' || query.has('technical')
 	);

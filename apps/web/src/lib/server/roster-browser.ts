@@ -2,13 +2,13 @@ import { scheduleConflicts } from './conflicts';
 import { peopleConditions, type Condition } from './conditions';
 import { districtSchedule } from './schedule';
 import { assignments, enrollmentRows } from './enrollments';
-import { adultRows, familyConnections } from './adults';
+import { adultRows, familyConnections, schoolMemberships } from './adults';
 import { browseOfferings } from './offerings';
-import { activeOn, type Snapshot } from '@nicelion/oneroster-generator';
+import { activeOn, classTerms, type Snapshot } from '@nicelion/oneroster-generator';
 import { staffRows, staffProfile } from './staff';
 import { browseDirectory, countRows } from './directory';
 import { isCalendarDate } from '#lib/calendar-date.js';
-import type { Roster } from '#lib/roster.js';
+import { bulkFiles, type Roster } from '#lib/roster.js';
 
 export function browseRoster(
 	roster: Roster,
@@ -25,18 +25,13 @@ export function browseRoster(
 		.sort()[0];
 	const requested = query.get('asOf');
 	const asOf = requested && isCalendarDate(requested) ? requested : (effectiveDate ?? firstTerm);
-	const items = assignments(roster, asOf);
+	const terms = classTerms(bulkFiles(roster));
+	const items = assignments(roster, asOf, terms);
 	const visible = items.filter(
 		(item) => item.status === 'Current' || query.has(item.status.toLowerCase())
 	);
-	const { courseRows, sectionRows, sectionConditions, course, section } = browseOfferings(
-		roster,
-		query,
-		visible,
-		asOf,
-		school?.sourcedId,
-		snapshot
-	);
+	const { termLabels, courseRows, sectionRows, sectionConditions, course, section } =
+		browseOfferings(roster, query, visible, asOf, terms, school?.sourcedId, snapshot);
 	const students = studentRows(roster, schools, asOf);
 	const conflicts = scheduleConflicts(roster, items, school?.sourcedId);
 	const conditions: Condition[] = [
@@ -62,7 +57,8 @@ export function browseRoster(
 			query,
 			school?.sourcedId,
 			pagination,
-			conditions.filter((item) => item.directory === key)
+			conditions.filter((item) => item.directory === key),
+			termLabels
 		);
 	const student =
 		key === 'students' && query.has('record')
@@ -150,18 +146,11 @@ function studentProfile(roster: Roster, id: string, schools: Roster['orgs'], asO
 
 function studentRows(roster: Roster, schools: Roster['orgs'], asOf: string) {
 	const names = new Map(schools.map((row) => [row.sourcedId, row.name]));
-	const assignments = new Map<string, Set<string>>();
-	for (const role of roster.roles) {
-		if (role.role !== 'student' || !names.has(role.orgSourcedId) || (asOf && !activeOn(role, asOf)))
-			continue;
-		const ids = assignments.get(role.userSourcedId) ?? new Set<string>();
-		ids.add(role.orgSourcedId);
-		assignments.set(role.userSourcedId, ids);
-	}
+	const memberships = schoolMemberships(roster, names, asOf, (role) => role === 'student');
 	return roster.users
-		.filter((user) => assignments.has(user.sourcedId))
+		.filter((user) => memberships.get(user.sourcedId)?.size)
 		.map((user) => {
-			const ids = [...assignments.get(user.sourcedId)!];
+			const ids = [...memberships.get(user.sourcedId)!];
 			return {
 				id: user.sourcedId,
 				schools: ids,

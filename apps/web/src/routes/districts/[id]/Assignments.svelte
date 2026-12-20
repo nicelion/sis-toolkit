@@ -1,29 +1,25 @@
 <script lang="ts">
+	import { rosterLink } from '#lib/roster-navigation.js';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
-	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import AssignmentFilters from './AssignmentFilters.svelte';
 	import type { PageData } from './$types';
 	type Browser = NonNullable<NonNullable<PageData['dashboard']>['browser']>;
 	let { browser, query }: { browser: Browser; query: string } = $props();
 	let { section, enrollment } = $derived(browser);
 	let members = $derived(section?.members ?? (enrollment ? [{ ...enrollment, match: false }] : []));
-	function link(directory: string, id: string, key = 'record') {
-		const next = new SvelteURLSearchParams(query);
-		next.set('directory', directory);
-		next.set(key, id);
-		if (directory === 'sections' || directory === 'enrollments') {
-			for (const flag of ['ended', 'upcoming'])
-				if (page.url.searchParams.has(flag)) next.set(flag, 'on');
-		}
-		return resolve(`/districts/[id]?${next}`, { id: page.params.id! });
-	}
 </script>
 
 {#if section}
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h3 class="text-lg font-semibold">Section roster</h3>
-		<a class="secondary-button" href={link('enrollments', section.row.sourcedId, 'sectionId')}>
+		<a
+			class="secondary-button"
+			href={rosterLink(query, {
+				directory: 'enrollments',
+				sectionId: section.row.sourcedId,
+				schoolId: section.row.schoolSourcedId
+			})}
+		>
 			View {members.length} assignments
 		</a>
 	</div>
@@ -42,7 +38,10 @@
 	<h2 class="text-2xl font-bold">Class enrollment</h2>
 	<p>
 		{enrollment.school} · {enrollment.course} ·
-		<a class="text-teal-800 underline" href={link('sections', enrollment.row.classSourcedId)}>
+		<a
+			class="text-teal-800 underline"
+			href={rosterLink(query, { directory: 'sections', record: enrollment.row.classSourcedId })}
+		>
 			{enrollment.section}
 		</a>
 	</p>
@@ -68,7 +67,10 @@
 						<td class="p-3">
 							<a
 								class="font-semibold text-teal-800 hover:underline"
-								href={link(role === 'student' ? 'students' : 'staff', item.row.userSourcedId)}
+								href={rosterLink(query, {
+									directory: role === 'student' ? 'students' : 'staff',
+									record: item.row.userSourcedId
+								})}
 							>
 								{#if item.match}<mark>{item.name}</mark>{:else}{item.name}{/if}
 							</a>
@@ -83,7 +85,7 @@
 						<td class="p-3">
 							{#if section}<a
 									class="text-teal-800 underline"
-									href={link('enrollments', item.row.sourcedId)}
+									href={rosterLink(query, { directory: 'enrollments', record: item.row.sourcedId })}
 								>
 									{role}
 								</a>{:else}{role}{/if}

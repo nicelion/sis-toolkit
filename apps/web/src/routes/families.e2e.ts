@@ -37,6 +37,8 @@ test('reopens dated family changes and their exports', async ({ page }, info) =>
 	}
 	let stop = await start();
 	try {
+		await page.goto(base);
+		await expect(page.getByRole('heading', { name: 'No districts yet' })).toBeVisible();
 		await saveLeeDistrict(page, base, 'Lee District');
 		await page.goto(base);
 		await page.getByRole('link', { name: /Lee District/ }).click();

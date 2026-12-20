@@ -24,9 +24,9 @@ test('only in-session sections can be empty or unstaffed even when ended assignm
 			undefined,
 			snapshot
 		).directory?.rows.map((row) => row.values.School);
-	expect(schools('No active teachers', '2025-11-01')).toEqual(['Lincoln']);
-	expect(schools('No active students', '2025-11-01')).toEqual(['Washington']);
-	for (const condition of ['No active teachers', 'No active students']) {
+	expect(schools('no-teachers', '2025-11-01')).toEqual(['Lincoln']);
+	expect(schools('no-students', '2025-11-01')).toEqual(['Washington']);
+	for (const condition of ['no-teachers', 'no-students']) {
 		expect(schools(condition, '2025-10-31')).toEqual([]);
 		expect(schools(condition, '2025-12-20')).toEqual([]);
 	}
@@ -57,7 +57,7 @@ test('compares distinct current students with the saved school maximum in each r
 					).snapshot;
 		return browseRoster(
 			roster,
-			new URLSearchParams({ directory: 'sections', condition: 'Overcapacity', asOf: '2025-11-01' }),
+			new URLSearchParams({ directory: 'sections', condition: 'overcapacity', asOf: '2025-11-01' }),
 			undefined,
 			snapshot
 		).directory;

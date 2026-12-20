@@ -25,6 +25,7 @@ test('follows a matching person through the section and dated assignment', async
 	await row.getByRole('link').first().click();
 	await expect(page.locator('mark').first()).toHaveText(person);
 	await page.getByRole('link', { name: /View \d+ assignments/ }).click();
+	await expect(page.getByRole('link', { name: /Clear section filter/ })).toBeVisible();
 	await row.getByRole('link').first().click();
 	await expect(page.getByRole('heading', { name: 'Class enrollment' })).toBeVisible();
 	await page.getByLabel('As of').fill('2040-01-01');

@@ -17,7 +17,7 @@ test('a student is unassigned from the exclusive end date even when ended assign
 			new URLSearchParams({
 				asOf,
 				directory: 'students',
-				condition: 'Students without active classes',
+				condition: 'unassigned-students',
 				ended: 'on'
 			}),
 			undefined,
@@ -39,7 +39,7 @@ test('a shared teacher assigned at Lincoln needs a section only at Washington', 
 			new URLSearchParams({
 				scope,
 				directory: 'staff',
-				condition: 'Teachers without active sections'
+				condition: 'unassigned-teachers'
 			}),
 			undefined,
 			snapshot
@@ -54,7 +54,7 @@ test('missing contact metadata stays informational even with shared family membe
 	snapshot.families![0].relationships = snapshot.families![0].relationships.filter(
 		(link) => link.studentId !== 'emma'
 	);
-	const condition = 'Students without known parents or guardians';
+	const condition = 'missing-contacts';
 	const result = browseRoster(
 		roster,
 		new URLSearchParams({ directory: 'students', condition }),
@@ -63,9 +63,26 @@ test('missing contact metadata stays informational even with shared family membe
 	);
 	expect(result.indicators).toContainEqual({
 		directory: 'students',
-		label: condition,
+		key: condition,
+		label: 'Students without known parents or guardians',
 		total: 2,
 		informational: true
 	});
 	expect(result.directory?.rows.map((row) => row.id)).toEqual(['emma', 'mia']);
+});
+
+test('unknown condition never returns unfiltered download rows', () => {
+	const snapshot = requireResult(generateBaseline(sarah as DistrictConfig));
+	const directory = browseRoster(
+		rosterRows(snapshot.roster),
+		new URLSearchParams('directory=students&condition=unknown'),
+		undefined,
+		snapshot,
+		'all'
+	).directory!;
+	expect(directory.rows).toEqual([]);
+	expect(directory.filters.find((filter) => filter.key === 'condition')?.options).toContainEqual({
+		value: 'unknown',
+		label: 'unknown (unavailable)'
+	});
 });

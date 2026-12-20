@@ -92,6 +92,36 @@ test('follows a shared parent across a transfer and revisits the original school
 	});
 	await ended.getByRole('link', { name: /Emma/ }).click();
 	await expect(schedule).toContainText('Washington');
+	const profile = page.url();
+	await schedule
+		.getByRole('link', { name: /Section ·/ })
+		.first()
+		.click();
+	await expect(page.getByLabel('Switch school')).toHaveValue('school-2');
+	const section = page.url();
+	const assignments = page.getByRole('link', { name: /View .* assignments/ });
+	const count = Number((await assignments.innerText()).split(' ')[1]);
+	expect(count).toBeGreaterThan(0);
+	await assignments.click();
+	await page.waitForURL(/sectionId=/);
+	await expect(page.locator('tbody tr')).toHaveCount(count);
+	await expect(page.getByRole('link', { name: /Emma/ })).toBeVisible();
+	await page.getByLabel('Switch school').selectOption('school-1');
+	await page.waitForURL(/scope=school-1/);
+	expect(new URL(page.url()).searchParams.has('sectionId')).toBe(false);
+	await page.goBack();
+	await expect(page.getByRole('link', { name: /Clear section filter/ })).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL(section);
+	await expect(assignments).toBeVisible();
+	await page.getByLabel('Switch school').selectOption('school-1');
+	await page.waitForURL(/scope=school-1/);
+	expect(new URL(page.url()).searchParams.has('record')).toBe(false);
+	await page.goBack();
+	await expect(assignments).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL(profile);
+	await expect(schedule).toContainText('Washington');
 	await page.getByLabel('Revision').selectOption('1');
 	await expect(schedule).toContainText('Lincoln');
 	await expect(history).not.toContainText('Washington');

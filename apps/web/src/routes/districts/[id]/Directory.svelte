@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rosterLink } from '#lib/roster-navigation.js';
 	import AssignmentFilters from './AssignmentFilters.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -22,14 +23,6 @@
 		for (const [key, value] of new SvelteURLSearchParams(query)) next.set(key, value);
 		for (const [key, value] of Object.entries(values)) next.set(key, value);
 		if (csv) return resolve(`/districts/[id]/directory.csv?${next}`, { id: page.params.id! });
-		return resolve(`/districts/[id]?${next}`, { id: page.params.id! });
-	}
-	function related(target: Record<string, string>) {
-		const next = new SvelteURLSearchParams(query);
-		for (const [key, value] of Object.entries(target)) next.set(key, value);
-		if (['sections', 'enrollments'].includes(target.directory)) {
-			for (const key of ['ended', 'upcoming']) if (params.has(key)) next.set(key, 'on');
-		}
 		return resolve(`/districts/[id]?${next}`, { id: page.params.id! });
 	}
 </script>
@@ -60,7 +53,7 @@
 			{/if}
 			{#if params.has('sectionId')}
 				<input type="hidden" name="sectionId" value={params.get('sectionId')} />
-				<a class="text-teal-800 underline" href={related({ directory: 'enrollments' })}>
+				<a class="text-teal-800 underline" href={rosterLink(query, { directory: 'enrollments' })}>
 					Clear section filter ({params.get('sectionId')})
 				</a>
 			{/if}
@@ -83,8 +76,10 @@
 						class="form-input"
 					>
 						<option value="">All</option>
-						{#each filter.options as option (option)}
-							<option selected={option === filter.selected}>{option}</option>
+						{#each filter.options as option (option.value)}
+							<option value={option.value} selected={option.value === filter.selected}>
+								{option.label}
+							</option>
 						{/each}
 					</select>
 				</label>
@@ -129,7 +124,10 @@
 							{#each d.columns as key, i (key)}
 								{@const target = row.links?.[key]}<td class="p-3 wrap-anywhere">
 									{#if target}
-										<a class="font-semibold text-teal-800 hover:underline" href={related(target)}>
+										<a
+											class="font-semibold text-teal-800 hover:underline"
+											href={rosterLink(query, target)}
+										>
 											{row.values[key]}
 										</a>
 									{:else if i === 0}

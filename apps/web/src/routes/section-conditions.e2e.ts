@@ -34,6 +34,6 @@ test('opens overcapacity sections from the school dashboard with the same revisi
 		scope,
 		revision: '1',
 		asOf: '2026-09-05',
-		condition: 'Overcapacity'
+		condition: 'overcapacity'
 	});
 });

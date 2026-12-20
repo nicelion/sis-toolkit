@@ -5,7 +5,7 @@ function isContact(role: string) {
 	return ['parent', 'guardian', 'relative'].includes(role);
 }
 
-function schoolMemberships(
+export function schoolMemberships(
 	roster: Roster,
 	names: Map<string, string>,
 	asOf: string,
