@@ -50,7 +50,7 @@
 		const next = new SvelteURLSearchParams(page.url.search);
 		if (showRaw) next.set('raw', '1');
 		else next.delete('raw');
-		return goto(resolve(`/districts/[id]?${next}`, { id }), { shallow: true });
+		return goto(resolve(`/districts/[id]?${next}`, { id }), { reset: false });
 	}
 </script>
 
