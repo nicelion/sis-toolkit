@@ -1,5 +1,5 @@
 import { scheduleConflicts } from './conflicts';
-import { peopleConditions } from './conditions';
+import { peopleConditions, type Condition } from './conditions';
 import { districtSchedule } from './schedule';
 import { assignments, enrollmentRows } from './enrollments';
 import { adultRows, familyConnections } from './adults';
@@ -39,7 +39,7 @@ export function browseRoster(
 	);
 	const students = studentRows(roster, schools, asOf);
 	const conflicts = scheduleConflicts(roster, items, school?.sourcedId);
-	const conditions = [
+	const conditions: Condition[] = [
 		...peopleConditions(roster, asOf, students, items, snapshot?.families ?? [], school?.sourcedId),
 		...sectionConditions,
 		...conflicts.conditions
