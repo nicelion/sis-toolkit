@@ -1,3 +1,4 @@
+import { reconcileFamilyRoles } from "./family-roles.js";
 import { writeFamilyMetadata } from "./family-exchange.js";
 import { Conflicts } from "./conflicts.js";
 import { changeIdentity, type EmailChange, type UsernameChange, type UserIdReplacement } from "./user-identity.js";
@@ -188,7 +189,10 @@ export function applyScenario(input: Snapshot, scenario: Scenario): Result<Previ
         path: "operations[" + index + "]" + (path ? "." + path : "") });
     };
     try {
-      execute({ source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, calendar, fail }, operation);
+      const context = { source, draft, ids, references, effectiveDate, modifiedAt, index, diagnostics, conflicts, calendar, fail };
+      execute(context, operation);
+      if (index === resolvedOperations.length - 1 && !diagnostics.some(item => item.severity === "error"))
+        reconcileFamilyRoles(context);
     } catch (error) {
       if (!(error instanceof IdError)) throw error;
       diagnostics.push({ ...error.diagnostic, operationIndex: index });
