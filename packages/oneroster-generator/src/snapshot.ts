@@ -1,3 +1,4 @@
+import { matchesFamilyMetadata } from "./family-exchange.js";
 import { family, validMembership, type Family } from "./families.js";
 import { planCourses } from "./courses.js";
 import type { RecordChange } from "./changes.js";
@@ -12,7 +13,7 @@ import { identitySpaces, type IdReservations } from "./identity.js";
 
 /** A deeply frozen, JSON-serializable revision of one district. */
 export interface Snapshot {
-  /** Known primary families. Absent on historical and imported rosters. */
+  /** Known primary families. Absent when family boundaries are unknown. */
   readonly families?: Family[];
   /** All bulk records, suitable for the CSV writer. */
   readonly roster: AuthoredFileSet;
@@ -177,6 +178,7 @@ export function validateSnapshot(input: unknown): Result<Snapshot> {
   if (!orgs || orgs.filter(org => org.type === "district").length !== 1) return invalid("roster");
   const validated = createOneRoster({ version: "1.2" }).validate(roster);
   if (!validated.valid) return { valid: false, diagnostics: validated.diagnostics };
+  if (!matchesFamilyMetadata(roster, saved.families ?? [], settings.families?.metadata)) return invalid("families");
   const resolved = resolveConfig(config);
   if (!resolved.valid) return invalid("config");
   // Family settings were not part of the original revision hash.
