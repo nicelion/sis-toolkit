@@ -1,6 +1,6 @@
 import type { Family } from "./families.js";
 import { groupStudents } from "./grouping.js";
-import { composeFamily } from "./composition.js";
+import { familyComposer } from "./composition.js";
 import type { SchoolSchedule } from "./timetable.js";
 import type { GenerationOptions } from "./generate.js";
 import type { IdAllocator, IdKind } from "./identity.js";
@@ -321,8 +321,10 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       return id;
     }
     const assigned = new Set<string>();
+    const primary = new Set<string>();
+    const composeFamily = familyComposer(allocateAdult, plan.families, nameStream(20), nameStream(21));
     for (const [index, group] of groupStudents(positions).entries()) {
-      const family = composeFamily(`family-${index + 1}`, group, allocateAdult);
+      const family = composeFamily(`family-${index + 1}`, group);
       families.push(family);
       const schoolByStudent = new Map(group.map(student => [student.studentId, student.schoolIndex]));
       for (const { studentId, adultId, role } of family.relationships) {
@@ -333,8 +335,12 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
         const key = JSON.stringify([adultId, orgId, role]);
         if (assigned.has(key)) continue;
         assigned.add(key);
-        roles.push(createRole(adultId, role, orgId, status, dateLastModified,
-          () => allocate("role", `${prefixes.role}-${adultId}-${orgId}`, schoolIndex)));
+        const assignment = JSON.stringify([adultId, orgId]);
+        const row = createRole(adultId, role, orgId, status, dateLastModified,
+          () => allocate("role", `${prefixes.role}-${adultId}-${orgId}-${role}`, schoolIndex));
+        if (primary.has(assignment)) row.roleType = "secondary";
+        primary.add(assignment);
+        roles.push(row);
       }
     }
   }
