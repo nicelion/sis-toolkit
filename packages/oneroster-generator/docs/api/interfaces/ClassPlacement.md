@@ -28,7 +28,7 @@ Placement operation.
 
 ### role
 
-> **role**: `` `ext:${string}` `` \| `"aide"` \| `"guardian"` \| `"parent"` \| `"proctor"` \| `"relative"` \| `"student"` \| `"teacher"` \| `"counselor"` \| `"districtAdministrator"` \| `"principal"` \| `"siteAdministrator"` \| `"systemAdministrator"`
+> **role**: `"guardian"` \| `"parent"` \| `"relative"` \| `` `ext:${string}` `` \| `"aide"` \| `"proctor"` \| `"student"` \| `"teacher"` \| `"counselor"` \| `"districtAdministrator"` \| `"principal"` \| `"siteAdministrator"` \| `"systemAdministrator"`
 
 Existing role at the school.
 

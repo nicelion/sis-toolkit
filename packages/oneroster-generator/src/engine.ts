@@ -1,3 +1,7 @@
+import { explicitFamilies } from "./explicit.js";
+import { assignmentKey, familyDefaults, type Family } from "./families.js";
+import { assignSurnames, groupStudents } from "./grouping.js";
+import { familyComposer } from "./composition.js";
 import type { SchoolSchedule } from "./timetable.js";
 import type { GenerationOptions } from "./generate.js";
 import type { IdAllocator, IdKind } from "./identity.js";
@@ -67,7 +71,7 @@ type Override = NonNullable<NonNullable<SchoolConfig["overrides"]>["students"]>[
 export type UserAddress = (schoolIndex: number, role: string, firstName: string, lastName: string, sourcedId: string, override?: Override) => Pick<UserRow, "username" | "email">;
 
 export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSchedule[], options: GenerationOptions, ids: IdAllocator,
-  path: string, address: UserAddress): AuthoredFileSet {
+  path: string, address: UserAddress, families: Family[]): AuthoredFileSet {
   const prefixes = { ...defaultPrefixes, ...plan.idPrefixes };
   const { mode = "bulk" } = options;
   const { seed, calendar: { year: schoolYear, terms } } = plan;
@@ -76,6 +80,17 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
   const dateLastModified = mode === "bulk" ? undefined : now;
 
   const faker = new Faker({ locale: [en], seed });
+
+  // Keep names independent of school naming and the number of family contacts.
+  const streams = { studentNames: 10, staffNames: 11, parentNames: 12, grouping: 13, surnames: 14, composition: 20, overlap: 21, staff: 22 };
+  function nameStream(stream: number) {
+    const source = new Faker({ locale: [en] });
+    source.seed([seed, stream]);
+    return source;
+  }
+  const studentNames = nameStream(streams.studentNames);
+  const staffNames = nameStream(streams.staffNames);
+  const parentNames = nameStream(streams.parentNames);
 
   function allocate(kind: IdKind, fallback: string, schoolIndex?: number) {
     const school = schoolIndex === undefined ? undefined : plan.schools[schoolIndex];
@@ -144,6 +159,12 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     });
   }
 
+  // Reserve output positions for the legacy parent-first CSV ordering, but
+  // let students and staff claim shared ID sequences and address suffixes first.
+  const addParents: (() => void)[] = [];
+  const reservedNames = new Set<string>();
+  const pendingAddresses: (() => void)[] = [];
+  let nextRow = 0;
   let studentOrdinal = 0;
   let parentOrdinal = 0;
   let teacherOrdinal = 0;
@@ -162,13 +183,16 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     const parents = indexed(overrides?.parents);
     const teachers = indexed(overrides?.teachers);
     const admins = indexed(overrides?.admins);
-    function add(id: string, role: RoleRow["role"], override?: Override, agentSourcedIds: string[] = [], grade = "") {
-      const user = createUser(faker, {
+    function add(id: string, role: RoleRow["role"], override?: Override, agentSourcedIds: string[] = [], grade = "", row = nextRow++) {
+      const names = role === "student" ? studentNames : role === "parent" ? parentNames : staffNames;
+      if (role !== "student" || override?.familyName) reservedNames.add(id);
+      const user = createUser(names, {
+        pendingAddresses: role === "student" && plan.families?.mode === "realistic" ? pendingAddresses : undefined,
         id, schoolIndex, role, address, orgId: school.sourcedId,
         status, dateLastModified, grade: override?.grade ?? grade, agentSourcedIds, override
       });
-      users.push(user);
-      roles.push(createRole(id, role, school.sourcedId, status, dateLastModified, roleId));
+      users[row] = user;
+      roles[row] = createRole(id, role, school.sourcedId, status, dateLastModified, roleId);
       return user;
     }
     let parentIndex = 0;
@@ -177,12 +201,18 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       const override = students.get(i);
       const id = override?.sourcedId ?? allocate("student", `${prefixes.student}-${studentOrdinal}`, schoolIndex);
       const links: string[] = [];
-      for (let j = 0; j < counts.parentsPerStudent; j++) {
-        parentOrdinal++;
-        const parent = parents.get(parentIndex++);
-        const parentId = parent?.sourcedId ?? allocate("parent", `${prefixes.parent}-${parentOrdinal}`, schoolIndex);
-        links.push(parentId);
-        add(parentId, "parent", parent, [id]);
+      if (plan.families?.mode === "fixed" && counts.parentsPerStudent) {
+        const start = nextRow;
+        nextRow += counts.parentsPerStudent;
+        addParents.push(() => {
+          for (let j = 0; j < counts.parentsPerStudent; j++) {
+            parentOrdinal++;
+            const parent = parents.get(parentIndex++);
+            const parentId = parent?.sourcedId ?? allocate("parent", `${prefixes.parent}-${parentOrdinal}`, schoolIndex);
+            links.push(parentId);
+            add(parentId, "parent", parent, [id], "", start + j);
+          }
+        });
       }
       school.students.push(add(id, "student", override, links, grades[i % grades.length] ?? "09"));
     }
@@ -279,6 +309,77 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     }
   }
 
+  for (const populate of addParents) populate();
+
+  if (plan.families?.mode === "realistic") {
+    const positions = schools.flatMap((school, schoolIndex) => school.students.map(user => ({
+      studentId: user.sourcedId, schoolIndex, grade: user.grades![0]!
+    })));
+    const people = new Map(users.map(user => [user.sourcedId, user]));
+    function allocateAdult(schoolIndex: number, override?: Override) {
+      const id = override?.sourcedId ?? allocate("parent", `${prefixes.parent}-${++parentOrdinal}`, schoolIndex);
+      const user = createUser(parentNames, { pendingAddresses, override,
+        id, schoolIndex, role: "parent", address, orgId: schools[schoolIndex]!.sourcedId,
+        status, dateLastModified, grade: "", agentSourcedIds: []
+      });
+      if (override?.familyName) reservedNames.add(id);
+      users.push(user);
+      people.set(id, user);
+      return id;
+    }
+    const surnameSource = nameStream(streams.surnames);
+    const assigned = new Set<string>();
+    const staff = roles.filter(row => row.role === "teacher" || row.role === "siteAdministrator");
+    const primary = new Set(staff
+      .map(row => JSON.stringify([row.userSourcedId, row.orgSourcedId])));
+    const schoolByStudent = new Map(positions.map(student => [student.studentId, student.schoolIndex]));
+    const districtFamilies = explicitFamilies(plan.families);
+    const reserved = new Set(districtFamilies.flatMap(family => family.studentIds));
+    const familyIds = new Set(districtFamilies.map(family => family.id));
+    for (const fixture of plan.families.explicit ?? []) {
+      for (const adult of fixture.adults) {
+        if ("ref" in adult) continue;
+        const child = fixture.relationships.find(link => link.adultId === adult.sourcedId)?.studentId;
+        allocateAdult(child ? schoolByStudent.get(child)! : fixture.students[0]!.schoolIndex, { ...adult, index: 0 });
+      }
+    }
+    // Sample once per staff member. Reserved contacts keep only their explicit links.
+    const reservedAdults = new Set(districtFamilies.flatMap(family => family.adultIds));
+    const sample = nameStream(streams.staff);
+    const candidates = sample.helpers.shuffle(staff.map(row => row.userSourcedId)
+      .filter(id => !reservedAdults.has(id) && sample.datatype.boolean(plan.families!.staffParents ?? familyDefaults.staffParents)));
+    const composeFamily = familyComposer(allocateAdult, plan.families, nameStream(streams.composition), nameStream(streams.overlap), candidates);
+    const remaining = positions.filter(position => !reserved.has(position.studentId));
+    let ordinal = 0;
+    for (const { group, deviations } of groupStudents(remaining, plan.families, nameStream(streams.grouping))) {
+      do { ordinal++; } while (familyIds.has(`family-${ordinal}`));
+      const family = composeFamily(`family-${ordinal}`, group);
+      if (deviations.length) family.deviations = [...family.deviations ?? [], ...deviations];
+      districtFamilies.push(family);
+    }
+    for (const family of districtFamilies) {
+      assignSurnames(family, people, reservedNames, plan.families, surnameSource);
+      families.push(family);
+      for (const { studentId, adultId, role } of family.relationships) {
+        people.get(studentId)!.agentSourcedIds!.push(adultId);
+        people.get(adultId)!.agentSourcedIds!.push(studentId);
+        const schoolIndex = schoolByStudent.get(studentId)!;
+        const orgId = schools[schoolIndex]!.sourcedId;
+        const key = assignmentKey({ adultId, school: orgId, role: role! });
+        if (assigned.has(key)) continue;
+        assigned.add(key);
+        const assignment = JSON.stringify([adultId, orgId]);
+        const row = createRole(adultId, role!, orgId, status, dateLastModified,
+          () => allocate("role", `${prefixes.role}-${adultId}-${orgId}-${role}`, schoolIndex));
+        if (primary.has(assignment)) row.roleType = "secondary";
+        primary.add(assignment);
+        roles.push(row);
+      }
+    }
+  }
+
+  for (const resolve of pendingAddresses) resolve();
+
   // Select only after generation so partial Deltas keep the full roster's IDs.
   const files: AuthoredFileSet["files"] = {
     "academicSessions.csv": { mode, rows: academicSessions },
@@ -289,16 +390,11 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     "roles.csv": { mode, rows: roles },
     "enrollments.csv": { mode, rows: enrollments }
   };
-  const selected = options.files?.map((file) => {
-    const name = file.endsWith(".csv") ? file : `${file}.csv`;
-    if (!Object.hasOwn(files, name)) throw new Error(`Unsupported OneRoster generated file: ${file}`);
-    return name;
-  });
   return {
     manifest: { "source.systemName": plan.systemName, "source.systemCode": plan.systemCode },
     files: Object.fromEntries(
       Object.entries(files).filter(
-        ([name, file]) => file.rows.length && (!selected || selected.includes(name))
+        ([, file]) => file.rows.length
       )
     )
   };
@@ -322,6 +418,7 @@ export function createUser(faker: Faker, input: {
   override?: Override;
   role: string;
   address: UserAddress;
+  pendingAddresses?: (() => void)[];
   id: string;
   orgId: string;
   status: RowStatus;
@@ -334,22 +431,25 @@ export function createUser(faker: Faker, input: {
   const last = faker.person.lastName();
   const givenName = input.override?.givenName ?? first;
   const familyName = input.override?.familyName ?? last;
-  const address = input.address(input.schoolIndex, input.role, givenName, familyName, input.id, input.override);
-  return {
+  const user: UserRow = {
     sourcedId: input.id,
     status: input.status,
     dateLastModified: input.dateLastModified,
     enabledUser: true,
     primaryOrgSourcedId: input.orgId,
-    username: address.username,
+    username: "",
     userIds: [],
     givenName,
     familyName,
     identifier: input.id,
-    email: address.email,
     agentSourcedIds: input.agentSourcedIds,
     grades: input.grade ? [input.grade] : []
   };
+  const resolve = () => Object.assign(user, input.address(input.schoolIndex, input.role,
+    user.givenName, user.familyName, input.id, input.override));
+  if (input.pendingAddresses) input.pendingAddresses.push(resolve);
+  else resolve();
+  return user;
 }
 
 export function createRole(

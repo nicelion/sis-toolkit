@@ -1,3 +1,4 @@
+import { importFamilies } from "./family-exchange.js";
 import { createOneRoster, type AuthoredFileSet, type ParsedFileSet } from "@nicelion/oneroster";
 import { generationSettings, invalidConfig, resolveConfig, type GenerationSettings, type Result } from "./config.js";
 import { identitySpaces, type IdReservations } from "./identity.js";
@@ -43,13 +44,14 @@ export function importBaseline(
       return failure("district_scope", "files.orgs.csv", "Every school must belong to the district.");
     }
   }
-  const { schools: overrides, ...options } = parsed.data;
+  const { schools: overrides, families: preferences, ...options } = parsed.data;
   const schoolIds = new Set(schools.map(school => school.sourcedId));
   for (const id of Object.keys(overrides ?? {})) {
     if (!schoolIds.has(id)) return failure("unknown_school", "settings.schools." + id, "Choose an imported school ID.");
   }
   const config = {
     ...options,
+    families: preferences && { mode: "realistic" as const, ...preferences },
     district: { ...options.district, sourcedId: district.sourcedId, name: district.name },
     schools: schools.map(({ sourcedId, name }) => ({ ...overrides?.[sourcedId], sourcedId, name }))
   };
@@ -69,7 +71,10 @@ export function importBaseline(
       if (ids) reservations[file] = [...new Set([...(reservations[file] ?? []), ...ids])];
     }
   }
+  const families = importFamilies(roster, preferences?.relationshipRoles);
+  if (!families) return failure("invalid_family_metadata", "files.users.csv", "Supply valid family memberships and labels for linked adults.");
   const data = sealSnapshot({
+    families: families.length ? families : undefined,
     roster, config, settings: resolved.data, reservations, incompleteIdHistory: history === undefined ? true : undefined,
     revision: 0, parentId: null, ancestors: []
   });

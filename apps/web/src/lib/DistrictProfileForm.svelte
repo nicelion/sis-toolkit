@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
+	import FamilyPreferences from './FamilyPreferences.svelte';
 	import IdFormat from './IdFormat.svelte';
 	import EmailTemplates from './EmailTemplates.svelte';
 	import {
@@ -31,6 +32,7 @@
 	let preview = $derived(
 		previewClasses(schools, Number(seed), initial.calendar, initial.classTerms)
 	);
+	let familyMode = $state(untrack(() => initial.familyMode ?? 'fixed'));
 	let saving = $state(false);
 </script>
 
@@ -80,7 +82,18 @@
 				District abbreviation <span class="font-normal text-slate-600">(optional)</span>
 				<input class="form-input" name="abbreviation" bind:value={districtAbbreviation} />
 			</label>
+			<label class="block text-sm font-medium">
+				Family contacts
+				<select class="form-input" name="familyMode" bind:value={familyMode}>
+					<option value="realistic">Realistic families</option>
+					<option value="fixed">Fixed parents per student</option>
+					<option value="none">No contacts</option>
+				</select>
+			</label>
 		</div>
+		{#if familyMode === 'realistic'}
+			<FamilyPreferences initial={initial.familyOptions} />
+		{/if}
 	</section>
 
 	<section
@@ -226,6 +239,19 @@
 						Remove
 					</button>
 				</div>
+				<details class="mt-3">
+					<summary class="cursor-pointer text-sm font-medium">School overrides</summary>
+					<label class="block text-sm">
+						People and assignments (JSON)
+						<textarea
+							class="form-input font-mono text-xs"
+							name="school.{index}.overrides"
+							rows="3"
+							value={school.overrides ? JSON.stringify(school.overrides, null, 2) : ''}
+							placeholder={'{"teachers":[{"index":0,"sourcedId":"sarah","givenName":"Sarah"}]}'}
+						></textarea>
+					</label>
+				</details>
 				<fieldset class="mt-4">
 					<legend class="text-sm font-semibold">Grade Levels</legend>
 					<p class="mt-1 text-sm text-slate-600">
@@ -252,7 +278,10 @@
 				<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 					{#each countKeys as key (key)}
 						{@const readOnly = isCoursePlanCount(key)}
-						<label class="block text-sm font-medium">
+						<label
+							class="block text-sm font-medium"
+							class:hidden={key === 'parentsPerStudent' && familyMode !== 'fixed'}
+						>
 							{rosterCounts[key].label}
 							<input
 								class="form-input tabular-nums read-only:bg-slate-100"

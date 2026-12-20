@@ -93,3 +93,16 @@ it("keeps inherited role templates when a school omits an optional value", () =>
   if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
   expect(result.data.files["users.csv"]!.rows.some(user => user.email === "student@example.test")).toBe(true);
 });
+
+it("reserves explicit parent addresses before suffixing generated student addresses", () => {
+  const settings = { schools: [{
+    counts, usernames: { student: "lee" }, emails: { student: "lee@example.edu" },
+    overrides: { parents: [{ index: 0, username: "Lee", email: "Lee@example.edu" }] }
+  }] };
+  const result = generateFileSet(settings);
+  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
+  expect(result.data.files["users.csv"]!.rows.slice(0, 2)).toMatchObject([
+    { username: "Lee", email: "Lee@example.edu" },
+    { username: "lee2", email: "lee2@example.edu" }
+  ]);
+});

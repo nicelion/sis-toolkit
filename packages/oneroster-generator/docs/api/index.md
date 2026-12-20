@@ -25,6 +25,7 @@ sidebar_position: 10
 | [District](interfaces/District.md) | An independent in-memory branch of one district. |
 | [DistrictDeparture](interfaces/DistrictDeparture.md) | End all active assignments and disable access for selected people. |
 | [EmailChange](interfaces/EmailChange.md) | Edit just the email address, leaving the login intact. |
+| [FamilyReport](interfaces/FamilyReport.md) | Population observed at a revision compared with its generation preferences. |
 | [GenerationOptions](interfaces/GenerationOptions.md) | Optional output controls independent of generation settings. |
 | [GeneratorDiagnostic](interfaces/GeneratorDiagnostic.md) | A configuration or roster diagnostic. |
 | [GradeAdvancement](interfaces/GradeAdvancement.md) | Advance selected active students by one grade. |
@@ -62,12 +63,18 @@ sidebar_position: 10
 
 | Type Alias | Description |
 | ------ | ------ |
+| [CreatedRecords](type-aliases/CreatedRecords.md) | Updated roster and all IDs reserved after creation. |
 | [CreationOperation](type-aliases/CreationOperation.md) | Serializable request for new people and their assignments. |
 | [DistrictConfig](type-aliases/DistrictConfig.md) | Seed, district identity, defaults, and either a school list or count. |
 | [EntityFields](type-aliases/EntityFields.md) | Authored fields for one bulk row. Supply references from the current roster. Omit sourcedId for allocation. |
 | [EntityKind](type-aliases/EntityKind.md) | Entity kinds created from individual CSV fields. Use arrivals for users and linked roles. |
 | [EntityOperation](type-aliases/EntityOperation.md) | Serializable request to add one record. |
+| [ExplicitFamily](type-aliases/ExplicitFamily.md) | Reserved family members and links. School positions use zero-based indexes. |
 | [ExportViolation](type-aliases/ExportViolation.md) | Target the original row by exact filename and ID. A duplicate appends a copy of the row. |
+| [Family](type-aliases/Family.md) | A district family. Student membership identifies the primary family. |
+| [FamilyChange](type-aliases/FamilyChange.md) | Edit a family using existing user IDs. Use `set-family-link` to add or update one adult's relationship to one active student. Supply relationship and guardian and, for an unassigned student, a new or existing familyId. Supply a role override for an unmapped custom label. To replace a guardian, combine `remove-family-link` and `set-family-link` in one scenario. Removing a link leaves adult membership intact. `link-sibling` moves studentId to siblingId's primary family with their own contacts. `change-surname` sets familyName without regenerating credentials. |
+| [FamilyRelationship](type-aliases/FamilyRelationship.md) | One explicit student–adult link, independent of family membership. |
+| [FamilySettings](type-aliases/FamilySettings.md) | How a district generates family contacts. |
 | [FileSetConfig](type-aliases/FileSetConfig.md) | A single district recipe or ordered recipes sharing an exchange. |
 | [GeneratedDataFile](type-aliases/GeneratedDataFile.md) | Selector for one of the seven files produced by the synthetic roster generator. |
 | [GenerationSettings](type-aliases/GenerationSettings.md) | Future generation conventions, with school overrides keyed by saved sourced ID. |
@@ -115,10 +122,12 @@ sidebar_position: 10
 | [createSchool](functions/createSchool.md) | Build a school organization. |
 | [createSchoolYear](functions/createSchoolYear.md) | Build a school year. |
 | [createTerm](functions/createTerm.md) | Build a term under an existing school year. |
+| [familyReport](functions/familyReport.md) | Current students and their distinct contacts, grouped only by known primary membership. |
 | [generateBaseline](functions/generateBaseline.md) | Generate and retain one complete district, ready for storage or independent sessions. |
 | [generateBulkOmission](functions/generateBulkOmission.md) | Omit one user from a detached bulk export. The caller verifies prior publication. |
 | [generateDelta](functions/generateDelta.md) | Build a detached exchange of net changes since the receiver's saved revision. |
 | [generateFileSet](functions/generateFileSet.md) | Generate and validate one or more synthetic districts as a single exchange. |
+| [generateFileSetWithFamilyReports](functions/generateFileSetWithFamilyReports.md) | Report each district before selecting files, in input order, from the same generation pass. |
 | [generateParents](functions/generateParents.md) | Build a request to link each new parent to the listed students. |
 | [generateStaff](functions/generateStaff.md) | Build an arrival with a specific staff role. |
 | [generateStudents](functions/generateStudents.md) | Build a student arrival. Overrides use zero-based positions in this request. |
@@ -128,6 +137,7 @@ sidebar_position: 10
 | [previewEmail](functions/previewEmail.md) | Render an email with the same normalization and primary role as generation. |
 | [previewUsername](functions/previewUsername.md) | Render a username with the same settings and reservations as generation. |
 | [resolveConfig](functions/resolveConfig.md) | Preview effective generation settings without generating any roster records. |
+| [resolveFamilyRole](functions/resolveFamilyRole.md) | Resolve a link before projection. Unmapped custom labels need an explicit role. |
 | [restoreRevision](functions/restoreRevision.md) | Recover an existing bulk revision without rerunning its creation recipe. Supply organization IDs in the config. Use importBaseline for external CSV. Missing rows stay reserved but do not constitute proof of explicit deletion. |
 | [runSimulation](functions/runSimulation.md) | Replay a portable simulation without mutating any saved revision. |
 | [selectUsers](functions/selectUsers.md) | Inspect a group on a complete bulk roster without modifying the records. |

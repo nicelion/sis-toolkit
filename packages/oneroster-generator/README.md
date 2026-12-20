@@ -233,7 +233,7 @@ Set `idFormats` for district, school, schoolYear, term, student, parent, teacher
 - `{"kind":"template","template":"{districtAbbreviation}-{schoolAbbreviation}-{year}-{sequence}"}` produces `LD-N-2026-1` in the example. Templates take the same numeric options, require `{sequence}` and preserve literal text. Supply abbreviations for tokens you use. Unknown tokens fail configuration and unavailable values return `missing_id_variable`.
 - `{"kind":"uuid"}` derives a UUIDv8 from the first 16 bytes of SHA-256 over UTF-8 compact JSON `["oneroster-id-v1",42,"student",1]` (version tag, seed, kind, one-based candidate). Set the version nibble to 8 and the variant bits to 10 binary. The first student for seed 42 is `391aee9f-3100-8374-90d9-6102e4c41f36`. Seed 7 gives `8459ddf3-d60c-831b-b2f2-a0ac7810b243`.
 
-Fixed district and school `sourcedId` strings reserve their values first. Duplicates fail with `conflicting_input`. Generated candidates skip reserved values within their CSV file across all districts before file selection. All user roles share one space. The generator allocates each student before their parents even though the parent rows appear first. Repeating a request starts with independent reservations.
+Fixed district and school `sourcedId` strings reserve their values first. Duplicates fail with `conflicting_input`. Generated candidates skip reserved values within their CSV file across all districts before file selection. All user roles share one space. Within each district the generator allocates students and staff before fixed parents, even though parent rows appear first. Changing the fixed parent count leaves student and staff names, IDs and schedules stable. Explicit usernames and emails take priority over generated values. Repeating a request starts with independent reservations.
 
 ## Assign teachers to sections
 
@@ -565,3 +565,46 @@ console.log(result.data.steps[0]?.resolvedOperations, result.data.final.roster);
 Pass the result of `JSON.parse` directly to `runSimulation` for a downloaded document. To branch from a saved revision, supply `start: { kind: "snapshot", snapshot: result.data.final }`. The snapshot includes effective settings, records and reserved IDs. Each step accepts a scenario, including settings changes, and optional per-file counts for `added`, `updated`, `removed` and `unchanged`. Only supplied counts are checked. An optional `expectRevisionId` checks the full snapshot digest. For group operations, include `users.resolvedIds` from the preview alongside the criteria to verify the exact ordered selection. The harness records both checks automatically.
 
 An invalid step returns diagnostics without partial state. A valid run exposes all previews and any assertion mismatches. Observations from the receiver stay in the harness. Retrieve saved ZIPs separately for byte-identical delivery.
+
+## Exchange family details
+
+Standard exports carry agent links and school roles. To include either toolkit extension in `users.csv`, enable its flag in the district configuration.
+
+```ts
+const district = createDistrict({
+  families: { mode: "realistic", metadata: { relationships: true, ids: true } }
+});
+```
+
+- `relationships` adds `metadata.familyRelationships` to students. The JSON object maps linked adult IDs to known labels, for example `{"parent-1":"mother"}`.
+- `ids` adds `metadata.familyIds` to family members. The JSON array holds one primary family ID for a student and can hold several IDs for an adult.
+
+`importBaseline` preserves links and supplied metadata. It groups users only by explicit family IDs. Labels without memberships remain on the student row. A single school responsibility or a matching role and unambiguous label can identify a link’s role. Composition and guardianship remain unknown. Resolve ambiguous roles with `set-family-link` before changing attendance, removing the link or using that student as the template for an arrival. Save the snapshot to retain precise details.
+
+For a student without membership, supply a new or existing `familyId` on `set-family-link`, or use `link-sibling` to join a known sibling’s family. Neither operation copies other children’s links. Family preferences can also be supplied to `importBaseline` or patched with a dated `settings` operation. Explicit reservations apply only during baseline generation.
+
+## Enroll siblings
+
+In realistic mode, `generateStudents` makes a seeded choice for each arrival. Set
+`families.existingFamilyProbability` between 0 and 1 to change the default 20%
+chance of joining a family with one to seven students. If none qualify, the
+student starts a new family. Supply a strategy to control that choice.
+
+```ts
+const sibling = generateStudents({
+  school: "west", count: 1,
+  family: { strategy: "existing", familyId: "family-1" }
+});
+
+const proposal = district.preview({
+  effectiveDate: "2025-10-01",
+  modifiedAt: "2025-10-01T12:00:00.000Z",
+  operations: [sibling]
+});
+```
+
+Choose `{ strategy: "new" }` to start a separate family for each student or
+`{ strategy: "automatic" }` for the default. An existing family supplies the
+first sibling's surname and individual links with known roles. A surname
+override takes precedence. An explicit `parentsPerStudent` count creates
+a separate family and cannot be combined with a strategy.

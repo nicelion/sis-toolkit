@@ -1,3 +1,4 @@
+import { familyReport } from '@nicelion/oneroster-generator';
 import { createHash } from 'node:crypto';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
@@ -48,6 +49,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 	return {
 		id: params.id,
 		districtName: district.name,
+		familyReport: snapshot && familyReport(snapshot.snapshot),
 		historicalSettingsUnknown: snapshot?.historicalSettingsUnknown,
 		revisions,
 		latest,

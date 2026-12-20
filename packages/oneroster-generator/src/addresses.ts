@@ -75,10 +75,15 @@ function render(input: AddressInput): Result<string> {
 
 export class AddressRegistry {
   private readonly used: Set<string>;
+  private readonly explicit = new Set<string>();
   private readonly next = new Map<string, number>();
 
   constructor(private kind: "username" | "email", existing: readonly string[] = []) {
     this.used = new Set(existing.map(value => value.toLowerCase()));
+  }
+
+  reserveOverride(value: string) {
+    this.explicit.add(value.toLowerCase());
   }
 
   allocate(input: AddressInput): Result<string> {
@@ -92,7 +97,9 @@ export class AddressRegistry {
         severity: "error", code: "invalid_value", message: `Invalid ${this.kind}.`
       }] };
     }
-    if (input.collisionPolicy !== "allow" && this.used.has(key)) {
+    const taken = (value: string) => this.used.has(value) ||
+      (input.override === undefined && this.explicit.has(value));
+    if (input.collisionPolicy !== "allow" && taken(key)) {
       if (input.override !== undefined || input.collisionPolicy === "reject") {
         return { valid: false, diagnostics: [{
           severity: "error", code: this.kind + "_collision", message: `Duplicate ${this.kind}.`
@@ -101,7 +108,7 @@ export class AddressRegistry {
       let suffix = this.next.get(key) ?? 2;
       do {
         data = data.slice(0, at) + suffix++ + rendered.data.slice(at);
-      } while (this.used.has(data.toLowerCase()));
+      } while (taken(data.toLowerCase()));
       this.next.set(key, suffix);
     }
     this.used.add(data.toLowerCase());

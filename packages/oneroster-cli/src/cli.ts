@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createOneRoster, type Diagnostic, type Mode } from "@nicelion/oneroster";
 import {
   runSimulation,
-  generateFileSet,
+  generateFileSet, generateFileSetWithFamilyReports,
   type FileSetConfig,
   type DistrictConfig,
   type GeneratedDataFile
@@ -99,7 +99,12 @@ async function runGenerate(parsed: ParsedArgs): Promise<number> {
 
   const configPath = stringFlag(parsed, "config");
   const config = configPath ? JSON.parse(await readFile(configPath, "utf8")) : {};
-  const generated = generateFileSet(withFlags(config, parsed.flags), {
+  const report = stringFlag(parsed, "family-report");
+  if ("family-report" in parsed.flags && !report) throw Error("--family-report requires a path");
+  if (report && [out, configPath].some(path => path && resolve(path) === resolve(report)))
+    throw Error("Choose a separate path for --family-report.");
+  const generate = report ? generateFileSetWithFamilyReports : generateFileSet;
+  const generated = generate(withFlags(config, parsed.flags), {
     mode: stringFlag(parsed, "mode") as Mode | undefined,
     files: listFlag(parsed.flags, "files")
   });
@@ -107,12 +112,17 @@ async function runGenerate(parsed: ParsedArgs): Promise<number> {
     for (const d of generated.diagnostics) console.error(`${d.severity} [${d.code}] ${d.path ?? ""}: ${d.message}`);
     return 1;
   }
-  const result = oneRoster.write(generated.data, "zip");
+  const data = generated.data;
+  const result = oneRoster.write("roster" in data ? data.roster : data, "zip");
   printDiagnostics(result.diagnostics);
   if (!result.valid) return 1;
 
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, result.data);
+  if (report && "reports" in data) {
+    await mkdir(dirname(report), { recursive: true });
+    await writeFile(report, JSON.stringify(data.reports, null, 2) + "\n");
+  }
   console.log(`Wrote ${out}`);
   return 0;
 }
@@ -121,6 +131,17 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   const seed = numberFlag(flags, "seed");
   const schoolCount = numberFlag(flags, "schools-per-district");
   const districtCount = numberFlag(flags, "districts");
+  const familyMode = flags["family-mode"];
+  if (familyMode !== undefined && familyMode !== "fixed" && familyMode !== "realistic" && familyMode !== "none") {
+    throw Error("--family-mode requires realistic, fixed or none");
+  }
+  const preset = flags["family-preset"];
+  if (preset !== undefined) {
+    if (preset !== "complex" && preset !== "realistic" && preset !== "minimal")
+      throw Error("--family-preset requires realistic, complex or minimal");
+    if ((familyMode !== undefined && familyMode !== "realistic") || "parents-per-student" in flags)
+      throw Error("--family-preset requires realistic mode without --parents-per-student");
+  }
   const classSizePolicy = flags["class-size-policy"];
   const scheduleConflictPolicy = flags["schedule-conflict-policy"];
   const periodsPerDay = numberFlag(flags, "periods-per-day");
@@ -143,6 +164,11 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   function apply(district: DistrictConfig): DistrictConfig {
     if (!district || typeof district !== "object" || Array.isArray(district)) return district;
     const next = { ...district };
+    if (preset === "minimal" || preset === "complex" || preset === "realistic")
+      next.families = { ...district.families, mode: "realistic", preset };
+    else if (familyMode === "fixed" || familyMode === "realistic" || familyMode === "none")
+      next.families = { ...district.families, mode: familyMode };
+    else if (counts.parentsPerStudent !== undefined) next.families = { mode: "fixed" };
     if (seed !== undefined) next.seed = seed;
     if (schoolCount !== undefined) next.schoolCount = schoolCount;
     const settings = Object.fromEntries(Object.entries({
@@ -254,6 +280,7 @@ function printUsage() {
   oneroster replay <simulation.json> [--out ./final.zip]
 
 Common generate flags:
+  --family-report <path>   Save JSON settings and population comparisons by district
   --mode bulk|delta
   --files users,enrollments
   --seed 42
@@ -266,7 +293,9 @@ Common generate flags:
   --max-classes-per-teacher <positive integer>
   --teacher-capacity-policy error|overload|add-teachers|skip
   --admins-per-school 2
-  --parents-per-student 2
+  --family-mode realistic|fixed|none
+  --family-preset realistic|complex|minimal (selects realistic mode)
+  --parents-per-student 2 (selects fixed mode)
   --courses-per-school 6
   --classes-per-school 12
   --max-class-size <positive integer>

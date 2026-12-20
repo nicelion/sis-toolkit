@@ -1,3 +1,5 @@
+export { resolveFamilyRole } from "./families.js";
+export type { Family, ExplicitFamily, FamilySettings, FamilyRelationship } from "./families.js";
 export { restoreRevision, type SavedTransition } from "./restore.js";
 export { compareRosters } from "./changes.js";
 export type { GeneratedDataFile } from "./engine.js";
@@ -11,7 +13,7 @@ export * from "./invalid-export.js";
 export { previewEmail, previewUsername, type AddressInput } from "./addresses.js";
 export type { IdKind, IdFormats, IdReservations } from "./identity.js";
 export {
-  enrollmentRoles, createRecords, generateStudents, generateParents, generateStaff, type CreationContext,
+  enrollmentRoles, createRecords, generateStudents, generateParents, generateStaff, type CreationContext, type CreatedRecords,
   type PersonOverride, type StudentOverride, type ArrivalInput, type StudentInput, type ParentInput, type StaffInput, type CreationOperation, type StudentArrival, type ParentArrival, type StaffArrival
 } from "./creation.js";
 export type { ResolvedCourse } from "./courses.js";
@@ -38,3 +40,6 @@ export * from "./simulation.js";
 export { generateBulkOmission, type BulkOmissionExport } from "./omission.js";
 export { activeOn, activeEnrollment, classTerms, classTermEndOn } from "./assignments.js";
 export { nextGrades } from "./progression.js";
+export { familyReport, type FamilyReport } from "./family-report.js";
+export { generateFileSetWithFamilyReports } from "./generate.js";
+export type { FamilyChange } from "./family-changes.js";

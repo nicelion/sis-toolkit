@@ -25,10 +25,10 @@ it("shares sequences within each file across roles and districts, preserving lat
   if (!parsed.valid) throw Error(JSON.stringify(parsed.diagnostics));
   const files = parsed.data.files;
   expect(files["orgs.csv"]?.rows.map(row => row.sourcedId)).toEqual(["002", "003", "001", "004"]);
-  expect(files["users.csv"]?.rows.map(row => row.sourcedId)).toEqual(["002", "001", "003", "004", "006", "005", "007", "008"]);
+  expect(files["users.csv"]?.rows.map(row => row.sourcedId)).toEqual(["004", "001", "002", "003", "008", "005", "006", "007"]);
   expect(files["classes.csv"]?.rows[1]).toMatchObject({ sourcedId: "002", courseSourcedId: "002", termSourcedIds: ["004"] });
   expect(files["enrollments.csv"]?.rows[3]).toMatchObject({ sourcedId: "004", userSourcedId: "005" });
-  expect(files["roles.csv"]?.rows[7]).toMatchObject({ sourcedId: "008", userSourcedId: "008" });
+  expect(files["roles.csv"]?.rows[7]).toMatchObject({ sourcedId: "007", userSourcedId: "007" });
 });
 
 it("expands inherited templates and school overrides before filtering files", () => {
@@ -77,4 +77,21 @@ it("diagnoses ambiguous formats, unsupported templates, missing tokens and exhau
   expect(generateFileSet({ districts: [fixed, fixed] })).toMatchObject({
     valid: false, diagnostics: [{ code: "conflicting_input", path: "districts[1].district.sourcedId" }]
   });
+});
+
+it("allocates shared sequences and address suffixes to students and staff before fixed parents", () => {
+  function people(parentsPerStudent: number) {
+    const usernames = { student: "shared", teacher: "shared", admin: "shared", parent: "shared" };
+    const result = generateFileSet({
+      idFormats: district.idFormats, schoolCount: 2,
+      defaults: { counts: { ...counts, parentsPerStudent }, usernames }
+    });
+    if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
+    const files = result.data.files;
+    const parents = new Set(files["roles.csv"]!.rows
+      .filter(row => row.role === "parent").map(row => row.userSourcedId));
+    return files["users.csv"]!.rows.filter(user => !parents.has(user.sourcedId))
+      .map(({ sourcedId, username }) => ({ sourcedId, username }));
+  }
+  expect(people(2)).toEqual(people(0));
 });

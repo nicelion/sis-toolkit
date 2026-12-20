@@ -128,6 +128,111 @@ const arrivals = unwrap(applyScenario(after, {
 
 The override applies to the first of five students. Generate missing values, create a dated role at West, and enroll only in requested classes. Return created IDs by operation in the preview. Reject conflicting references, out-of-range indexes and duplicate overrides. Caller-supplied values must survive validation unchanged or produce a diagnostic.
 
+### District family generation
+
+[ADR 0006](adr/0006-generate-families-across-the-district.md) describes the planned family model. Keep the configured student population and grade placements fixed. Support explicitly requested family compositions for test coverage alongside seeded generation. The following configurable weights are synthetic starting values, not demographic estimates or exact quotas.
+
+| Enrolled students per family | 1 | 2 | 3 | 4 | 5+ |
+| --- | --- | --- | --- | --- | --- |
+| Weight (%) | 50 | 32 | 13 | 4 | 1 |
+
+| Sibling grade gap | 0 | 1 | 2 | 3 | 4 | 5–6 | 7+ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Weight (%) | 3 | 15 | 30 | 25 | 15 | 8 | 4 |
+
+Prefer the same school when both grades are available there. Allow siblings in the same grade and across schools. A single enrolled student can have siblings outside the district roster.
+
+| Family composition | Weight (%) |
+| --- | --- |
+| Two shared parents | 45 |
+| Single parent | 20 |
+| Separated parents | 12 |
+| Blended family | 12 |
+| Parents and extended family | 6 |
+| Grandparent-led family | 3 |
+| Other guardians | 2 |
+
+Vary relationships within each composition. Allow same-sex parents, adoptive parents and guardians. Favor shared surnames among siblings with shared parents, allow different or hyphenated surnames and preserve explicit overrides. Never infer a relationship from a surname.
+
+| Configurable preference or limit | Default |
+| --- | --- |
+| Students without adult contacts | 1% |
+| Same school when eligible | 95% |
+| Eligible staff who are parents | 15% |
+| Adult contacts in multiple families | 3% |
+| Automatic arrivals joining existing families | 20% |
+| Full siblings sharing a surname | 95% |
+| Students with hyphenated surnames | 3% |
+| Maximum children per automatically generated family | 8 |
+| Maximum adults per automatically generated family | 6 |
+
+Choose among feasible options by redistributing weights and report deviations. Preserve school and grade totals even when preferred sibling gaps are impossible. Explicit families may exceed automatic size limits. Reject impossible explicit requests with diagnostics.
+
+### Relationships and guardianship
+
+Track guardianship separately for each adult–student pair. Support mother, father, parent, stepmother, stepfather, stepparent, adoptive parent, foster parent, grandmother, grandfather, grandparent, aunt, uncle, adult sibling, legal guardian, other relative, other adult and unknown. Allow custom labels with standard role mappings and explicit role overrides.
+
+For example, a mother who is a guardian and a stepfather who is not a guardian both map to `parent`. A grandmother or uncle acting as guardian maps to `guardian`, as does a foster parent by default. A grandfather without guardianship maps to `relative`.
+
+Create one adult user across the district. Use reciprocal `agentSourcedIds` for individual student–adult links and share each applicable adult role across linked children at the same school. Keep precise relationships internally. By default export standard [OneRoster CSV fields](https://www.imsglobal.org/spec/oneroster/v1p2/bind/csv/). When enabled, append `metadata.familyRelationships` to `users.csv` with a JSON object on each student's row mapping adult IDs to relationship labels, for example `{"parent-101":"mother","parent-102":"stepfather"}`. This is a toolkit convention. Receivers can ignore it without losing the standard links.
+
+Family membership alone creates no agent links, relationship metadata entries or adult roles. A student with no contacts can still belong to the same primary family as a sibling with two contacts.
+
+For each adult and school, include every distinct role required by current relationships to students at that school. Multiple children requiring the same role share one active role assignment. Preserve an existing primary staff role and make all family roles secondary at that school. Only one role per user per school can be primary.
+
+### Generation order and reproducibility
+
+1. Generate district and schools, allocate student positions by school and grade, then generate staff identities.
+2. Reserve positions for explicitly requested families before grouping the remaining students. Count those positions toward school totals. Accept references to existing staff and explicit relationships per child. Reject impossible requests with diagnostics.
+3. Group remaining students across schools and select family compositions. Each student in realistic mode has one primary family. An adult may belong to several families. Never propagate links between those families just because they share an adult.
+4. Create adults or reuse staff, assign names and individual relationships, then resolve usernames, emails and school roles. Preserve staff IDs, names, usernames, emails and primary organizations. At the teaching school keep the teacher role primary and make the parent role secondary. At another school where the only role is parent, make it primary.
+5. Generate academic assignments and validate the complete roster.
+
+Use independent deterministic random streams for students, staff, grouping, composition, naming and academic assignments. Test two fresh baselines with the same seed and different family weights. Student IDs, given names, schools, grades, class assignments and staff identities must match. Surnames, addresses derived from those names and family links may differ. Saved snapshots remain unchanged.
+
+### Family settings and scenarios
+
+New districts default to `realistic` family generation. Preserve existing configurations through `fixed`, which creates the configured number of distinct adults per student using `parentsPerStudent`. The `none` mode generates no family members. Preserve saved snapshots and export bytes.
+
+Within `realistic` mode, select a preset as the starting settings. Expose the resolved values for inspection, apply caller overrides and honor explicit families with every preset.
+
+| Preset | Purpose |
+| --- | --- |
+| `realistic` | Use the default weights and preferences above |
+| `complex` | Increase blended and overlapping families, staff parents and cross-school siblings |
+| `minimal` | Use simple family structures for debugging |
+
+Persist each family's stable internal ID, composition and individual relationships with the snapshot. Optional family ID metadata must support multiple memberships for adults. Keep it out of standard exports by default.
+
+When importing a roster, preserve identities, supplied family metadata and existing agent links. Recognize shared adults without merging their families. Leave unknown relationship details and family assignments unspecified until explicitly supplied.
+
+- For arrivals, support a new family, a selected existing family or automatic selection with a configurable chance of joining an existing family. Respect existing names and relationships. Allow a returning adult to resume their role under the same identity.
+- Support dated changes to individual relationships, including adding a stepparent, removing a link to one child, replacing a guardian and linking a sibling. Support explicit surname changes. Preview the affected records and derive deltas from the resulting snapshots.
+- Reconcile adult roles using all linked students at each school. End an adult role only when the last student requiring it leaves or the relevant relationship ends. Reuse an active role at the destination. Graduation and departure retain historical relationships. Disable an adult after their last child leaves the district only if no other active responsibilities remain.
+- Allow staff to be parents with a low configurable probability. Include a deterministic integration case where a teacher has children at their own school and another school. Verify one user identity, both roles at the teaching school and a parent role at the other school. After the last child leaves, verify the teacher remains enabled with the same staff identity and active teaching assignment.
+
+### Integration example
+
+Use an explicit family fixture so this case runs for every seed. Sarah teaches at Lincoln. At Lincoln she is a parent to Emma and Ethan and a guardian to Noah. She is also a parent to Ava at Washington. A fifth child belongs to the family with no adult contacts.
+
+| Dated step | Expected result for Sarah |
+| --- | --- |
+| Baseline | One user with primary teacher, secondary parent and secondary guardian roles at Lincoln, plus one primary parent role at Washington |
+| Emma transfers to Washington | Ethan still requires the Lincoln parent role. Reuse the Washington role shared with Ava |
+| Ethan leaves the district | End only the Lincoln parent role. Noah still requires the guardian role |
+| Noah leaves the district | End the Lincoln guardian role. Retain both the teaching assignment and Washington parent role |
+| Emma and Ava leave the district | End the Washington parent role. Sarah remains enabled with her original staff identity |
+
+Check the full roster and each export through the library parser and validator. Verify that the fifth child never acquires an agent link through membership alone. Count Sarah once as an adult contact and count four student–adult relationships at baseline.
+
+### Family statistics
+
+Expose requested weights and observed distributions through the generator API for use by the CLI and web harness. Report students, families, unique adult contacts, student–adult relationships, families spanning schools, blended families, staff who are parents and students with different surnames from siblings. Count a shared adult once across all schools and families and each student–adult pair once across reciprocal links.
+
+### Family browser
+
+The web harness will support searching families and filtering for blended families, staff who are parents, cross-school families and shared guardians. Link each student profile to their family, siblings and related adults. Show a relationship diagram, associated schools, adults' other school responsibilities and dated relationship history.
+
 ## 4. Identity and reproducibility
 
 Use a local seeded random source per operation. Never share mutable Faker state between sessions. Derive random streams from stable inputs including seed, source revision, operation position, entity kind and ordinal. Define the derivation and test vectors before release. An identical retry consumes no extra IDs. File filtering happens after allocation.

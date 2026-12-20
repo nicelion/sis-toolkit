@@ -1,4 +1,8 @@
-import { classTerms, classTermEndOn } from "./assignments.js";
+import { writeFamilyMetadata } from "./family-exchange.js";
+import { familyArrivals } from "./family-arrivals.js";
+import type { Family } from "./families.js";
+import { ensureFamilyRole } from "./family-roles.js";
+import { activeOn, classTerms, classTermEndOn } from "./assignments.js";
 import type { TemporaryReference } from "./references.js";
 import { appendEntity, type EntityOperation } from "./entities.js";
 import { Faker, en } from "@faker-js/faker";
@@ -12,6 +16,8 @@ import { identitySpaces, IdAllocator, IdError, type IdKind, type IdReservations 
 
 /** Existing bulk records and their effective settings. Pass historical reservations to retain retired IDs. */
 export interface CreationContext {
+  /** Primary family memberships, when known. */
+  families?: Family[];
   /** Complete bulk file set. */
   roster: AuthoredFileSet;
   /** School settings keyed by sourcedId. */
@@ -20,15 +26,33 @@ export interface CreationContext {
   reservations?: IdReservations;
 }
 
+/** Updated roster and all IDs reserved after creation. */
+export type CreatedRecords = CreationContext & {
+  /** Includes IDs allocated by this operation. */
+  reservations: IdReservations;
+};
+
 const id = z.string().min(1);
 const batch = z.strictObject({
   kind: z.literal("arrival"), school: id, count: z.int().positive(),
   overrides: z.array(personOverride).optional()
 });
 const classIds = z.array(id).optional();
+const familyChoice = z.union([
+  z.strictObject({
+    /** Join the named primary family. */
+    strategy: z.literal("existing"),
+    /** Existing district family ID. */
+    familyId: id
+  }),
+  z.strictObject({
+    /** Sample a placement or always create a family. */
+    strategy: z.enum(["automatic", "new"])
+  })
+]);
 const students = batch.extend({
   group: z.literal("student"), overrides: z.array(studentOverride).optional(),
-  grade: id.optional(), parentsPerStudent: z.int().nonnegative().optional(), classIds
+  family: familyChoice.optional(), grade: id.optional(), parentsPerStudent: z.int().nonnegative().optional(), classIds
 });
 const parents = batch.extend({ group: z.literal("parent"), studentIds: z.array(id).min(1) });
 const staff = batch.extend({
@@ -95,7 +119,9 @@ export interface StudentInput extends ArrivalInput {
   overrides?: StudentOverride[];
   /** Default grade. Omit to cycle through school grades. */
   grade?: string;
-  /** New parents per student. Defaults to the school setting. */
+  /** In realistic mode, choose a primary family per arrival. Defaults to automatic. */
+  family?: z.infer<typeof familyChoice>;
+  /** Fixed new parent count per student. Omit when selecting a family. */
   parentsPerStudent?: number;
   /** Existing classes at the school. Omit for no enrollments. */
   classIds?: string[];
@@ -167,13 +193,13 @@ function allocator({ roster, reservations }: CreationContext) {
 }
 
 /** Add records to a detached copy, validating all references against the complete resulting roster. */
-export function createRecords(context: CreationContext, operation: CreationOperation | EntityOperation, effectiveDate?: string): Result<Required<CreationContext>> {
+export function createRecords(context: CreationContext, operation: CreationOperation | EntityOperation, effectiveDate?: string): Result<CreatedRecords> {
   if (operation?.kind !== "arrival" && operation?.fields) return appendEntity(context, operation, allocator(context));
   return appendArrivals(context, operation, allocator(context), effectiveDate);
 }
 
 export function appendArrivals(context: CreationContext, operation: CreationOperation | EntityOperation,
-  ids: IdAllocator, effectiveDate?: string): Result<Required<CreationContext>> {
+  ids: IdAllocator, effectiveDate?: string, provisionalRoles?: Set<string>): Result<CreatedRecords> {
   const parsed = arrival.safeParse(operation);
   if (!parsed.success) {
     const result = invalidConfig(parsed.error);
@@ -186,6 +212,9 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
   const settings = structuredClone(context.settings);
   const roster = structuredClone(context.roster);
   const { files } = roster;
+  if (op.group === "student" && op.family && (op.parentsPerStudent !== undefined || settings.families?.mode !== "realistic")) {
+    return failure("family", "invalid_family", "Choose a family in realistic mode without a fixed parent count.");
+  }
   const schoolIndex = settings.schools.findIndex(s => s.sourcedId === op.school);
   const school = settings.schools[schoolIndex];
   if (!school || !files["orgs.csv"]?.rows.some(row => row.type === "school" && row.sourcedId === op.school)) return failure("school");
@@ -211,6 +240,9 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
   const users = [...files["users.csv"]?.rows ?? []];
   const roles = [...files["roles.csv"]?.rows ?? []];
   const enrollments = [...files["enrollments.csv"]?.rows ?? []];
+  const families = structuredClone(context.families) ??
+    (op.group === "student" && settings.families?.mode === "realistic" ? [] : undefined);
+  const people = new Map(users.map(user => [user.sourcedId, user]));
   const children: typeof users = [];
   if (op.group === "parent") {
     for (const [i, studentId] of op.studentIds.entries()) {
@@ -235,10 +267,30 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
       schoolAbbreviation: school?.abbreviation, districtAbbreviation: settings.district?.abbreviation
     });
   }
+  const pendingAddresses: (() => void)[] = [];
+  const preferences = settings.families;
+  const join = op.group === "student" && families && preferences?.mode === "realistic"
+    ? familyArrivals(families, preferences, people,
+      roles.filter(row => (row.role === "teacher" || row.role === "siteAdministrator") &&
+        (effectiveDate ? activeOn(row, effectiveDate) : !row.endDate)).map(row => row.userSourcedId),
+      [settings.seed, schoolIndex, users.length], () => allocate("parent", "1"),
+      (id, random) => {
+        const adult = createUser(random, { schoolIndex, role: "parent", address, id, orgId: op.school,
+          status: undefined, dateLastModified: undefined, grade: "", agentSourcedIds: [], pendingAddresses });
+        users.push(adult);
+        return adult;
+      })
+    : undefined;
   function add(id: string, role: "parent" | "student" | StaffArrival["role"], agentSourcedIds: string[], grade = "", override?: z.infer<typeof studentOverride>) {
-    users.push(createUser(faker, { schoolIndex, role, address, id, orgId: op.school,
-      status: undefined, dateLastModified: undefined, grade, agentSourcedIds, override }));
-    roles.push({ ...createRole(id, role, op.school, undefined, undefined, user => allocate("role", user)), beginDate: effectiveDate });
+    const person = createUser(faker, { schoolIndex, role, address, id, orgId: op.school, pendingAddresses: join ? pendingAddresses : undefined,
+      status: undefined, dateLastModified: undefined, grade, agentSourcedIds, override });
+    users.push(person);
+    const managed = provisionalRoles && role === "parent" && op.group === "parent" &&
+      children.every(child => families?.some(family => family.studentIds.includes(child.sourcedId)));
+    const assignment = createRole(id, role, op.school, undefined, undefined, user => allocate("role", user));
+    if (managed) provisionalRoles.add(assignment.sourcedId);
+    roles.push({ ...assignment, beginDate: effectiveDate });
+    return person;
   }
   try {
     const kind = op.group === "staff" ? (op.role === "teacher" ? "teacher" : "admin") : op.group;
@@ -250,10 +302,30 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
       const override = overrides.get(i);
       const user = override?.sourcedId ?? allocate(kind, String(i + 1));
       if (op.group === "parent") {
-        for (const child of children) child.agentSourcedIds = [...child.agentSourcedIds ?? [], user];
+        for (const child of children) {
+          child.agentSourcedIds = [...child.agentSourcedIds ?? [], user];
+          const family = families?.find(row => row.studentIds.includes(child.sourcedId));
+          if (!family) continue;
+          if (!family.adultIds.includes(user)) family.adultIds.push(user);
+          family.relationships.push({ studentId: child.sourcedId, adultId: user, relationship: "parent", role: "parent" });
+        }
         add(user, "parent", [...op.studentIds], "", override);
       } else if (op.group === "staff") {
         add(user, op.role, [], "", override);
+      } else if (join) {
+        const grade = override?.grade ?? op.grade ?? school.grades[i % school.grades.length]!;
+        const student = add(user, "student", [], grade, override);
+        const links = join({ studentId: user, schoolIndex, grade }, student, !!override?.familyName, op);
+        if (!links) return failure("family.familyId", "invalid_family", "Choose a family with a student and specify any ambiguous contact roles first.");
+        for (const pair of links) {
+          const adult = people.get(pair.adultId);
+          if (!adult || !pair.role) return failure("family.familyId", "invalid_family");
+          adult.enabledUser = true;
+          adult.agentSourcedIds = [...adult.agentSourcedIds ?? [], user];
+          student.agentSourcedIds!.push(pair.adultId);
+          const added = ensureFamilyRole(roles, { adultId: pair.adultId, school: op.school, role: pair.role }, effectiveDate, id => allocate("role", id));
+          if (added) provisionalRoles?.add(added.sourcedId);
+        }
       } else {
         const links: string[] = [];
         for (let j = 0; j < (op.parentsPerStudent ?? school.counts.parentsPerStudent); j++) {
@@ -273,12 +345,14 @@ export function appendArrivals(context: CreationContext, operation: CreationOper
     if (error instanceof IdError) return { valid: false, diagnostics: [error.diagnostic] };
     throw error;
   }
+  for (const resolve of pendingAddresses) resolve();
   if (diagnostics.length) return { valid: false, diagnostics };
   files["users.csv"] = { mode: "bulk", rows: users };
   files["roles.csv"] = { mode: "bulk", rows: roles };
   if (classes.length) files["enrollments.csv"] = { mode: "bulk", rows: enrollments };
+  if ((join || op.group === "parent") && families) writeFamilyMetadata(roster, families, preferences?.metadata);
   const checked = createOneRoster({ version: "1.2" }).validate(roster);
   return checked.valid
-    ? { valid: true, data: { roster, settings, reservations: ids.snapshot() }, diagnostics: checked.diagnostics }
+    ? { valid: true, data: { roster, settings, families, reservations: ids.snapshot() }, diagnostics: checked.diagnostics }
     : { valid: false, diagnostics: checked.diagnostics };
 }
