@@ -1,28 +1,103 @@
 # @nicelion/oneroster-generator
 
-Generate seeded synthetic OneRoster 1.2 Rostering records. Install the CSV library alongside the generator to validate the records or write a ZIP.
+Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records for integration tests. This walkthrough builds **cedar.zip** for two schools, then reads it back to check the users and enrollments.
+
+## How it works
+
+1. `resolveConfig` checks a district configuration and shows the settings each school inherits. This optional preview creates no records.
+2. `generateFileSet` creates and validates linked records in memory. With the same settings, seed and package versions, you get the same records.
+3. `createOneRoster` from `@nicelion/oneroster-ts` gives you the CSV writer and parser. The writer produces ZIP bytes. Your application decides where to save them.
+
+Check `valid` before reading `data` at each step. Inspect `diagnostics` for errors and warnings. If a test only needs records, stop after generation and use `roster.data.files`. For a district that changes over time, start with `createDistrict` and save its snapshot.
+
+## 1. Set up a Node project
+
+This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.
 
 ```sh
-pnpm add @nicelion/oneroster-generator @nicelion/oneroster-ts
+pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster-ts
 ```
+
+**Working from this repository?** Run `pnpm install` and `pnpm build` at the workspace root, then `cd packages/oneroster-generator`. You can skip typing out the files in steps 2 and 3 by running these commands in that package directory.
+
+```sh
+cp examples/two-schools.json district.json
+cp examples/generate.mts generate.mts
+```
+
+## 2. Configure your district
+
+Save the following as `district.json` in your working directory. Both walkthroughs use this same configuration.
+
+```json
+{
+  "seed": 401,
+  "systemName": "Cedar Schools",
+  "systemCode": "001",
+  "district": { "name": "Cedar Schools", "sourcedId": "001" },
+  "defaults": {
+    "emails": { "student": "{role}.{sourcedId}@{domain}" },
+    "counts": { "students": 1, "teachers": 1, "admins": 0, "parentsPerStudent": 0, "courses": 1, "classes": 2 }
+  },
+  "schools": [
+    { "name": "Cedar North", "sourcedId": "002" },
+    { "name": "Cedar South", "sourcedId": "003", "counts": { "students": 2 } }
+  ]
+}
+```
+
+The district sets one student and one teacher per school. Cedar South overrides only the student count, so it gets two students and still inherits one teacher. The zeroes exclude administrators and parents. Keep IDs such as `"001"` in quotes to preserve leading zeroes.
+
+## 3. Generate, write and read back the ZIP
+
+Save the following as `generate.mts` beside `district.json`. Run it from that directory. It writes `cedar.zip` in the current directory and replaces any existing file with that name.
 
 ```ts
-import { generateFileSet, type DistrictConfig } from "@nicelion/oneroster-generator";
+import { readFileSync, writeFileSync } from "node:fs";
+import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
 import { createOneRoster } from "@nicelion/oneroster-ts";
 
-const settings: DistrictConfig = {
-  seed: 42,
-  schools: [{ name: "East High" }, { name: "West High" }],
-  defaults: { counts: { students: 20 } }
-};
-const roster = generateFileSet(settings);
-if (!roster.valid) throw Error(JSON.stringify(roster.diagnostics));
-const api = createOneRoster({ version: "1.2" });
-const zip = api.write(roster.data, "zip");
+const config = JSON.parse(readFileSync("district.json", "utf8"));
+const plan = resolveConfig(config);
+if (!plan.valid) throw new Error(JSON.stringify(plan.diagnostics));
+for (const school of plan.data.schools) {
+  console.log(school.name, school.counts.students);
+}
+
+const roster = generateFileSet(config);
+if (!roster.valid) throw new Error(JSON.stringify(roster.diagnostics));
+
+const csv = createOneRoster({ version: "1.2" });
+const zip = csv.write(roster.data, "zip");
 if (!zip.valid) throw new Error(JSON.stringify(zip.diagnostics));
+writeFileSync("cedar.zip", zip.data);
+
+const saved = csv.parse(readFileSync("cedar.zip"));
+if (!saved.valid) throw new Error(JSON.stringify(saved.diagnostics));
+console.log("Users:", saved.data.files["users.csv"]?.rows.length);
+console.log("Enrollments:", saved.data.files["enrollments.csv"]?.rows.length);
 ```
 
-The returned `AuthoredFileSet` includes organizations, academic sessions, users, roles, courses, classes, and enrollments by default. Pass `{ mode: "delta", files: ["users", "enrollments"] }` as the second argument for a partial fixture. Delta mode marks all selected records active with a fixed timestamp. To simulate changes over time, save the baseline and apply changes to those records so IDs stay stable.
+## 4. Run the script and check the counts
+
+```sh
+node --experimental-strip-types generate.mts
+```
+
+The first two lines come from the plan. The totals come from parsing the saved ZIP.
+
+```text
+Cedar North 1
+Cedar South 2
+Users: 5
+Enrollments: 10
+```
+
+Each school has two classes. Every student and teacher belongs to both classes at their school, giving ten enrollments. To follow a reference, find `student-1` in `users.csv` and match its `primaryOrgSourcedId` to Cedar North’s `002` in `orgs.csv`.
+
+## 5. Customize the next run
+
+Change `defaults.counts.students` to `4` and run the script again. Cedar South still has two students because of its override. Expect eight users and sixteen enrollments. Changing counts can shift ordinal IDs. To add students while retaining existing identities, save a district snapshot and apply an arrival instead.
 
 ## Migrate the generator and harness
 
@@ -88,7 +163,7 @@ Set `collisionPolicy` in defaults, a school, or a preview. The default `suffix` 
 ## Deterministic sourced IDs
 
 Pass [the identity example](examples/identity.json) to `generateFileSet` or run
-`oneroster generate --config examples/identity.json --out ids.zip`. The web profile exposes the same formats under sourcedId formats.
+`pnpm exec oneroster generate --config examples/identity.json --out ids.zip`. The web profile exposes the same formats under sourcedId formats.
 
 Set `idFormats` for district, school, schoolYear, term, student, parent, teacher, admin, role, course, class or enrollment. A school's `idFormats` overrides individual keys for its own records. An omitted key keeps the prefixed default (for example `student-1`). Use either `idPrefixes` or `idFormats` for a given district key.
 

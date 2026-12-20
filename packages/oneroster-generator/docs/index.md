@@ -4,9 +4,108 @@ sidebar_label: Roster generator
 sidebar_position: 1
 ---
 
-# Generate a synthetic roster
+# Generate a synthetic roster in TypeScript
 
-Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records for integration tests. [`generateFileSet`](./api/functions/generateFileSet.md) returns a result whose successful `data` is an [`AuthoredFileSet`](../../oneroster-ts/docs/api/type-aliases/AuthoredFileSet.md) you can inspect, validate, or write. By default it creates seven Rostering files covering organizations, academic sessions, users, roles, courses, classes, and enrollments. You can [add other files](../../oneroster-ts/docs/files.md) yourself.
+Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records for integration tests. This walkthrough builds **cedar.zip** for two schools, then reads it back to check the users and enrollments.
+
+## How it works
+
+1. `resolveConfig` checks a district configuration and shows the settings each school inherits. This optional preview creates no records.
+2. `generateFileSet` creates and validates linked records in memory. With the same settings, seed and package versions, you get the same records.
+3. `createOneRoster` from `@nicelion/oneroster-ts` gives you the CSV writer and parser. The writer produces ZIP bytes. Your application decides where to save them.
+
+Check `valid` before reading `data` at each step. Inspect `diagnostics` for errors and warnings. If a test only needs records, stop after generation and use `roster.data.files`. For a district that changes over time, start with `createDistrict` and save its snapshot.
+
+For a terminal-only walkthrough, see the [CLI guide](../../oneroster-cli/docs/index.md). For type definitions, see the [generator API reference](./api/index.md).
+
+## 1. Set up a Node project
+
+This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.
+
+```sh
+pnpm add -D @nicelion/oneroster-generator @nicelion/oneroster-ts
+```
+
+**Working from this repository?** Run `pnpm install` and `pnpm build` at the workspace root, then `cd packages/oneroster-generator`. You can skip typing out the files in steps 2 and 3 by running these commands in that package directory.
+
+```sh
+cp examples/two-schools.json district.json
+cp examples/generate.mts generate.mts
+```
+
+## 2. Configure your district
+
+Save the following as `district.json` in your working directory. Both walkthroughs use this same configuration.
+
+```json
+{
+  "seed": 401,
+  "systemName": "Cedar Schools",
+  "systemCode": "001",
+  "district": { "name": "Cedar Schools", "sourcedId": "001" },
+  "defaults": {
+    "emails": { "student": "{role}.{sourcedId}@{domain}" },
+    "counts": { "students": 1, "teachers": 1, "admins": 0, "parentsPerStudent": 0, "courses": 1, "classes": 2 }
+  },
+  "schools": [
+    { "name": "Cedar North", "sourcedId": "002" },
+    { "name": "Cedar South", "sourcedId": "003", "counts": { "students": 2 } }
+  ]
+}
+```
+
+The district sets one student and one teacher per school. Cedar South overrides only the student count, so it gets two students and still inherits one teacher. The zeroes exclude administrators and parents. Keep IDs such as `"001"` in quotes to preserve leading zeroes.
+
+## 3. Generate, write and read back the ZIP
+
+Save the following as `generate.mts` beside `district.json`. Run it from that directory. It writes `cedar.zip` in the current directory and replaces any existing file with that name.
+
+```ts
+import { readFileSync, writeFileSync } from "node:fs";
+import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
+import { createOneRoster } from "@nicelion/oneroster-ts";
+
+const config = JSON.parse(readFileSync("district.json", "utf8"));
+const plan = resolveConfig(config);
+if (!plan.valid) throw new Error(JSON.stringify(plan.diagnostics));
+for (const school of plan.data.schools) {
+  console.log(school.name, school.counts.students);
+}
+
+const roster = generateFileSet(config);
+if (!roster.valid) throw new Error(JSON.stringify(roster.diagnostics));
+
+const csv = createOneRoster({ version: "1.2" });
+const zip = csv.write(roster.data, "zip");
+if (!zip.valid) throw new Error(JSON.stringify(zip.diagnostics));
+writeFileSync("cedar.zip", zip.data);
+
+const saved = csv.parse(readFileSync("cedar.zip"));
+if (!saved.valid) throw new Error(JSON.stringify(saved.diagnostics));
+console.log("Users:", saved.data.files["users.csv"]?.rows.length);
+console.log("Enrollments:", saved.data.files["enrollments.csv"]?.rows.length);
+```
+
+## 4. Run the script and check the counts
+
+```sh
+node --experimental-strip-types generate.mts
+```
+
+The first two lines come from the plan. The totals come from parsing the saved ZIP.
+
+```text
+Cedar North 1
+Cedar South 2
+Users: 5
+Enrollments: 10
+```
+
+Each school has two classes. Every student and teacher belongs to both classes at their school, giving ten enrollments. To follow a reference, find `student-1` in `users.csv` and match its `primaryOrgSourcedId` to Cedar North’s `002` in `orgs.csv`.
+
+## 5. Customize the next run
+
+Change `defaults.counts.students` to `4` and run the script again. Cedar South still has two students because of its override. Expect eight users and sixteen enrollments. Changing counts can shift ordinal IDs. To add students while retaining existing identities, save a district snapshot and apply an arrival instead.
 
 ## Save and resume a district
 
@@ -87,8 +186,11 @@ import { resolveConfig, generateFileSet, type DistrictConfig } from "@nicelion/o
 
 const config: DistrictConfig = {
   seed: 401,
+  systemName: "Cedar Schools",
+  systemCode: "001",
   district: { name: "Cedar Schools", sourcedId: "001" },
   defaults: {
+    emails: { student: "{role}.{sourcedId}@{domain}" },
     counts: { students: 1, teachers: 1, admins: 0, parentsPerStudent: 0, courses: 1, classes: 2 }
   },
   schools: [
@@ -155,7 +257,7 @@ Duplicate names use the saved collision policy across existing users and earlier
 
 ## Plan an academic calendar
 
-Pass this JSON to `resolveConfig` or save it as `calendar.json` and run `oneroster generate --config calendar.json --out year.zip`.
+Pass this JSON to `resolveConfig` or save it as `calendar.json` and run `pnpm exec oneroster generate --config calendar.json --out year.zip`.
 
 ```json
 {
@@ -311,7 +413,7 @@ console.log(result.referenceCheck); // receiver
 
 Selection happens after ID allocation. You can use `"users"` or `"users.csv"`. The generator omits empty files and returns diagnostics for unsupported selectors. A partial bulk selection can fail validation if you leave out referenced files.
 
-Generated deltas include **every generated row in the selected files**, marked `active` with the fixed timestamp `2026-01-01T00:00:00.000Z`. To model a real change, save the baseline and [author only the changed rows](../../oneroster-ts/docs/deltas.md) with their original IDs and actual modification times. Changing counts and regenerating can shift ordinal IDs.
+Generated deltas include **every generated row in the selected files**, marked `active` with the fixed timestamp `2026-01-01T00:00:00.000Z`. To model a real change, save the baseline and [export changes between snapshots](#export-changes-between-snapshots). Changing counts and regenerating can shift ordinal IDs.
 
 ## Check a receiver's error handling
 

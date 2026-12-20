@@ -1,27 +1,223 @@
 ---
 slug: /cli
+sidebar_label: Command-line tool
 ---
 
-# Command-line tool
+# Generate a OneRoster ZIP from the command line
 
-Install `@nicelion/oneroster-cli` in a pnpm project, then generate and validate a synthetic OneRoster 1.2 CSV ZIP:
+Use `@nicelion/oneroster-cli` to create a file you can upload to a test receiver. This walkthrough creates **cedar.zip**, a complete OneRoster 1.2 bulk export for two schools, then checks the saved file.
+
+## How it works
+
+`generate` reads district settings from JSON and applies command-line overrides. The generator uses a seed to create linked synthetic records. The CSV library checks the records and their references, writes the manifest, and packages the CSVs into a ZIP. The CLI creates missing directories and replaces any existing file at the output path.
+
+`validate` checks a saved ZIP or extracted directory. Use `replay` when you have a saved sequence of dated changes. For direct access to the records in your application, use the [TypeScript generator](../../oneroster-generator/docs/index.md).
+
+## 1. Set up the command
+
+In a pnpm project, install the matching CLI release and run the remaining commands from that project.
 
 ```sh
 pnpm add -D @nicelion/oneroster-cli
-pnpm exec oneroster generate --out ./oneroster.zip --seed 123
-pnpm exec oneroster validate ./oneroster.zip
 ```
 
-For generator flags and configuration examples, see `packages/oneroster-cli/README.md` in the repository.
+**Working from this repository?** Run `pnpm install` and `pnpm build` at the workspace root. Stay there and replace `pnpm exec oneroster` with `node packages/oneroster-cli/dist/cli.js` in each command below.
 
-## Generate and replay from JSON
+## 2. Configure your district
 
-Use the [shared configuration](../../oneroster-generator/docs/index.md#share-a-district-configuration) with `pnpm exec oneroster generate --config district.json --out baseline.zip`. Choose output with `--mode` and `--files`.
+Save the following as `district.json` in your working directory. Both walkthroughs use this same configuration.
+
+```json
+{
+  "seed": 401,
+  "systemName": "Cedar Schools",
+  "systemCode": "001",
+  "district": { "name": "Cedar Schools", "sourcedId": "001" },
+  "defaults": {
+    "emails": { "student": "{role}.{sourcedId}@{domain}" },
+    "counts": { "students": 1, "teachers": 1, "admins": 0, "parentsPerStudent": 0, "courses": 1, "classes": 2 }
+  },
+  "schools": [
+    { "name": "Cedar North", "sourcedId": "002" },
+    { "name": "Cedar South", "sourcedId": "003", "counts": { "students": 2 } }
+  ]
+}
+```
+
+The district sets one student and one teacher per school. Cedar South overrides only the student count, so it gets two students and still inherits one teacher. The zeroes exclude administrators and parents. Keep IDs such as `"001"` in quotes to preserve leading zeroes.
+
+## 3. Generate the bulk ZIP
+
+```sh
+pnpm exec oneroster generate --config district.json --out cedar.zip
+```
+
+You should see `Wrote cedar.zip`. Bulk is the default. It leaves `status` and `dateLastModified` blank. To try the built-in district instead, omit `--config district.json` and choose a different output path.
+
+## 4. Validate and inspect the result
+
+```sh
+pnpm exec oneroster validate cedar.zip
+```
+
+Expect `OneRoster dataset is valid`. If validation fails, use the diagnostic code, filename, record number and field to locate the problem.
+
+Open the ZIP in your archive viewer. On systems with `unzip`, you can also list the files and inspect the user rows from the terminal.
+
+```sh
+unzip -l cedar.zip
+unzip -p cedar.zip users.csv
+```
+
+Start with `manifest.csv` to see which files are present and how the receiver should process them. The other seven files contain these records, excluding headers.
+
+| File | Rows | What to check |
+| --- | ---: | --- |
+| `academicSessions.csv` | 2 | One school year and one term |
+| `orgs.csv` | 3 | Cedar Schools and its two schools |
+| `courses.csv` | 2 | One course per school |
+| `classes.csv` | 4 | Two sections of each course |
+| `users.csv` | 5 | Three students and two teachers |
+| `roles.csv` | 5 | Each user has a primary role |
+| `enrollments.csv` | 10 | Each of the five users belongs to both classes at their school |
+
+Find `student-1` in `users.csv`. Its `primaryOrgSourcedId` is `002`, the ID of Cedar North in `orgs.csv`. Look up the same student ID in `roles.csv` and `enrollments.csv` to find the student role and two class assignments.
+
+## 5. Try a different roster size
+
+```sh
+pnpm exec oneroster generate --config district.json --students-per-school 4 --out larger.zip
+pnpm exec oneroster validate larger.zip
+```
+
+The flag changes the district default. Cedar North now has four students. Cedar South keeps its explicit two. Expect eight users including the teachers. Reusing the same settings, seed and package versions reproduces the records. Changing counts can shift IDs, so use a saved simulation to model changes to the original district.
+
+## Generator flags
+
+For an unnamed district, set the counts directly on the command line.
+
+```bash
+pnpm exec oneroster generate \
+  --out ./small-oneroster.zip \
+  --seed 123 \
+  --mode bulk \
+  --districts 1 \
+  --schools-per-district 1 \
+  --students-per-school 25 \
+  --teachers-per-school 4 \
+  --admins-per-school 1 \
+  --parents-per-student 2 \
+  --courses-per-school 6 \
+  --classes-per-school 8
+```
+
+
+| Flag | Default | Description |
+| --- | ---: | --- |
+| `--out` | required | Output ZIP path. |
+| `--config` | none | Path to a JSON generator config file. |
+| `--mode` | `bulk` | OneRoster export mode: `bulk` or `delta`. |
+| `--files` | all rostering files | Comma-separated data files to generate, such as `users,enrollments`. |
+| `--seed` | `42` | Faker seed for deterministic generated data. |
+| `--districts` | `1` | Number of districts to generate. |
+| `--schools-per-district` | `2` | Number of schools in each district. |
+| `--students-per-school` | `100` | Number of students in each school. |
+| `--teachers-per-school` | `10` | Number of teachers in each school. |
+| `--admins-per-school` | `2` | Number of administrators in each school. |
+| `--parents-per-student` | `2` | Number of parent users linked to each student. |
+| `--courses-per-school` | `6` | Number of courses in each school. |
+| `--classes-per-school` | `12` | Number of classes in each school. |
+
+Flags override the corresponding global config values. The CLI creates missing output directories when writing a valid ZIP.
+
+## Generator configuration
+
+See [shared district settings](../../oneroster-generator/docs/index.md#share-a-district-configuration) for the full set of defaults and override rules.
+
+Use `--config` when you want repeatable named districts, schools, course names, grade bands, academic session dates, or ID prefixes.
+
+Use a single district recipe or an object with a `districts` array of recipes. Each district has an exact `schools` list or a `schoolCount` for unnamed schools. Count flags override district defaults. Explicit school settings win. Use `--districts` to repeat a recipe without fixed IDs, or supply explicit recipes for distinct districts.
+
+Migrate older configurations by moving counts into `defaults.counts` and removing the `PerSchool` suffix. Replace district and school name arrays with the objects above. Move output settings to `--mode` and `--files`. Unknown settings fail before writing.
+
+## Bulk and delta modes
+
+Bulk mode is the default.
+
+```bash
+pnpm exec oneroster generate --mode bulk --out ./bulk.zip
+```
+
+Bulk generated rows leave `status` and `dateLastModified` blank.
+
+For a synthetic delta, the generator marks every selected row `active` with the fixed timestamp `2026-01-01T00:00:00.000Z`. It does not compare the output with an earlier ZIP.
+
+```bash
+pnpm exec oneroster generate --mode delta --out ./delta.zip
+```
+
+## Partial delta files
+
+SIS delta exports often contain only the records that changed. For example, a package might include new users and enrollments while referencing existing schools and classes that are not included in the ZIP.
+
+Use `--files` to select the data CSVs. The manifest is always included.
+
+```bash
+pnpm exec oneroster generate \
+  --mode delta \
+  --files users,enrollments \
+  --out ./new-users-and-enrollments.zip
+```
+
+Each selector accepts the filename with or without the `.csv` extension.
+
+- `academicSessions` or `academicSessions.csv`
+- `orgs` or `orgs.csv`
+- `courses` or `courses.csv`
+- `classes` or `classes.csv`
+- `users` or `users.csv`
+- `roles` or `roles.csv`
+- `enrollments` or `enrollments.csv`
+
+The CLI validates a standalone file set without a Receiver snapshot. Delta rows can reference records held by the receiver. The CLI warns about unresolved references because it cannot verify those records. Bulk references must resolve within the supplied file set, even with `--files`.
+
+## Validate a ZIP or directory
+
+Check the saved ZIP.
+
+```bash
+pnpm exec oneroster validate ./cedar.zip
+```
+
+If you extracted the CSVs, pass the directory that contains `manifest.csv`.
+
+```bash
+pnpm exec oneroster validate ./oneroster-csv-directory
+```
+
+Both commands use the same OneRoster 1.2 CSV contract as `createOneRoster({ version: "1.2" })`. Diagnostics go to standard error with the severity, code, filename, and available record and field details. For example, a partial Delta export can produce this warning.
+
+```text
+warning [unresolved_reference] users.csv:record 2:primaryOrgSourcedId: External reference to orgs.csv.
+```
+
+Warnings allow the command to succeed with exit code `0`. Errors return `1`. Generation validates the file set before writing the ZIP.
+
+The validator checks the following parts of the exchange.
+
+- CSV headers and required fields
+- OneRoster enum values
+- sourcedId formatting
+- bulk and delta status rules
+- manifest consistency
+- cross-file references between orgs, users, courses, classes, roles, enrollments, and academic sessions
+
+## Replay a roster simulation
 
 Download a simulation from **Roster changes** in the web harness or serialize a generator `Simulation`. Run the following command in CI.
 
 ```sh
-oneroster replay simulation.json --out final.zip
+pnpm exec oneroster replay simulation.json --out final.zip
 ```
 
 The command prints one JSON object to stdout. Check `valid` and `diagnostics` for execution failures, then `passed` and `mismatches` for unmet assertions. Both kinds of failure exit with status 1. A valid run lists per-step summaries and resolved operations, plus the final revision ID. Omit `--out` for checks alone. The CLI writes the final bulk ZIP only after a passing run. Keep the harness archive for exact retries and check observed receiver results there.
