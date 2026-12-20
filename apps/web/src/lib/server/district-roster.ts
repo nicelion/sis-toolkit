@@ -38,12 +38,16 @@ export function districtConfig(profile: DistrictProfile): DistrictConfig {
 				counts,
 				grades,
 				courseDetails,
+				maxClassesPerTeacher,
+				teacherCapacityPolicy,
 				maxClassSize,
 				coursesPerStudent,
 				classSizePolicy
 			}) => {
 				return {
 					name,
+					maxClassesPerTeacher,
+					teacherCapacityPolicy,
 					maxClassSize,
 					coursesPerStudent,
 					classSizePolicy,

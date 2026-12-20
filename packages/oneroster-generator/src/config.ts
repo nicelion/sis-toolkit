@@ -10,7 +10,8 @@
  
 */
 
-import { planEnrollments, type EnrollmentPlan } from "./enrollments.js";
+import { planTeaching, type SchoolSchedule } from "./teaching.js";
+import { planEnrollments } from "./enrollments.js";
 import { planCourses, type ResolvedCourse } from "./courses.js";
 import { idFormats, type IdKind } from "./identity.js";
 import { calendar, checkCalendar, resolveCalendar } from "./calendar.js";
@@ -77,6 +78,8 @@ const templates = z
   .strictObject({ student: text, teacher: text, admin: text, parent: text })
   .partial();
 const settings = z.strictObject({
+  maxClassesPerTeacher: z.int().positive().optional(),
+  teacherCapacityPolicy: z.enum(["overload", "add-teachers", "skip", "error"]).optional(),
   classSizePolicy: z.enum(["overfill", "add-sections", "skip", "error"]).optional(),
   maxClassSize: z.int().positive().optional(),
   coursesPerStudent: count.optional(),
@@ -108,7 +111,13 @@ const overrides = z
       })).optional(),
     })),
     parents: z.array(person),
-    teachers: z.array(person),
+    teachers: z.array(person.extend({
+      subjects: z.array(text).optional(),
+      assignments: z.array(z.strictObject({
+        courseIndex: count,
+        sectionIndex: count.optional(),
+      })).optional(),
+    })),
     admins: z.array(person),
   })
   .partial();
@@ -155,6 +164,8 @@ export type DistrictConfig = z.infer<typeof district>;
 /** Organization identity and settings specific to a single school. */
 export type SchoolConfig = z.infer<typeof school>;
 type ResolvedSettings = {
+  maxClassesPerTeacher?: number;
+  teacherCapacityPolicy?: SchoolConfig["teacherCapacityPolicy"];
   classSizePolicy?: SchoolConfig["classSizePolicy"];
   maxClassSize?: number;
   coursesPerStudent?: number;
@@ -225,6 +236,8 @@ function inherit(
   return {
     counts,
     courses,
+    maxClassesPerTeacher: input.maxClassesPerTeacher ?? parent.maxClassesPerTeacher,
+    teacherCapacityPolicy: input.teacherCapacityPolicy ?? parent.teacherCapacityPolicy,
     classSizePolicy: input.classSizePolicy ?? parent.classSizePolicy,
     maxClassSize: input.maxClassSize ?? parent.maxClassSize,
     coursesPerStudent: input.coursesPerStudent ?? parent.coursesPerStudent,
@@ -273,7 +286,7 @@ export function resolveConfig(
 }
 
 // Keep transient section membership out of the public preview and persisted settings.
-export function resolveDistrict(input: unknown, memberships?: EnrollmentPlan[]): Result<ResolvedDistrictConfig> {
+export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): Result<ResolvedDistrictConfig> {
   const parsed = district.safeParse(input);
   if (!parsed.success) return invalidConfig(parsed.error);
   const { schoolCount, schools, defaults, ...config } = parsed.data;
@@ -397,10 +410,17 @@ export function resolveDistrict(input: unknown, memberships?: EnrollmentPlan[]):
       });
     }
     const courses = planCourses(counts, effective.courses, terms, seed, index, effective.grades);
-    if (!diagnostics.length && (memberships || effective.maxClassSize !== undefined ||
+    const school = {
+      ...plan,
+      ...effective,
+      courses,
+      idFormats: { ...config.idFormats, ...plan.idFormats },
+    };
+    let students: SchoolSchedule["students"] = [];
+    if (!diagnostics.length && (schedules || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
-      const result = planEnrollments({ ...effective, overrides: plan.overrides, courses }, seed, index);
-      if (result.valid) memberships?.push(result.data);
+      const result = planEnrollments(school, seed, index);
+      if (result.valid) students = result.data;
       else diagnostics.push(...result.diagnostics);
     }
     counts.classes = courses.reduce(
@@ -426,12 +446,13 @@ export function resolveDistrict(input: unknown, memberships?: EnrollmentPlan[]):
         });
       }
     }
-    return {
-      ...plan,
-      ...effective,
-      courses,
-      idFormats: { ...config.idFormats, ...plan.idFormats },
-    };
+    if (!diagnostics.length && (schedules || school.maxClassesPerTeacher !== undefined ||
+      school.teacherCapacityPolicy || school.overrides?.teachers?.length)) {
+      const result = planTeaching(school, seed, index, schedules === undefined);
+      if (result.valid) schedules?.push({ students, teachers: result.data });
+      else diagnostics.push(...result.diagnostics);
+    }
+    return school;
   });
   function checkTemplates(
     school: ResolvedSettings,

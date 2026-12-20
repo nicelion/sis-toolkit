@@ -91,6 +91,8 @@ export type SchoolProfile<Value extends number | string = number> = {
 	grades?: string[];
 	counts: Record<CountKey, Value>;
 	courseDetails?: CourseDetails[];
+	maxClassesPerTeacher?: number;
+	teacherCapacityPolicy?: SchoolConfig['teacherCapacityPolicy'];
 	maxClassSize?: number;
 	coursesPerStudent?: number;
 	classSizePolicy?: SchoolConfig['classSizePolicy'];
@@ -122,12 +124,24 @@ export function previewClasses(schools: SchoolProfile<number | string>[], seed: 
 	const result = resolveConfig({
 		seed,
 		schools: schools.map(
-			({ counts, courseDetails, grades, coursesPerStudent, maxClassSize, classSizePolicy }) => ({
+			({
+				counts,
+				courseDetails,
 				grades,
 				coursesPerStudent,
+				maxClassesPerTeacher,
+				teacherCapacityPolicy,
+				maxClassSize,
+				classSizePolicy
+			}) => ({
+				grades,
+				coursesPerStudent,
+				maxClassesPerTeacher,
+				teacherCapacityPolicy,
 				maxClassSize,
 				classSizePolicy,
 				counts: {
+					teachers: Number(counts.teachersPerSchool),
 					students: Number(counts.studentsPerSchool),
 					classes: Number(counts.classesPerSchool),
 					courses: Number(counts.coursesPerSchool)

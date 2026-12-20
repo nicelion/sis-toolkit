@@ -119,7 +119,9 @@ pnpm exec oneroster generate \
 | `--districts` | `1` | Number of districts to generate. |
 | `--schools-per-district` | `2` | Number of schools in each district. |
 | `--students-per-school` | `100` | Number of students in each school. |
-| `--teachers-per-school` | `10` | Number of teachers in each school. |
+| `--teachers-per-school` | `10` | Starting number of teachers in each school. |
+| `--max-classes-per-teacher` | Unlimited | Maximum sections per teacher across the school year. |
+| `--teacher-capacity-policy` | `error` with a limit, otherwise `skip` | Choose `error`, `overload`, `add-teachers` or `skip`. |
 | `--admins-per-school` | `2` | Number of administrators in each school. |
 | `--parents-per-student` | `2` | Number of parent users linked to each student. |
 | `--courses-per-school` | `6` | Number of courses in each school. |
@@ -130,6 +132,24 @@ pnpm exec oneroster generate \
 
 Flags override the corresponding global config values. The CLI creates missing output directories when writing a valid ZIP.
 
+## Staff the generated classes
+
+1. Start with two teachers and eight classes. Limit each teacher to two classes and let the generator add staff.
+
+```sh
+pnpm exec oneroster generate --schools-per-district 1 --teachers-per-school 2 \
+  --courses-per-school 2 --classes-per-school 8 --max-classes-per-teacher 2 \
+  --teacher-capacity-policy add-teachers --out staffing.zip
+pnpm exec oneroster validate staffing.zip
+```
+
+2. Open `enrollments.csv` in the ZIP and filter to `role=teacher`. Each of four teacher IDs appears twice. Match `classSourcedId` to `classes.csv` to see which sections each teacher covers.
+3. Try `overload` for four classes per original teacher, `skip` for four unstaffed classes, or `error` to stop generation and report the shortage. With no limit or policy, zero teachers leaves classes unstaffed.
+
+The flags `--teachers-per-school`, `--max-classes-per-teacher` and `--teacher-capacity-policy` set `defaults.counts.teachers`, `defaults.maxClassesPerTeacher` and `defaults.teacherCapacityPolicy`, respectively. Explicit settings on a school take precedence over the corresponding flags.
+
+The generator balances workloads and prefers sections of the same course, then related subjects. It includes sections added for student demand. Use `--config` with `schools[].overrides.teachers` to set subject preferences or assign a particular teacher to a course or section.
+
 ## Distribute students across sections
 
 The generator places a student in one section per selected course. The seed controls the distribution. Try the following command with the earlier `district.json` to give Cedar North 11 students, one course and three initial sections. Cedar South keeps its two students.
@@ -137,11 +157,14 @@ The generator places a student in one section per selected course. The seed cont
 ```sh
 pnpm exec oneroster generate --config district.json --students-per-school 11 \
   --classes-per-school 3 --courses-per-student 1 --max-class-size 3 \
-  --class-size-policy add-sections --out schedule.zip
+  --class-size-policy add-sections --max-classes-per-teacher 2 \
+  --teacher-capacity-policy add-teachers --out schedule.zip
 pnpm exec oneroster validate schedule.zip
 ```
 
-In `enrollments.csv`, count rows with role `student` by `classSourcedId` at school `002`. Expect four sections with 3, 3, 3 and 2 students. Try `overfill` to keep three sections with 4, 4 and 3 students. Use `skip` to leave two students without a seat or `error` to stop and report the shortage.
+In `enrollments.csv`, count rows with role `student` by `classSourcedId` at school `002`. Expect four sections with 3, 3, 3 and 2 students. At the same school, filter to `role=teacher`. The four sections require two teachers at two classes each. Cedar South also gets a second teacher because the generator staffs all three planned sections, including the empty one.
+
+Try `overfill` to keep three sections with 4, 4 and 3 students. Use `skip` to leave two students without a seat or `error` to stop and report the shortage.
 
 The equivalent JSON keys are `coursesPerStudent`, `maxClassSize` and `classSizePolicy` under `defaults` or on a school. To specify one student's complete schedule, set `overrides.students[i].enrollments` in the school configuration.
 

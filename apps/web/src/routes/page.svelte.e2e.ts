@@ -163,7 +163,7 @@ test('exports course titles, subjects, and class counts from the school course p
 	await expect(courseRows).toHaveCount(3);
 	await expect(page.getByLabel('Classes for course 3')).toHaveAttribute('placeholder', '4');
 	await expect(page.getByLabel('Teachers', { exact: true })).toHaveCount(0);
-	await expect(page.getByLabel('Classes per teacher')).toHaveCount(0);
+	await expect(page.getByLabel('Maximum classes per teacher')).toHaveValue('');
 	await page.getByRole('button', { name: 'Save course plan' }).click();
 	await expect(coursesField).toHaveValue('3');
 	await expect(coursesField).not.toBeEditable();
@@ -1083,6 +1083,7 @@ test('replays a two-school transfer and arrival through TypeScript and the CLI',
 test('previews, saves and exports section capacity settings', async ({ page, request }) => {
 	await page.goto('/districts/new');
 	await page.getByLabel('District name').fill('Seat Planning Schools');
+	await page.getByLabel('Teachers', { exact: true }).fill('1');
 	await page.getByLabel('School name').fill('Harbor High');
 	await page.getByLabel('Students', { exact: true }).fill('11');
 	await page.getByRole('button', { name: 'School details for Harbor High' }).click();
@@ -1102,11 +1103,17 @@ test('previews, saves and exports section capacity settings', async ({ page, req
 	}
 	await policy.selectOption('add-sections');
 	await expect(page.getByText('4 classes planned')).toBeVisible();
+	await page.getByLabel('Maximum classes per teacher').fill('2');
+	const staffing = page.getByLabel('When teachers reach capacity');
+	await staffing.selectOption('add-teachers');
+	await expect(page.getByText('2 teachers planned')).toBeVisible();
 	await page.getByRole('button', { name: 'Save course plan' }).click();
 	await expect(page.getByLabel('Classes', { exact: true })).toHaveValue('4');
 	await page.getByRole('button', { name: 'School details for Harbor High' }).click();
 	await expect(policy).toHaveValue('add-sections');
 	await page.reload();
+	await expect(staffing).toHaveValue('add-teachers');
+	await expect(page.getByLabel('Maximum classes per teacher')).toHaveValue('2');
 	await expect(policy).toHaveValue('add-sections');
 	await expect(page.getByLabel('Maximum class size')).toHaveValue('3');
 	await expect(page.getByLabel('Courses per student')).toHaveValue('1');
@@ -1118,6 +1125,12 @@ test('previews, saves and exports section capacity settings', async ({ page, req
 		(await page.getByRole('link', { name: 'Download ZIP' }).getAttribute('href'))!
 	);
 	const { classes, enrollments } = parseRoster(await zip.body());
+	const teachers = enrollments.filter((row) => row.role === 'teacher');
+	expect(
+		[...new Set(teachers.map((e) => e.userSourcedId))].map(
+			(id) => teachers.filter((e) => e.userSourcedId === id).length
+		)
+	).toEqual([2, 2]);
 	const students = enrollments.filter((row) => row.role === 'student');
 	expect(new Set(students.map((row) => row.userSourcedId)).size).toBe(11);
 	expect(

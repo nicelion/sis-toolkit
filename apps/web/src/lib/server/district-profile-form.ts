@@ -72,6 +72,8 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 					}
 					return read(`school.${index}.${key}`);
 				}),
+				maxClassesPerTeacher: savedSchool?.maxClassesPerTeacher,
+				teacherCapacityPolicy: savedSchool?.teacherCapacityPolicy,
 				maxClassSize: savedSchool?.maxClassSize,
 				coursesPerStudent: savedSchool?.coursesPerStudent,
 				classSizePolicy: savedSchool?.classSizePolicy,

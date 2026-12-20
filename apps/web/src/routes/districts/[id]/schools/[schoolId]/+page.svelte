@@ -20,6 +20,12 @@
 	);
 	let target = $derived(form?.values?.target ?? String(data.defaultClassCount));
 	let school = $derived(data.schools[data.schoolIndex]);
+	let maxClassesPerTeacher = $derived(
+		form?.values?.maxClassesPerTeacher ?? String(school.maxClassesPerTeacher ?? '')
+	);
+	let teacherCapacityPolicy = $derived(
+		form?.values?.teacherCapacityPolicy ?? school.teacherCapacityPolicy ?? ''
+	);
 	let maxClassSize = $derived(form?.values?.maxClassSize ?? String(school.maxClassSize ?? ''));
 	let coursesPerStudent = $derived(
 		form?.values?.coursesPerStudent ?? String(school.coursesPerStudent ?? '')
@@ -31,6 +37,9 @@
 		const schools = [...data.schools];
 		schools[data.schoolIndex] = {
 			...school,
+			maxClassesPerTeacher: maxClassesPerTeacher ? Number(maxClassesPerTeacher) : undefined,
+			teacherCapacityPolicy: (teacherCapacityPolicy ||
+				undefined) as SchoolProfile['teacherCapacityPolicy'],
 			maxClassSize: maxClassSize ? Number(maxClassSize) : undefined,
 			coursesPerStudent: coursesPerStudent ? Number(coursesPerStudent) : undefined,
 			classSizePolicy: classSizePolicy as SchoolProfile['classSizePolicy'],
@@ -170,6 +179,45 @@
 		<p class="mt-2 text-sm text-slate-600">
 			Students take one section per selected course. Only students count toward the maximum. Leave
 			both limits blank for all eligible courses with unlimited seats.
+		</p>
+		<div class="mt-4 grid items-end gap-4 sm:grid-cols-3">
+			<label class="block text-sm font-medium">
+				Maximum classes per teacher
+				<input
+					class="form-input"
+					type="number"
+					min="1"
+					name="maxClassesPerTeacher"
+					value={maxClassesPerTeacher}
+					readonly={data.hasBaseline}
+					oninput={(event) => (maxClassesPerTeacher = event.currentTarget.value)}
+				/>
+			</label>
+			<label class="block text-sm font-medium">
+				When teachers reach capacity
+				<select
+					class="form-input"
+					name="teacherCapacityPolicy"
+					bind:value={teacherCapacityPolicy}
+					disabled={data.hasBaseline}
+				>
+					<option value="">Automatic</option>
+					<option value="error">Stop and report</option>
+					<option value="overload">Allow extra classes</option>
+					<option value="add-teachers">Add teachers</option>
+					<option value="skip">Leave classes unstaffed</option>
+				</select>
+			</label>
+			<output class="mb-2 text-sm font-semibold">
+				{preview
+					? preview.counts.teachers +
+						(preview.counts.teachers === 1 ? ' teacher planned' : ' teachers planned')
+					: 'Check the course plan and staffing limits.'}
+			</output>
+		</div>
+		<p class="mt-2 text-sm text-slate-600">
+			Leave the maximum blank for unlimited classes. Automatic stops if a set limit is exceeded.
+			Without a limit, schools with zero teachers can have unstaffed classes.
 		</p>
 		{#if data.terms.length > 1}
 			<p class="mt-3 text-sm text-slate-600">

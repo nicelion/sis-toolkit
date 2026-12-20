@@ -1,4 +1,4 @@
-import type { EnrollmentPlan } from "./enrollments.js";
+import { periodAllocator, type SchoolSchedule } from "./teaching.js";
 import type { GenerationOptions } from "./generate.js";
 import type { IdAllocator, IdKind } from "./identity.js";
 import type { ResolvedDistrictConfig, SchoolConfig } from "./config.js";
@@ -66,7 +66,7 @@ export const defaultPrefixes: IdPrefixes = {
 type Override = NonNullable<NonNullable<SchoolConfig["overrides"]>["students"]>[number];
 export type UserAddress = (schoolIndex: number, role: string, firstName: string, lastName: string, sourcedId: string, override?: Override) => Pick<UserRow, "username" | "email">;
 
-export function buildRoster(plan: ResolvedDistrictConfig, memberships: EnrollmentPlan[], options: GenerationOptions, ids: IdAllocator,
+export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSchedule[], options: GenerationOptions, ids: IdAllocator,
   path: string, address: UserAddress): AuthoredFileSet {
   const prefixes = { ...defaultPrefixes, ...plan.idPrefixes };
   const { mode = "bulk" } = options;
@@ -199,6 +199,8 @@ export function buildRoster(plan: ResolvedDistrictConfig, memberships: Enrollmen
       add(id, "siteAdministrator", admin);
     }
 
+    const schedule = schedules[schoolIndex]!;
+    const period = periodAllocator(plan.calendar);
     const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices }, courseIndex) => {
       courseOrdinal += 1;
       const courseId = allocate("course", `${prefixes.course}-${schoolOrdinal}-${courseIndex + 1}`, schoolIndex);
@@ -215,11 +217,14 @@ export function buildRoster(plan: ResolvedDistrictConfig, memberships: Enrollmen
         subjectCodes: scedCode ? [scedCode.slice(0, 2)] : subjects.map((_, index) => `SUB-${courseOrdinal}-${index + 1}`)
       };
       courses.push(course);
-      return { course, members: memberships[schoolIndex]![courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? [] };
+      return {
+        course, terms: choices, members: schedule.students[courseIndex]!,
+        teachers: schedule.teachers[courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? []
+      };
     });
 
     let classIndex = 0;
-    for (const { course, termIds, members } of coursesForClasses(allocations)) {
+    for (const { course, termIds, members, teacherIndex, terms: choices } of coursesForClasses(allocations)) {
       classOrdinal += 1;
       const classId = allocate("class", `${prefixes.class}-${schoolOrdinal}-${classIndex + 1}`, schoolIndex);
       const classRow: ClassRow = {
@@ -236,11 +241,11 @@ export function buildRoster(plan: ResolvedDistrictConfig, memberships: Enrollmen
         termSourcedIds: [...termIds],
         subjects: course.subjects,
         subjectCodes: course.subjectCodes,
-        periods: [`${(classIndex % 8) + 1}`]
+        periods: [period(teacherIndex, choices, classIndex)]
       };
       classes.push(classRow);
 
-      const teacher = school.teachers[classIndex % Math.max(school.teachers.length, 1)];
+      const teacher = teacherIndex === undefined ? undefined : school.teachers[teacherIndex];
       if (teacher) {
         enrollments.push(
           createEnrollment(
@@ -301,12 +306,14 @@ export function buildRoster(plan: ResolvedDistrictConfig, memberships: Enrollmen
 }
 
 // Visit each course in order until its resolved allocation is exhausted.
-function* coursesForClasses(allocations: { course: CourseRow; members: number[][]; termIds: string[] }[]) {
+function* coursesForClasses(allocations: {
+  course: CourseRow; members: number[][]; termIds: string[]; terms?: string[]; teachers: (number | undefined)[];
+}[]) {
   let remaining = allocations;
   for (let section = 0; remaining.length; section++) {
     remaining = remaining.filter(({ members }) => section < members.length);
-    for (const { course, members, termIds } of remaining) {
-      yield { course, members: members[section]!, termIds };
+    for (const { course, members, termIds, terms, teachers } of remaining) {
+      yield { course, members: members[section]!, termIds, terms, teacherIndex: teachers[section] };
     }
   }
 }

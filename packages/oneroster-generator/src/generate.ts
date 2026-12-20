@@ -3,7 +3,7 @@ import { IdAllocator, IdError } from "./identity.js";
 import { createOneRoster, type AuthoredFileSet, type Mode } from "@nicelion/oneroster";
 import { z } from "zod";
 import { invalidConfig, resolveDistrict, type GeneratorDiagnostic, type DistrictConfig, type Result, type ResolvedDistrictConfig } from "./config.js";
-import type { EnrollmentPlan } from "./enrollments.js";
+import type { SchoolSchedule } from "./teaching.js";
 import { buildRoster, type UserAddress, type GeneratedDataFile } from "./engine.js";
 
 /** A single district recipe or ordered recipes sharing an exchange. */
@@ -54,9 +54,9 @@ export function generateFileSet(input: FileSetConfig = {}, options: GenerationOp
   if (!parsed.success) return invalidConfig(parsed.error);
   const publisher: Pick<DistrictConfig, "systemCode" | "systemName"> = {};
   const plans: ResolvedDistrictConfig[] = [];
-  const memberships: EnrollmentPlan[][] = [];
+  const memberships: SchoolSchedule[][] = [];
   for (const [index, config] of parsed.data.districts.entries()) {
-    const schedules: EnrollmentPlan[] = [];
+    const schedules: SchoolSchedule[] = [];
     const result = resolveDistrict(config, schedules);
     memberships.push(schedules);
     if (!result.valid) {

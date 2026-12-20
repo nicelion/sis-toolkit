@@ -257,9 +257,60 @@ if (proposed.valid) console.log(proposed.data.createdIds, proposed.data.changes)
 
 Duplicate names use the saved collision policy across existing users and earlier arrivals. Ineligible grades, roles, schools or classes reject the batch without consuming IDs. Opening the earlier snapshot restores its previous conventions. Omitted settings keep their values, keyed counts, templates and ID rules merge by key, and lists replace previous lists. Explicit school preferences continue to override district defaults. Unknown schools and invalid settings fail the whole scenario.
 
+## Assign teachers to sections
+
+The generator staffs each school after student enrollment determines the final section count. It balances the number of classes across teachers, keeping sections of the same course together where workloads allow. When a teacher needs another course, the planner prefers a matching subject from SCED or your own course data. The district seed breaks ties. Each staffed class has one primary teacher, and teachers use no student seats.
+
+### 1. Set the starting staff and workload limit
+
+Set `counts.teachers` to the starting staff size. Set `maxClassesPerTeacher` to a positive number of sections across the school year. Omit the maximum for unlimited classes. Both settings and the capacity policy can be set in district `defaults` or on an individual school.
+
+### 2. Choose a capacity policy
+
+Set `teacherCapacityPolicy` alongside `maxClassesPerTeacher`. Each setting inherits independently. For example, a school can raise its limit and keep the district’s policy.
+
+| Policy | Result |
+| --- | --- |
+| `error` | Stop with a `teacher_capacity` diagnostic. This is the default when a maximum is set. |
+| `overload` | Distribute extra classes across existing teachers. Requires at least one teacher when there are classes. |
+| `add-teachers` | Generate enough additional teachers to cover every section within the maximum. |
+| `skip` | Keep classes and student enrollments, leaving excess sections without a teacher. This preserves zero-teacher schools when no limit or policy is set. |
+
+### 3. Assign a course or a specific section
+
+Save this example as `district.json` in a separate working directory with the `generate.mts` script from the walkthrough. A teacher’s `subjects` are preferences. Use `assignments` to reserve specific classes.
+
+```json
+{
+  "defaults": { "maxClassesPerTeacher": 2, "teacherCapacityPolicy": "add-teachers" },
+  "schools": [{
+    "counts": { "teachers": 2 },
+    "courses": [
+      { "title": "Algebra", "subjects": ["Mathematics"], "sections": 3 },
+      { "title": "Geometry", "subjects": ["Mathematics"], "sections": 3 }
+    ],
+    "overrides": {
+      "teachers": [
+        { "index": 0, "sourcedId": "T01", "assignments": [{ "courseIndex": 0 }] },
+        { "index": 1, "sourcedId": "T02", "subjects": ["Mathematics"],
+          "assignments": [{ "courseIndex": 0, "sectionIndex": 2 }] }
+      ]
+    }
+  }]
+}
+```
+
+### 4. Verify the teaching assignments
+
+Run `node --experimental-strip-types generate.mts` and open `cedar.zip`. The resolved plan has three teachers in `schools[0].counts.teachers`. In `enrollments.csv`, filter to `role=teacher` and match `classSourcedId` to `classes.csv`. T01 teaches the first two Algebra sections. T02 teaches the third and one Geometry section. The added teacher covers the remaining two Geometry sections.
+
+Indexes start at zero. A section assignment takes precedence over a whole-course assignment. Duplicate claims for the same target fail validation. If fixed assignments exceed one teacher’s limit, `overload` honors them and `skip` leaves the excess unstaffed. Both `error` and `add-teachers` report the conflict because a new teacher cannot satisfy a fixed assignment.
+
+Classes start with periods 1 through 8. A teacher can reuse a period across disjoint terms. When all eight periods are occupied during overlapping terms, the generator adds periods starting at 9. This check covers teacher schedules only. These settings apply during generation and do not reschedule saved rosters.
+
 ## Plan student enrollments
 
-Each student takes one section of every scheduled course offered for their grade by default. The generator shuffles students separately for each course using the district seed, then fills the least occupied sections. Without fixed assignments, section sizes within a course differ by at most one student. Teacher assignments still rotate across classes and use no student seats.
+Each student takes one section of every scheduled course offered for their grade by default. The generator shuffles students separately for each course using the district seed, then fills the least occupied sections. Without fixed assignments, section sizes within a course differ by at most one student.
 
 ### 1. Set the course load and seat limit
 
@@ -271,7 +322,9 @@ Save this as `schedule.json`. Put the settings under `defaults` to apply them di
   "defaults": {
     "maxClassSize": 3,
     "coursesPerStudent": 1,
-    "classSizePolicy": "add-sections"
+    "classSizePolicy": "add-sections",
+    "maxClassesPerTeacher": 2,
+    "teacherCapacityPolicy": "add-teachers"
   },
   "schools": [{
     "counts": { "students": 11, "teachers": 1, "admins": 0, "parentsPerStudent": 0 },
@@ -289,12 +342,17 @@ import { generateFileSet, resolveConfig } from "@nicelion/oneroster-generator";
 const config = JSON.parse(readFileSync("schedule.json", "utf8"));
 const plan = resolveConfig(config);
 if (!plan.valid) throw Error(JSON.stringify(plan.diagnostics));
-console.log(plan.data.schools[0]!.counts.classes); // 4
+const { classes, teachers } = plan.data.schools[0]!.counts;
+console.log(classes, teachers); // 4 2
 const roster = generateFileSet(config);
 if (!roster.valid) throw Error(JSON.stringify(roster.diagnostics));
 const students = roster.data.files["enrollments.csv"]!.rows.filter(row => row.role === "student");
 console.log(students.length); // 11
+const teaching = roster.data.files["enrollments.csv"]!.rows.filter(row => row.role === "teacher");
+console.log(teaching.length, new Set(teaching.map(row => row.userSourcedId)).size); // 4 2
 ```
+
+Eleven students need four sections at three seats per section. The original teacher can cover two sections, so the generator adds one teacher. Changing `teacherCapacityPolicy` to `skip` keeps all 11 student enrollments and leaves two sections unstaffed.
 
 ### 3. Choose what happens when seats run out
 
@@ -689,7 +747,7 @@ for (const operation of [parent, staff, course]) {
 }
 ```
 
-Use `students`, `parents`, `teachers`, and `admins` override lists for baseline generation. Each entry can fix the sourced ID, given and family names, email and username. Students also accept a grade offered by their school. Duplicate or out-of-range positions, conflicting IDs and rejected address collisions return diagnostics. Explicit addresses never receive an automatic suffix. Supplying a name still consumes its random draw, keeping the following names stable.
+Use `students`, `parents`, `teachers`, and `admins` override lists for baseline generation. Each entry can fix the sourced ID, given and family names, email and username. Students also accept a grade offered by their school. Teachers accept [subject preferences and fixed assignments](#assign-teachers-to-sections). Duplicate or out-of-range positions, conflicting IDs and rejected address collisions return diagnostics. Explicit addresses never receive an automatic suffix. Supplying a name still consumes its random draw, keeping the following names stable.
 
 ## Create individual records
 

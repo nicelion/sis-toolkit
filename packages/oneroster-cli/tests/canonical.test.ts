@@ -106,3 +106,15 @@ it("passes class size policy and course load flags through to the generator", as
     expect(students.filter(row => row.classSourcedId === c.sourcedId).length).toBeLessThanOrEqual(3);
   }
 });
+
+it("adds teachers for the final section count using CLI staffing defaults", async () => {
+  const zip = join(await mkdtemp(join(tmpdir(), "oneroster-cli-")), "staffing.zip");
+  expect(await runCli(["generate", "--schools-per-district", "1", "--teachers-per-school", "2",
+    "--courses-per-school", "2", "--classes-per-school", "8", "--max-classes-per-teacher", "2",
+    "--teacher-capacity-policy", "add-teachers", "--out", zip])).toBe(0);
+  const parsed = createOneRoster({ version: "1.2" }).parse(zip);
+  if (!parsed.valid) throw Error(JSON.stringify(parsed.diagnostics));
+  const teachers = parsed.data.files["enrollments.csv"]!.rows.filter(row => row.role === "teacher");
+  const ids = new Set(teachers.map(row => row.userSourcedId));
+  expect([...ids].map(id => teachers.filter(row => row.userSourcedId === id).length)).toEqual([2, 2, 2, 2]);
+});

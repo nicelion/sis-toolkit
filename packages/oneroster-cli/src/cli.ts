@@ -122,7 +122,9 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
   const schoolCount = numberFlag(flags, "schools-per-district");
   const districtCount = numberFlag(flags, "districts");
   const classSizePolicy = flags["class-size-policy"];
-  for (const name of ["class-size-policy", "max-class-size", "courses-per-student"]) {
+  const teacherCapacityPolicy = flags["teacher-capacity-policy"];
+  const maxClassesPerTeacher = numberFlag(flags, "max-classes-per-teacher");
+  for (const name of ["class-size-policy", "max-class-size", "courses-per-student", "teacher-capacity-policy", "max-classes-per-teacher"]) {
     if (flags[name] === true || flags[name] === "") throw Error(`--${name} requires a value`);
   }
   const maxClassSize = numberFlag(flags, "max-class-size");
@@ -141,14 +143,12 @@ function withFlags(config: FileSetConfig, flags: ParsedArgs["flags"]): FileSetCo
     const next = { ...district };
     if (seed !== undefined) next.seed = seed;
     if (schoolCount !== undefined) next.schoolCount = schoolCount;
-    if (classSizePolicy !== undefined || maxClassSize !== undefined || coursesPerStudent !== undefined) {
-      next.defaults = { ...district.defaults,
-        ...(classSizePolicy !== undefined && { classSizePolicy: classSizePolicy as NonNullable<DistrictConfig["defaults"]>["classSizePolicy"] }),
-        ...(maxClassSize !== undefined && { maxClassSize }),
-        ...(coursesPerStudent !== undefined && { coursesPerStudent }) };
-    }
-    if (Object.keys(counts).length) {
-      next.defaults = { ...next.defaults, counts: { ...district.defaults?.counts, ...counts } };
+    const settings = Object.fromEntries(Object.entries({
+      maxClassesPerTeacher, teacherCapacityPolicy, classSizePolicy, maxClassSize, coursesPerStudent
+    }).filter(([, value]) => value !== undefined));
+    if (Object.keys(settings).length || Object.keys(counts).length) {
+      next.defaults = { ...district.defaults, ...settings };
+      if (Object.keys(counts).length) next.defaults.counts = { ...district.defaults?.counts, ...counts };
     }
     return next;
   }
@@ -259,6 +259,8 @@ Common generate flags:
   --schools-per-district 2
   --students-per-school 100
   --teachers-per-school 10
+  --max-classes-per-teacher <positive integer>
+  --teacher-capacity-policy error|overload|add-teachers|skip
   --admins-per-school 2
   --parents-per-student 2
   --courses-per-school 6

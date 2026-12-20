@@ -15,6 +15,27 @@ Select **New district** to name a district and add schools. The district and eac
 
 The **Email templates** section lists the variables you can use and previews each template with sample names and the selected school's abbreviation. For example, `{firstName}.{lastName}@{schoolAbbreviation}.{districtAbbreviation}.example.test` previews as `alex.rivera@middle.pv.example.test` when the school abbreviation is `middle` and the district abbreviation is `pv`.
 
+## Plan teacher workloads before generating a baseline
+
+The generator fills student seats first, then assigns teachers to the final set of classes. Try this with a new school to see how an extra section changes staffing.
+
+1. In **District settings**, set **Students** to 11 and **Teachers** to 1. This is the starting teacher count.
+2. Open **School details**. Keep one course, name it Local History and set **Class target** to 3.
+3. Set **Courses per student** to 1 and **Maximum class size** to 3. Choose **Add sections** under **When classes fill up**. The preview shows **4 classes planned** because three sections can seat only nine students.
+4. Set **Maximum classes per teacher** to 2. Under **When teachers reach capacity**, choose **Add teachers**. The preview now shows **2 teachers planned**.
+5. Select **Save course plan**, open **Roster exports** and select **Generate baseline**. Choose **Create complete Bulk export** and download the ZIP.
+6. In `enrollments.csv`, filter to `role=teacher`. Each of two distinct `userSourcedId` values should appear twice. Filter to `role=student` and group by `classSourcedId` to see section sizes of 3, 3, 3 and 2.
+
+| When teachers reach capacity | Generator policy | Result in this example |
+| --- | --- | --- |
+| Automatic | `error` with a maximum, otherwise `skip` | Reports the shortage with the two-class limit. |
+| Stop and report | `error` | Requires a change to the plan before saving. |
+| Allow extra classes | `overload` | The original teacher covers all four classes. |
+| Add teachers | `add-teachers` | Two teachers cover two classes each. |
+| Leave classes unstaffed | `skip` | Two classes keep their students without a teacher. |
+
+Leave **Maximum classes per teacher** blank for unlimited classes. With **Automatic** and no maximum, a school with zero teachers keeps all classes unstaffed. These settings apply when you generate the baseline. They do not change an existing roster snapshot.
+
 ## Reopening an existing database
 
 The default path stays `apps/web/.data/districts-v2.sqlite`. Set `ONEROSTER_WEB_DB` to an absolute path to use another file. On first access the app saves a complete SQLite backup alongside a version 2 database with the suffix `.v2-backup`, then upgrades it to version 4 in one transaction. Version 3 databases gain a table linking delta archives to receiver revisions on first use. Further attempts use unique suffixes. Keep enough space for the backup and transaction. Unversioned databases from before the shared CSV contract remain untouched.

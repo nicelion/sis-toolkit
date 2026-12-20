@@ -69,7 +69,20 @@ export const actions: Actions = {
 		const maxClassSize = text(formData.get('maxClassSize') ?? undefined);
 		const coursesPerStudent = text(formData.get('coursesPerStudent') ?? undefined);
 		const classSizePolicy = text(formData.get('classSizePolicy') ?? undefined) || 'error';
-		const values = { courseDetails, target, maxClassSize, coursesPerStudent, classSizePolicy };
+		const maxClassesPerTeacher = text(formData.get('maxClassesPerTeacher') ?? undefined);
+		const teacherCapacityPolicy = text(formData.get('teacherCapacityPolicy') ?? undefined);
+		school.maxClassesPerTeacher = maxClassesPerTeacher ? Number(maxClassesPerTeacher) : undefined;
+		school.teacherCapacityPolicy = (teacherCapacityPolicy ||
+			undefined) as SchoolProfile['teacherCapacityPolicy'];
+		const values = {
+			courseDetails,
+			target,
+			maxClassesPerTeacher,
+			teacherCapacityPolicy,
+			maxClassSize,
+			coursesPerStudent,
+			classSizePolicy
+		};
 		school.maxClassSize = maxClassSize ? Number(maxClassSize) : undefined;
 		school.coursesPerStudent = coursesPerStudent ? Number(coursesPerStudent) : undefined;
 		school.classSizePolicy = classSizePolicy as SchoolProfile['classSizePolicy'];
