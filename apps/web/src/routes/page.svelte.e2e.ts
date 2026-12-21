@@ -1214,7 +1214,9 @@ test('previews, saves and exports section capacity settings', async ({ page, req
 	await page.getByLabel('Courses per student').fill('1');
 	await page.getByLabel('Maximum class size').fill('3');
 	await page.getByRole('button', { name: 'Save course plan' }).click();
-	await expect(page.getByRole('alert')).toContainText('needs at least 4 sections');
+	await expect(page.getByRole('alert')).toContainText(
+		'Local History needs 11 seats but has 9, short by 2.'
+	);
 	const policy = page.getByLabel('When classes fill up');
 	for (const option of ['skip', 'overfill']) {
 		await policy.selectOption(option);

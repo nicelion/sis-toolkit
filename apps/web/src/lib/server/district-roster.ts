@@ -6,7 +6,7 @@ import {
 } from '@nicelion/oneroster-generator';
 import { createOneRoster, type Diagnostic } from '@nicelion/oneroster';
 import { bulkFiles, type Roster } from '#lib/roster.js';
-import { defaultSchoolGrades, type DistrictProfile } from '#lib/district-profile.js';
+import { schoolConfig, type DistrictProfile } from '#lib/district-profile.js';
 
 export class RosterInputError extends Error {}
 
@@ -33,55 +33,8 @@ export function districtConfig(profile: DistrictProfile): DistrictConfig {
 			sourcedId: profile.sourcedId || undefined,
 			abbreviation: profile.abbreviation || undefined
 		},
-		schools: profile.schools.map(
-			({
-				name,
-				overrides,
-				sourcedId,
-				abbreviation,
-				counts,
-				grades,
-				courseDetails,
-				periodsPerDay,
-				scheduleConflictPolicy,
-				maxClassesPerTeacher,
-				teacherCapacityPolicy,
-				maxClassSize,
-				coursesPerStudent,
-				classSizePolicy
-			}) => {
-				return {
-					name,
-					overrides,
-					periodsPerDay,
-					scheduleConflictPolicy,
-					maxClassesPerTeacher,
-					teacherCapacityPolicy,
-					maxClassSize,
-					coursesPerStudent,
-					classSizePolicy,
-					sourcedId: sourcedId || undefined,
-					abbreviation: abbreviation || undefined,
-					grades: grades ?? [...defaultSchoolGrades],
-					counts: {
-						students: counts.studentsPerSchool,
-						teachers: counts.teachersPerSchool,
-						admins: counts.adminsPerSchool,
-						parentsPerStudent:
-							!profile.familyMode || profile.familyMode === 'fixed'
-								? counts.parentsPerStudent
-								: undefined,
-						courses: counts.coursesPerSchool,
-						classes: counts.classesPerSchool
-					},
-					courses:
-						courseDetails &&
-						Array.from(
-							{ length: counts.coursesPerSchool },
-							(_, index) => courseDetails[index] ?? {}
-						)
-				};
-			}
+		schools: profile.schools.map((school, index) =>
+			schoolConfig(school, index, !profile.familyMode || profile.familyMode === 'fixed')
 		),
 		idFormats: profile.idFormats,
 		calendar: profile.calendar,
