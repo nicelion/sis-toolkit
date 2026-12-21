@@ -417,6 +417,44 @@ the resolved school for school-local IDs and zero-based student positions.
 Each course with `keepCohorts` needs one section per eligible classroom and
 must include every member. Other courses can group students independently.
 
+## Set enrollment requirements by grade
+
+Use each offering's `settingsId` to identify the courses in a rule. These
+school settings give every ninth grader one math course and English I.
+The other 20 English seats go to eligible tenth graders.
+
+```ts
+const school = {
+  grades: ["09", "10"],
+  populationSources: [
+    { grade: "09", courseSettingsIds: [1, 2] },
+    { grade: "10", courseSettingsIds: [4] }
+  ],
+  courses: [
+    { settingsId: 1, title: "Algebra", grades: ["09"], sections: 6, classSize: { exact: 25 } },
+    { settingsId: 2, title: "Geometry", grades: ["09"], sections: 2, classSize: { exact: 25 } },
+    { settingsId: 3, title: "English I", grades: ["09", "10"], sections: 10,
+      classSize: { exact: 22 }, gradeAllocations: { "09": 200, "10": 20 } },
+    { settingsId: 4, title: "History", grades: ["10"], sections: 2, classSize: { exact: 25 } }
+  ],
+  enrollmentRequirements: [
+    { grade: "09", kind: "choose-one", courseSettingsIds: [1, 2] },
+    { grade: "09", kind: "required", courseSettingsIds: [3] },
+    { grade: "10", kind: "optional", courseSettingsIds: [3] }
+  ]
+} satisfies SchoolConfig;
+```
+
+Use `kind: "choose-several"` with `count: 2` to require two distinct
+courses from a group. A course can appear in one rule per grade.
+Optional courses fill requested seats or a student's remaining course load.
+An explicit student schedule must satisfy that grade's requirements.
+
+On an offering, `grades` controls eligibility and `gradeAllocations` fixes
+seat counts. Use `gradeWeights: { "09": 3, "10": 1 }` to prefer a 3-to-1
+split where seats are flexible. An omitted weight defaults to one.
+A weight cannot make an ineligible student eligible.
+
 ## Plan student enrollments
 
 Each student takes one section of every scheduled course offered for their grade by default. The generator shuffles students separately for each course using the district seed, then fills the least occupied sections. The planner starts with balanced sections. Fixed seats and period availability can affect the final sizes.
