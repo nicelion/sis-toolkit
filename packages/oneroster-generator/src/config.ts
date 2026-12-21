@@ -18,6 +18,7 @@ import { reserveFamilies } from "./explicit.js";
 import { familySettings, resolveFamilies, type FamilySettings } from "./families.js";
 import { planTeaching } from "./teaching.js";
 import { planSchedule, type SchoolSchedule } from "./timetable.js";
+import { applyCohorts } from "./cohorts.js";
 import { planEnrollments } from "./enrollments.js";
 import { isOffering, planCourses, type ResolvedCourse } from "./courses.js";
 import { idFormats, type IdKind } from "./identity.js";
@@ -90,6 +91,8 @@ const course = courseDefinition.extend({
   terms,
   title: z.string().optional(),
   sections: count.optional(),
+  /** Keep each eligible classroom together in its own section. */
+  keepCohorts: z.boolean().optional(),
   /** Section sizes used to establish a course-driven population. */
   classSize: classSize.optional(),
   /** Relative grade preferences among eligible students. Omitted weights default to one. */
@@ -501,11 +504,13 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     };
     const timetable = !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
-    if (!diagnostics.length && (timetable || usesRequirements(school) || effective.maxClassSize !== undefined ||
+    if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts) || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
       const result = planEnrollments(school, seed, index);
-      if (result.valid) students = result.data;
-      else diagnostics.push(...result.diagnostics);
+      if (result.valid) {
+        students = result.data;
+        applyCohorts(school, students, index, diagnostics);
+      } else diagnostics.push(...result.diagnostics);
     }
     counts.classes = courses.reduce(
       (total, course) => total + course.sections,
@@ -620,12 +625,15 @@ export function invalidConfig(error: z.ZodError): Result<never> {
   return { valid: false, diagnostics };
 }
 
+/** A district with persistent settings identities or diagnostics for invalid input. */
+export type SettingsIdentityResult = Result<DistrictConfig>;
+
 /** Give a copy of a legacy district persistent settings identities before editing it. */
-export function identifySettings(input: DistrictConfig): Result<DistrictConfig> {
+export function identifySettings(input: DistrictConfig): SettingsIdentityResult {
   return prepareSettings(input, true);
 }
 
-function prepareSettings(input: unknown, migrate: boolean): Result<DistrictConfig> {
+function prepareSettings(input: unknown, migrate: boolean): SettingsIdentityResult {
   const parsed = district.safeParse(input);
   if (!parsed.success) return invalidConfig(parsed.error);
   const { schoolCount, schools, ...rest } = parsed.data;
