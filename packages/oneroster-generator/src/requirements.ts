@@ -26,7 +26,7 @@ function preference(course: School["courses"][number], grades: string[], grade: 
 }
 
 export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: number) => string,
-  members: Set<number>[], shuffle: (students: number[]) => number[]): Result<void> {
+  members: Set<number>[], shuffle: (students: number[]) => number[], relaxCapacity = false): Result<void> {
   const { courses, grades, enrollmentRequirements: rules = [] } = school;
   function fail(message: string): Result<never> {
     return { valid: false, diagnostics: [{ severity: "error", code: "invalid_requirement",
@@ -46,7 +46,7 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
     const target = size && "target" in size ? size.target * course.sections : undefined;
     const min = size && "min" in size ? size.min * course.sections : 0;
     const max = size && "max" in size ? size.max * course.sections : Infinity;
-    const capacity = school.classSizePolicy === "overfill" || !school.maxClassSize ? Infinity : school.maxClassSize * course.sections;
+    const capacity = (relaxCapacity && !size && !course.gradeAllocations && !course.cohortSeats) || school.classSizePolicy === "overfill" || !school.maxClassSize ? Infinity : school.maxClassSize * course.sections;
     const requested = exact ?? allocated ?? target ?? min;
     const node = flow.node();
     flow.connect(node, root, Math.max(min, exact ?? allocated ?? target ?? 0),
@@ -123,7 +123,14 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
     }
     group(remaining, load === undefined ? undefined : load - required);
   }
-  if (!flow.solve()) return fail("Reconcile required courses, grade allocations and section capacities.");
+  if (!flow.solve()) {
+    // Retry before placing students, so the section planner can quantify the
+    // shortfall without relaxing eligibility, exact sizes or grade allocations.
+    if (!relaxCapacity && school.maxClassSize) {
+      return assignCourses(school, schoolIndex, gradeOf, members, shuffle, true);
+    }
+    return fail("Reconcile required courses, grade allocations and section capacities.");
+  }
   for (const place of placements) place();
   return { valid: true, data: undefined, diagnostics: [] };
 }

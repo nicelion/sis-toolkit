@@ -41,6 +41,20 @@ export interface GeneratorDiagnostic {
   operationIndex?: number;
   /** Available candidates when a group selection exceeds eligibility. */
   eligibleCount?: number;
+  /** Required seats and available seats before applying a class size policy. */
+  expected?: number;
+  actual?: number;
+  missingSeats?: number;
+  /** Explicit remedy used to resolve the shortfall. */
+  appliedPolicy?: "add-sections" | "overfill" | "skip";
+  /** Stable course identity when configured. */
+  courseSettingsId?: number;
+  /** Alternatives for a section capacity conflict. */
+  proposedChanges?: (
+    | { policy: "add-sections"; sections: number }
+    | { policy: "overfill"; largestClass: number }
+    | { policy: "skip"; unplaced: number }
+  )[];
 }
 
 /** A successful value or failure diagnostics without a partial value. */
@@ -168,6 +182,8 @@ const school = identity.extend({
 const district = z.strictObject({
   courseCatalog: z.array(catalogEntry).optional(),
   families: familySettings.optional(),
+  /** Promote selected planning warning codes to generation errors. */
+  strictWarnings: z.array(text).optional(),
   seed: count.optional(),
   nameScope: z.enum(["school", "district"]).optional(),
   calendar: calendar.optional(),
@@ -358,6 +374,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   if (!parsed.valid) return parsed;
   const { schools, defaults, ...config } = parsed.data;
   const diagnostics: GeneratorDiagnostic[] = [];
+  const warnings: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
   checkCalendar(year, diagnostics);
   const termNames = new Set(year.terms.map((term) => term.title));
@@ -519,6 +536,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
       const result = planEnrollments(school, seed, index);
       if (result.valid) {
+        warnings.push(...result.diagnostics);
         students = result.data;
         applyCohorts(school, students, index, diagnostics);
       } else diagnostics.push(...result.diagnostics);
@@ -594,10 +612,14 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       checkTemplates(school, `schools[${index}]`, school.abbreviation),
     );
   }
-  if (diagnostics.length) return { valid: false, diagnostics };
+  for (const warning of warnings) {
+    if (config.strictWarnings?.includes(warning.code)) warning.severity = "error";
+  }
+  diagnostics.push(...warnings);
+  if (diagnostics.some(d => d.severity === "error")) return { valid: false, diagnostics };
   return {
     valid: true,
-    diagnostics: [],
+    diagnostics,
     data: {
       ...config,
       families,

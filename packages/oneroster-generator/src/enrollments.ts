@@ -1,6 +1,6 @@
 import { assignCourses, usesRequirements } from "./requirements.js";
 import { generateMersenne32Randomizer } from "@faker-js/faker";
-import type { ResolvedDistrictConfig, Result } from "./config.js";
+import type { GeneratorDiagnostic, ResolvedDistrictConfig, Result } from "./config.js";
 
 /** Zero-based student indexes grouped by course, then section. */
 export type EnrollmentPlan = number[][][];
@@ -111,12 +111,27 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
     if (coursesPerStudent) flexible.push(student);
   }
 
+  const warnings: GeneratorDiagnostic[] = [];
   function handleOverflow(c: number): Result<never> | undefined {
     const course = courses[c]!;
     const required = Math.ceil(load(c) / limit);
-    if (required <= course.sections || policy === "overfill") return;
-    if (policy === "error") return fail("class_capacity", `courses[${c}].sections`,
-      `${course.title} needs at least ${required} sections for ${load(c)} students at this class size.`);
+    if (required <= course.sections) return;
+    const expected = load(c);
+    const actual = course.sections * limit;
+    const missingSeats = expected - actual;
+    const diagnostic: GeneratorDiagnostic = {
+      severity: policy === "error" ? "error" : "warning", code: "class_capacity", path: `schools[${schoolIndex}].courses[${c}].sections`,
+      courseSettingsId: course.settingsId, expected, actual, missingSeats,
+      message: `${course.title} needs ${expected} seats but has ${actual}, short by ${missingSeats}.`,
+      proposedChanges: [
+        { policy: "add-sections", sections: required },
+        { policy: "overfill", largestClass: Math.ceil(expected / course.sections) },
+        { policy: "skip", unplaced: missingSeats }
+      ]
+    };
+    if (policy === "error") return { valid: false, diagnostics: [diagnostic] };
+    warnings.push({ ...diagnostic, appliedPolicy: policy });
+    if (policy === "overfill") return;
     if (policy === "add-sections") {
       course.sections = required;
       return;
@@ -175,5 +190,5 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
     }
     for (const group of groups) group.sort((a, b) => a - b);
   }
-  return { valid: true, data: sections, diagnostics: [] };
+  return { valid: true, data: sections, diagnostics: warnings };
 }
