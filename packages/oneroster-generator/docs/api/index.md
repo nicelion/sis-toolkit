@@ -25,6 +25,9 @@ sidebar_position: 10
 | [District](interfaces/District.md) | An independent in-memory branch of one district. |
 | [DistrictDeparture](interfaces/DistrictDeparture.md) | End all active assignments and disable access for selected people. |
 | [EmailChange](interfaces/EmailChange.md) | Edit just the email address, leaving the login intact. |
+| [Exchange](interfaces/Exchange.md) | Detached bulk records for the OneRoster 1.2 writer. |
+| [ExchangeProfile](interfaces/ExchangeProfile.md) | Receiver representation only. Delivery and authentication belong to the caller. |
+| [ExchangeTrace](interfaces/ExchangeTrace.md) | Correspondence between a saved row and its representations in the same file. |
 | [FamilyReport](interfaces/FamilyReport.md) | Population observed at a revision compared with its generation preferences. |
 | [GenerationOptions](interfaces/GenerationOptions.md) | Optional output controls independent of generation settings. |
 | [GeneratorDiagnostic](interfaces/GeneratorDiagnostic.md) | A configuration or roster diagnostic. |
@@ -130,6 +133,7 @@ sidebar_position: 10
 | [generateBaseline](functions/generateBaseline.md) | Generate and retain one complete district, ready for storage or independent sessions. |
 | [generateBulkOmission](functions/generateBulkOmission.md) | Omit one user from a detached bulk export. The caller verifies prior publication. |
 | [generateDelta](functions/generateDelta.md) | Build a detached exchange of net changes since the receiver's saved revision. |
+| [generateExchange](functions/generateExchange.md) | Represent a saved district without running generation again. |
 | [generateFileSet](functions/generateFileSet.md) | Generate and validate one or more synthetic districts as a single exchange. |
 | [generateFileSetWithFamilyReports](functions/generateFileSetWithFamilyReports.md) | Report each district before selecting files, in input order, from the same generation pass. |
 | [generateParents](functions/generateParents.md) | Build a request to link each new parent to the listed students. |
