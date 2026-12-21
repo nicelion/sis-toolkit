@@ -431,6 +431,7 @@ In the example, the first course keeps the local title and subject. The second g
 
 | Input | Generated course |
 | --- | --- |
+| `{ scedCode: "02052" }` | Algebra I for eligible grades. Use `listScedCourses(grades)` to find available definitions. |
 | `{}` | A SCED course and its subject area |
 | `{ subjects: ["Mathematics"] }` | A SCED mathematics course |
 | `{ title: "Local History" }` | The supplied title, also used as the subject |
@@ -443,6 +444,8 @@ In `courses.csv`, a SCED selection uses the five-digit code as `courseCode` and 
 Each class inherits its course's terms, then the school's or district's selection when omitted. A single calendar term is selected automatically.
 
 ### Match courses to school grades
+
+For an explicit `scedCode`, set `allowGradeMismatch: true` to use all offered school grades when none match the course. Automatic selections always respect grade eligibility.
 
 Set `grades` on a school to limit automatic SCED selection. The generator uses the exact list, including gaps. For example, this school offers grades 6 and 8.
 

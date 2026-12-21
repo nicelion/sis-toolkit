@@ -6,10 +6,16 @@
 		mergeFamilyPreferences,
 		type DistrictProfile
 	} from './district-profile';
-	let { initial }: { initial: DistrictProfile['familyOptions'] } = $props();
+	let {
+		initial,
+		preset = $bindable()
+	}: {
+		initial: DistrictProfile['familyOptions'];
+		preset: NonNullable<NonNullable<DistrictProfile['familyOptions']>['preset']>;
+	} = $props();
 	const options = untrack(() => initial ?? {});
 	const keys = Object.keys(familyPreferences) as (keyof typeof familyPreferences)[];
-	let preset = $state(options.preset ?? 'realistic');
+
 	let preferences = $state<Partial<Record<keyof typeof familyPreferences, number>>>(
 		Object.fromEntries(
 			keys.filter((key) => options[key] !== undefined).map((key) => [key, options[key]])

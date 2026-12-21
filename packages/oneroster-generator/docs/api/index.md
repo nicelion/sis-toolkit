@@ -132,6 +132,7 @@ sidebar_position: 10
 | [generateStaff](functions/generateStaff.md) | Build an arrival with a specific staff role. |
 | [generateStudents](functions/generateStudents.md) | Build a student arrival. Overrides use zero-based positions in this request. |
 | [importBaseline](functions/importBaseline.md) | Start a district from complete bulk records and explicit conventions for future generation. |
+| [listScedCourses](functions/listScedCourses.md) | SCED definitions with OneRoster-safe subject names, optionally limited to offered grades. |
 | [nextGrades](functions/nextGrades.md) | Preview advancement in the supplied grade order. Missing, unknown or final grades cannot advance. |
 | [openDistrict](functions/openDistrict.md) | Resume saved records or branch from a snapshot without regenerating the district. |
 | [previewEmail](functions/previewEmail.md) | Render an email with the same normalization and primary role as generation. |

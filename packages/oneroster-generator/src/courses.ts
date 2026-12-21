@@ -30,7 +30,23 @@ const catalog = listCourses().map(course => ({
   eligible: courseGrades(course)
 }));
 
-function coursePicker(seed: number, schoolIndex: number, grades: string[] | undefined) {
+const byCode = new Map(catalog.map(course => [course.code, course]));
+
+/** SCED definitions with OneRoster-safe subject names, optionally limited to offered grades. */
+export function listScedCourses(grades?: readonly string[]): {
+  /** Five-digit SCED identifier. */
+  code: string;
+  /** Title from the SCED catalog. */
+  title: string;
+  /** Subject area without CSV list separators. */
+  subject: string;
+}[] {
+  const keys = grades?.map(gradeKey);
+  return catalog.filter(c => !keys || keys.some(key => c.eligible.includes(key)))
+    .map(({ code, title, subject }) => ({ code, title, subject }));
+}
+
+function coursePicker(seed: number, schoolIndex: number, grades: string[] | undefined, reserved: Set<string>) {
   // An omitted grade list is reserved for checking pre-filter snapshot settings.
   const keys = grades ? [...new Set(grades.map(gradeKey))] : [];
   const available = grades ? catalog.filter(c => keys.some(g => c.eligible.includes(g))) : catalog;
@@ -46,7 +62,7 @@ function coursePicker(seed: number, schoolIndex: number, grades: string[] | unde
   }
 
   const pools = new Map<string, ReturnType<typeof candidates>>();
-  const used = new Set<string>();
+  const used = new Set(available.filter(c => reserved.has(c.code)).map(c => c.code));
   const random = generateMersenne32Randomizer();
   random.seed([seed, schoolIndex]);
   let nextGrade = 0;
@@ -80,16 +96,18 @@ function coursePicker(seed: number, schoolIndex: number, grades: string[] | unde
 
 export function planCourses(counts: { classes: number; courses: number }, courses: SchoolConfig["courses"],
   terms: string[] | undefined, seed: number, schoolIndex: number, grades: string[] | undefined): ResolvedCourse[] {
-  const pick = coursePicker(seed, schoolIndex, grades);
+  const reserved = new Set(courses?.flatMap(course => course.scedCode ? [course.scedCode] : []));
+  const pick = coursePicker(seed, schoolIndex, grades, reserved);
   return Array.from({ length: counts.courses }, (_, index) => {
     const course = courses?.[index];
     const supplied = course?.title?.trim() ? course.title : undefined;
-    const selected = supplied ? undefined : pick(course?.subjects);
-    const title = supplied ?? selected?.title ?? "Course " + (index + 1);
+    const selected = course?.scedCode ? byCode.get(course.scedCode) : supplied ? undefined : pick(course?.subjects);
+    const eligible = selected && grades?.filter(g => selected.eligible.includes(gradeKey(g)));
+    const title = selected?.title ?? supplied ?? "Course " + (index + 1);
     return {
       title,
       ...(selected && { scedCode: selected.code }),
-      ...(selected && grades && { grades: grades.filter(g => selected.eligible.includes(gradeKey(g))) }),
+      ...(eligible && { grades: !eligible.length && course?.scedCode && course.allowGradeMismatch ? grades : eligible }),
       subjects: selected ? [selected.subject] : course?.subjects ?? (title.includes(",") ? [] : [title]),
       terms: course?.terms ?? terms,
       sections: course?.sections ?? allocatedSections(counts.classes, counts.courses, index)

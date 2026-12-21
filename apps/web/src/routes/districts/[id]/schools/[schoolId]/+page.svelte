@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { listScedCourses } from '@nicelion/oneroster-generator';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import {
@@ -14,6 +15,7 @@
 	let courses = $derived(
 		(form?.values?.courseDetails ?? data.courseDetails).map((course) => ({
 			...course,
+			custom: false,
 			key: Symbol(),
 			existingSubjects: parseCourseSubjects(course.subjects)
 		}))
@@ -55,6 +57,8 @@
 				coursesPerSchool: courses.length
 			},
 			courseDetails: courses.map((course) => ({
+				scedCode: course.scedCode,
+				allowGradeMismatch: course.scedCode ? true : undefined,
 				title: course.title,
 				terms: course.terms.length ? course.terms : undefined,
 				subjects: course.subjects ? parseCourseSubjects(course.subjects) : undefined,
@@ -63,20 +67,59 @@
 		};
 		return previewClasses(schools, data.seed, data.calendar, data.classTerms)?.[data.schoolIndex];
 	});
-	let courseGroups = $derived([
-		{ label: 'Predefined courses', courses: data.predefinedCourses },
-		{ label: 'Saved courses', courses: data.catalogCourses }
-	]);
+	const catalog = listScedCourses();
+	let eligible = $derived(new Set(listScedCourses(school.grades).map((c) => c.code)));
+	let search = $state('');
 	let courseToAdd = $state('');
+	function filterCatalog(query: string) {
+		const term = query.trim().toLowerCase();
+		return catalog.filter((c) =>
+			[c.code, c.title, c.subject].join(' ').toLowerCase().includes(term)
+		);
+	}
+	let matches = $derived(filterCatalog(search));
+	let picker = $state<HTMLDialogElement>();
+	let rowIndex = $state(0);
+	let rowQuery = $state('');
+	let results = $derived(filterCatalog(rowQuery));
+	let limit = $state(40);
+
+	function openPicker(index: number) {
+		rowIndex = index;
+		rowQuery = '';
+		limit = 40;
+		picker?.showModal();
+		picker?.querySelector('input')?.focus();
+	}
+
+	function chooseCourse(definition?: (typeof catalog)[number]) {
+		const subjects = definition ? [definition.subject] : [];
+		courses = courses.map((course, index) =>
+			index === rowIndex
+				? {
+						...course,
+						custom: false,
+						scedCode: definition?.code,
+						title: definition?.title ?? '',
+						subjects: subjects.join(', '),
+						existingSubjects: subjects
+					}
+				: course
+		);
+		picker?.close();
+	}
 
 	function addCourse() {
-		const selectedCourse = courseGroups
-			.flatMap((group) => group.courses)
-			.find((course) => course.id === courseToAdd);
+		const definition = catalog.find((c) => c.code === courseToAdd);
+		const selectedCourse = definition
+			? { title: definition.title, subjects: [definition.subject] }
+			: data.catalogCourses.find((c) => c.id === courseToAdd);
 		courses = [
 			...courses,
 			{
 				key: Symbol(),
+				custom: courseToAdd === 'custom',
+				scedCode: definition?.code,
 				title: selectedCourse?.title ?? '',
 				subjects: selectedCourse?.subjects.join(', ') ?? '',
 				existingSubjects: selectedCourse?.subjects ?? [],
@@ -85,6 +128,7 @@
 			}
 		];
 		courseToAdd = '';
+		search = '';
 	}
 </script>
 
@@ -267,35 +311,69 @@
 		{/if}
 		{#if courses.length > 0}
 			<p class="mt-3 text-sm text-slate-600">
-				Blank titles are generated. Blank class counts use the values shown.
+				Blank titles use the SCED courses shown for this school’s grades. Blank class counts use the
+				values shown.
 			</p>
 			<p class="mt-1 text-sm text-slate-600">
-				Leave the title and subjects blank to pick a SCED course for this school’s grades. Custom
-				titles default to their own subject.
+				Type a title to override the default, or choose a SCED course for that row. Editing a
+				selected title or subject makes it a custom course.
 			</p>
 		{:else}
 			<p class="mt-3 text-sm text-slate-600">No courses in this plan.</p>
 		{/if}
 		{#each courses as course, index (course.key)}
+			{@const planned = preview?.courses[index]}
+			<input type="hidden" name="scedCode" value={course.scedCode ?? ''} />
 			<div class="mt-3 flex flex-wrap items-start gap-3">
-				<label class="block min-w-40 flex-1 basis-full text-sm font-medium sm:basis-0">
-					Course title {index + 1}
-					<input
-						class="form-input"
-						name="title"
-						value={course.title}
-						oninput={(event) => (course.title = event.currentTarget.value)}
-						readonly={data.hasBaseline}
-					/>
-				</label>
+				<div class="min-w-40 flex-1 basis-full text-sm font-medium sm:basis-0">
+					<label class="block">
+						Course title {index + 1}
+						<input
+							class="form-input"
+							name="title"
+							required={course.custom}
+							pattern={course.custom ? '.*\\S.*' : undefined}
+							placeholder={course.custom ? 'Enter a custom title' : planned?.title}
+							value={course.title}
+							oninput={(event) => {
+								const title = event.currentTarget.value;
+								courses = courses.map((row) =>
+									row.key === course.key ? { ...row, title, scedCode: undefined } : row
+								);
+							}}
+							readonly={data.hasBaseline}
+						/>
+					</label>
+					<div class="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs">
+						{#if !course.custom && planned?.scedCode}<span class="text-slate-600">
+								SCED {planned.scedCode}{eligible.has(planned.scedCode)
+									? ''
+									: ' · All school grades (override)'}
+							</span>{/if}
+						{#if !data.hasBaseline}
+							<button
+								type="button"
+								aria-haspopup="dialog"
+								aria-label="Choose SCED for course {index + 1}"
+								class="py-1 font-semibold text-teal-800 hover:underline"
+								onclick={() => openPicker(index)}
+							>
+								Choose SCED <span aria-hidden="true">▾</span>
+							</button>
+						{/if}
+					</div>
+				</div>
 				<div class="min-w-32 flex-1 basis-full sm:basis-0">
 					<SubjectPicker
 						label="Subjects for course {index + 1}"
+						placeholder={course.custom && !course.title ? undefined : planned?.subjects.join(', ')}
 						value={course.subjects}
 						existingSubjects={course.existingSubjects}
 						readOnly={data.hasBaseline}
 						onChange={(subjects: string) => {
-							courses = courses.map((row) => (row.key === course.key ? { ...row, subjects } : row));
+							courses = courses.map((row) =>
+								row.key === course.key ? { ...row, subjects, scedCode: undefined } : row
+							);
 						}}
 					/>
 				</div>
@@ -354,27 +432,55 @@
 			</div>
 		{/each}
 		{#if !data.hasBaseline}
-			<div class="mt-4 flex flex-wrap items-end gap-3">
-				<label class="block w-full text-sm font-medium sm:max-w-sm">
+			<div class="mt-5 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-4">
+				<label class="min-w-44 flex-1 text-sm font-medium">
+					Search SCED
+					<input
+						class="form-input"
+						type="search"
+						placeholder="Code, title or subject"
+						value={search}
+						oninput={(event) => {
+							search = event.currentTarget.value;
+							courseToAdd = search.trim() ? (matches[0]?.code ?? '') : '';
+						}}
+					/>
+				</label>
+				<label class="min-w-0 basis-full text-sm font-medium sm:flex-[2]">
 					Course to add
 					<select class="form-input" bind:value={courseToAdd}>
-						<option value="">Custom course</option>
-						{#each courseGroups as group (group.label)}
-							{#if group.courses.length}
-								<optgroup label={group.label}>
-									{#each group.courses as course (course.id)}
-										<option value={course.id}>
-											{course.title}{course.subjects.length
-												? ` · ${course.subjects.join(', ')}`
-												: ''}
-										</option>
-									{/each}
-								</optgroup>
-							{/if}
-						{/each}
+						<option value="">
+							{search.trim() && !matches.length
+								? 'No matching SCED courses'
+								: 'Automatic SCED course'}
+						</option>
+						<optgroup label="SCED courses ({matches.length})">
+							{#each matches as course (course.code)}
+								<option value={course.code}>
+									{course.code} · {course.title} · {course.subject}{eligible.has(course.code)
+										? ''
+										: ' · Outside school grades'}
+								</option>
+							{/each}
+						</optgroup>
+						{#if data.catalogCourses.length}
+							<optgroup label="Saved courses">
+								{#each data.catalogCourses as course (course.id)}
+									<option value={course.id}>
+										{course.title}{course.subjects.length ? ' · ' + course.subjects.join(', ') : ''}
+									</option>
+								{/each}
+							</optgroup>
+						{/if}
+						<option value="custom">Custom course</option>
 					</select>
 				</label>
-				<button type="button" class="secondary-button" onclick={addCourse}>
+				<button
+					type="button"
+					class="secondary-button disabled:opacity-50"
+					disabled={Boolean(search.trim() && !matches.length && !courseToAdd)}
+					onclick={addCourse}
+				>
 					<span aria-hidden="true">+</span> Add course
 				</button>
 			</div>
@@ -388,3 +494,66 @@
 		</div>
 	{/if}
 </form>
+
+{#if !data.hasBaseline}
+	<dialog
+		bind:this={picker}
+		aria-labelledby="picker-title"
+		class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/40"
+	>
+		<div class="flex items-center justify-between gap-2">
+			<h2 id="picker-title" class="text-lg font-semibold">Choose SCED for course {rowIndex + 1}</h2>
+			<button
+				type="button"
+				class="text-sm font-medium text-slate-600 hover:underline"
+				onclick={() => picker?.close()}
+			>
+				Cancel
+			</button>
+		</div>
+		<label class="mt-4 block text-sm font-medium">
+			Search by code, title or subject
+			<input
+				class="form-input"
+				type="search"
+				bind:value={rowQuery}
+				oninput={() => (limit = 40)}
+				placeholder="Algebra I or 02052"
+			/>
+		</label>
+		<p class="my-3 text-xs text-slate-600" role="status">
+			{results.length} matching {results.length === 1 ? 'course' : 'courses'} in the full SCED catalog
+		</p>
+		{#key rowQuery}
+			<div
+				class="max-h-[45vh] divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200"
+			>
+				{#each results.slice(0, limit) as item (item.code)}
+					<button
+						type="button"
+						class="block w-full px-3 py-2 text-left text-sm hover:bg-teal-50 focus-visible:outline-offset-[-2px]"
+						onclick={() => chooseCourse(item)}
+					>
+						<span class="font-semibold">{item.title}</span>
+						<span class="block text-xs text-slate-600">SCED {item.code} · {item.subject}</span>
+						{#if !eligible.has(item.code)}<span class="block text-xs text-amber-800">
+								Outside school grades · Applies to all grades at this school
+							</span>{/if}
+					</button>
+				{:else}<p class="p-3 text-sm">
+						Try another search or cancel to enter a custom title.
+					</p>{/each}
+				{#if results.length > limit}<button
+						type="button"
+						class="w-full p-3 text-sm font-semibold text-teal-800"
+						onclick={() => (limit += 40)}
+					>
+						Show more courses
+					</button>{/if}
+			</div>
+		{/key}
+		<button type="button" class="secondary-button mt-4" onclick={() => chooseCourse()}>
+			Use automatic title and subject
+		</button>
+	</dialog>
+{/if}

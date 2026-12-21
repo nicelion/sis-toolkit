@@ -4,6 +4,7 @@ test('follow a potential conflict from school dashboard to both sections', async
 	await page.goto('/');
 	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Schedule checks');
+	await page.getByRole('button', { name: 'Schools', exact: true }).click();
 	await page.getByLabel('Teachers', { exact: true }).fill('2');
 	await page.getByLabel('School name').fill('River High');
 	await page.getByLabel('Students', { exact: true }).fill('3');

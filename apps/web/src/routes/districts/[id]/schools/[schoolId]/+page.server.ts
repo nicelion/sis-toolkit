@@ -7,7 +7,7 @@ import {
 	type CourseDetails,
 	type SchoolProfile
 } from '#lib/district-profile.js';
-import { listCatalogCourses, predefinedCourses } from '#lib/server/course-catalog.js';
+import { listCatalogCourses } from '#lib/server/course-catalog.js';
 import { getDistrictProfile, updateDistrictProfile } from '#lib/server/district-profiles.js';
 import { getBaselineCounts } from '#lib/server/roster-exports.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -33,6 +33,7 @@ export const load: PageServerLoad = ({ params }) => {
 		courseDetails: Array.from({ length: school.counts.coursesPerSchool }, (_, index) => {
 			const course = school.courseDetails?.[index];
 			return {
+				scedCode: course?.scedCode,
 				title: course?.title ?? '',
 				subjects: course?.subjects?.join(', ') ?? '',
 				sections: String(course?.sections ?? ''),
@@ -44,8 +45,7 @@ export const load: PageServerLoad = ({ params }) => {
 		schoolIndex: district.schools.indexOf(school),
 		defaultClassCount: school.counts.classesPerSchool,
 		hasBaseline,
-		catalogCourses: hasBaseline ? [] : listCatalogCourses(),
-		predefinedCourses: hasBaseline ? [] : predefinedCourses
+		catalogCourses: hasBaseline ? [] : listCatalogCourses()
 	};
 };
 
@@ -59,9 +59,11 @@ export const actions: Actions = {
 
 		const text = (value: FormDataEntryValue | undefined) =>
 			typeof value === 'string' ? value.trim() : '';
+		const codes = formData.getAll('scedCode');
 		const subjects = formData.getAll('subjects');
 		const sections = formData.getAll('sections');
 		const courseDetails = formData.getAll('title').map((title, index) => ({
+			scedCode: text(codes[index]) || undefined,
 			title: text(title),
 			subjects: text(subjects[index]),
 			sections: text(sections[index]),
@@ -98,7 +100,7 @@ export const actions: Actions = {
 		if (!/^\d+$/.test(target))
 			return fail(400, { values, error: 'Enter a nonnegative whole number for the class target.' });
 		const courses: CourseDetails[] = [];
-		for (const [index, { title, subjects, sections, terms }] of courseDetails.entries()) {
+		for (const [index, { title, subjects, sections, terms, scedCode }] of courseDetails.entries()) {
 			const count = sections === '' ? undefined : Number(sections);
 			if (count !== undefined && (!/^\d+$/.test(sections) || !Number.isSafeInteger(count))) {
 				return fail(400, {
@@ -108,6 +110,8 @@ export const actions: Actions = {
 			}
 			const subjectNames = parseCourseSubjects(subjects);
 			courses.push({
+				scedCode,
+				allowGradeMismatch: scedCode ? true : undefined,
 				title,
 				subjects: subjectNames.length ? subjectNames : undefined,
 				terms: terms.length ? terms : undefined,

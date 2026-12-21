@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { untrack } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
 	import FamilyPreferences from './FamilyPreferences.svelte';
 	import IdFormat from './IdFormat.svelte';
 	import EmailTemplates from './EmailTemplates.svelte';
@@ -10,7 +10,7 @@
 		countKeys,
 		previewClasses,
 		isCoursePlanCount,
-		prefixKeys,
+		type PrefixKey,
 		rosterCounts,
 		schoolGradeLevels,
 		type DistrictProfile
@@ -27,342 +27,523 @@
 			}))
 		)
 	);
-	let advancedOpen = $derived(Boolean(error));
+	const schoolCounts = countKeys.filter((key) => key !== 'parentsPerStudent');
+	const steps = ['District', 'Calendar', 'Schools', 'Families', 'People'] as const;
+	type Step = (typeof steps)[number];
+	let step = $state<Step>('District');
+	let current = $derived(steps.indexOf(step));
+	let navigation: HTMLElement;
+	let name = $state(untrack(() => initial.name));
+	let year = $state(untrack(() => ({ ...initial.calendar })));
+	let preset = $state(untrack(() => initial.familyOptions?.preset ?? 'realistic'));
+	let districtId = $state(untrack(() => initial.sourcedId ?? ''));
+	function navigate(next: Step) {
+		step = next;
+		navigation.querySelectorAll('button')[steps.indexOf(next)].focus({ preventScroll: true });
+		navigation.scrollIntoView({ block: 'start' });
+	}
+
+	// All steps stay mounted so the browser submits a single complete profile.
+	function revealInvalid(event: Event) {
+		const field = event.target;
+		if (
+			!(field instanceof HTMLElement) ||
+			field !==
+				(event.currentTarget as HTMLFormElement).querySelector(
+					'input:invalid,select:invalid,textarea:invalid'
+				)
+		)
+			return;
+		const target = field.closest<HTMLElement>('[data-step]')?.dataset.step;
+		if (target) flushSync(() => (step = target as Step));
+	}
+
 	let seed = $state(untrack(() => initial.seed));
 	let preview = $derived(
-		previewClasses(schools, Number(seed), initial.calendar, initial.classTerms)
+		previewClasses(
+			schools,
+			Number(seed),
+			{
+				...year,
+				terms: terms.map(({ title, startDate, endDate }) => ({ title, startDate, endDate }))
+			},
+			terms.length > 1 ? terms.filter((t) => t.selected).map((t) => t.title) : undefined
+		)
 	);
 	let familyMode = $state(untrack(() => initial.familyMode ?? 'fixed'));
+	function total(key: 'studentsPerSchool' | 'teachersPerSchool' | 'adminsPerSchool') {
+		return schools.reduce((sum, school) => sum + Number(school.counts[key]), 0);
+	}
+	let totals = $derived({
+		Schools: schools.length,
+		Students: total('studentsPerSchool'),
+		Teachers: total('teachersPerSchool'),
+		Administrators: total('adminsPerSchool')
+	});
 	let saving = $state(false);
 </script>
 
-<form
-	method="POST"
-	action="?/save&settings"
-	class="mt-7 space-y-5"
-	use:enhance={() => {
-		saving = true;
-		return async ({ update }) => {
-			try {
-				await update();
-			} finally {
-				saving = false;
-			}
-		};
-	}}
->
-	<!-- Keep implicit form submission on Save district. -->
-	<button type="submit" hidden disabled={saving}>Save district</button>
-	{#if error}
-		<p
-			role="alert"
-			class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-900"
-		>
-			{error}
-		</p>
-	{/if}
-
-	<section
-		aria-labelledby="district-details"
-		class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
-	>
-		<h2 id="district-details" class="text-lg font-semibold tracking-tight">District details</h2>
-		<div class="mt-4 grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
-			<label class="block text-sm font-medium">
-				District name
-				<input
-					class="form-input"
-					name="name"
-					value={initial.name}
-					placeholder="Pine Valley School District"
-					required
-				/>
-			</label>
-			<label class="block text-sm font-medium">
-				District abbreviation <span class="font-normal text-slate-600">(optional)</span>
-				<input class="form-input" name="abbreviation" bind:value={districtAbbreviation} />
-			</label>
-			<label class="block text-sm font-medium">
-				Family contacts
-				<select class="form-input" name="familyMode" bind:value={familyMode}>
-					<option value="realistic">Realistic families</option>
-					<option value="fixed">Fixed parents per student</option>
-					<option value="none">No contacts</option>
-				</select>
-			</label>
-		</div>
-		{#if familyMode === 'realistic'}
-			<FamilyPreferences initial={initial.familyOptions} />
-		{/if}
-	</section>
-
-	<section
-		aria-labelledby="district-calendar"
-		class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
-	>
-		<h2 id="district-calendar" class="text-lg font-semibold tracking-tight">Academic calendar</h2>
+{#snippet formats(keys: PrefixKey[])}
+	<fieldset class="mt-6 border-t border-slate-200 pt-1">
+		<legend class="pr-3 font-semibold">sourcedId formats</legend>
 		<p class="mt-1 text-sm text-slate-600">
-			End dates are the first day outside the school year or term.
+			Leave a prefix blank to use the default. Sequences start at 1.
 		</p>
-		<div class="mt-4 grid gap-3 sm:grid-cols-3">
-			<label>
-				School year name<input
-					required
-					class="form-input"
-					name="calendar.title"
-					value={initial.calendar.title}
-				/>
-			</label>
-			<label>
-				School year start<input
-					required
-					class="form-input"
-					type="date"
-					name="calendar.startDate"
-					value={initial.calendar.startDate}
-				/>
-			</label>
-			<label>
-				School year end<input
-					required
-					class="form-input"
-					type="date"
-					name="calendar.endDate"
-					value={initial.calendar.endDate}
-				/>
-			</label>
+		<div class="mt-3 grid gap-4 lg:grid-cols-2">
+			{#each keys as key (key)}<IdFormat entity={key} {initial} />{/each}
 		</div>
-		{#each terms as term, i (term)}
-			<fieldset class="mt-4 grid gap-3 sm:grid-cols-3">
-				<legend class="font-semibold">Term {i + 1}</legend>
-				<label>
-					Term name<input
-						required
-						class="form-input"
-						name="calendar.termTitle"
-						bind:value={term.title}
-					/>
-				</label>
-				<label>
-					Term start<input
-						required
-						class="form-input"
-						type="date"
-						name="calendar.termStartDate"
-						bind:value={term.startDate}
-					/>
-				</label>
-				<label>
-					Term end<input
-						required
-						class="form-input"
-						type="date"
-						name="calendar.termEndDate"
-						bind:value={term.endDate}
-					/>
-				</label>
-				{#if terms.length > 1}
-					<label class="sm:col-span-2">
-						<input type="checkbox" name="classTerm" value={i} bind:checked={term.selected} /> Assign
-						classes to {term.title || 'this term'} by default
-					</label>
-					<button type="button" class="secondary-button" onclick={() => terms.splice(i, 1)}>
-						Remove term
-					</button>
-				{/if}
-			</fieldset>
-		{/each}
+	</fieldset>
+{/snippet}
+
+<nav
+	aria-label="District setup"
+	bind:this={navigation}
+	class="mt-6 mb-5 grid scroll-mt-4 grid-cols-5 border-b border-slate-200"
+>
+	{#each steps as label, i (label)}
 		<button
 			type="button"
-			class="secondary-button mt-4"
-			onclick={() => terms.push({ title: '', startDate: '', endDate: '', selected: false })}
+			aria-current={step === label ? 'step' : undefined}
+			onclick={() => navigate(label)}
+			class="flex flex-col items-center justify-center gap-2 border-b-2 border-transparent py-3 text-xs font-semibold text-slate-500 hover:bg-teal-50 aria-[current=step]:border-teal-700 aria-[current=step]:text-teal-800 sm:flex-row sm:text-sm"
 		>
-			Add term
+			<span
+				aria-hidden="true"
+				class="grid size-6 place-items-center rounded-full text-xs {step === label
+					? 'bg-teal-800 text-white'
+					: 'bg-slate-200 text-slate-600'}"
+			>
+				{i + 1}
+			</span>{label}
 		</button>
-	</section>
-
-	<section
-		aria-labelledby="district-schools"
-		class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+	{/each}
+</nav>
+<div class="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_31%]">
+	<form
+		oninvalidcapture={revealInvalid}
+		method="POST"
+		action="?/save&settings"
+		class="min-w-0 space-y-5"
+		use:enhance={() => {
+			saving = true;
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					saving = false;
+				}
+			};
+		}}
 	>
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div>
-				<h2 id="district-schools" class="text-lg font-semibold tracking-tight">Schools</h2>
-				<p class="mt-1 text-sm text-slate-600">
-					Set grade levels and roster sizes. Opening school details saves the district.
-				</p>
-			</div>
-			<button type="button" class="secondary-button" onclick={() => schools.push(blankSchool())}>
-				<span aria-hidden="true">+</span> Add school
-			</button>
-		</div>
+		<!-- Keep implicit form submission on Save district. -->
+		<button type="submit" hidden disabled={saving}>Save district</button>
+		{#if error}
+			<p
+				role="alert"
+				class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-900"
+			>
+				{error}
+			</p>
+		{/if}
 
-		{#each schools as school, index (school)}
-			<fieldset class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
-				<legend class="px-1 text-sm font-semibold">School {index + 1}</legend>
-				<input type="hidden" name="school" value={index} />
-				<input type="hidden" name="school.{index}.id" value={school.id ?? ''} />
-				<div
-					class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto]"
-				>
-					<label class="block text-sm font-medium">
-						School name
-						<input
-							class="form-input"
-							name="school.{index}.name"
-							bind:value={school.name}
+		<section
+			data-step="District"
+			hidden={step !== 'District'}
+			aria-labelledby="district-details"
+			class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+		>
+			<h2 id="district-details" class="text-lg font-semibold tracking-tight">District details</h2>
+			<div class="mt-4 grid max-w-2xl gap-3 lg:grid-cols-[1fr_14rem]">
+				<label class="block text-sm font-medium">
+					District name
+					<input
+						class="form-input"
+						name="name"
+						bind:value={name}
+						placeholder="Pine Valley School District"
+						required
+					/>
+				</label>
+				<label class="block text-sm font-medium">
+					District abbreviation <span class="font-normal text-slate-600">(optional)</span>
+					<input class="form-input" name="abbreviation" bind:value={districtAbbreviation} />
+				</label>
+				<label class="block max-w-48 text-sm font-medium">
+					Seed
+					<input
+						class="form-input tabular-nums"
+						type="number"
+						name="seed"
+						value={seed}
+						oninput={(event) => (seed = event.currentTarget.value)}
+						step="1"
+						required
+					/>
+				</label>
+
+				<label class="block max-w-lg text-sm font-medium">
+					District sourcedId override <span class="font-normal text-slate-600">(optional)</span>
+					<input class="form-input" name="sourcedId" bind:value={districtId} />
+				</label>
+			</div>
+			{@render formats(['district'])}
+		</section>
+		<section
+			data-step="Calendar"
+			hidden={step !== 'Calendar'}
+			aria-labelledby="district-calendar"
+			class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+		>
+			<h2 id="district-calendar" class="text-lg font-semibold tracking-tight">Academic calendar</h2>
+			<p class="mt-1 text-sm text-slate-600">
+				End dates are the first day outside the school year or term.
+			</p>
+			<div class="mt-4 grid gap-3 lg:grid-cols-3">
+				<label>
+					School year name<input
+						required
+						class="form-input"
+						name="calendar.title"
+						bind:value={year.title}
+					/>
+				</label>
+				<label>
+					School year start<input
+						required
+						class="form-input"
+						type="date"
+						name="calendar.startDate"
+						bind:value={year.startDate}
+					/>
+				</label>
+				<label>
+					School year end<input
+						required
+						class="form-input"
+						type="date"
+						name="calendar.endDate"
+						bind:value={year.endDate}
+					/>
+				</label>
+			</div>
+			{#each terms as term, i (term)}
+				<fieldset class="mt-4 grid gap-3 lg:grid-cols-3">
+					<legend class="font-semibold">Term {i + 1}</legend>
+					<label>
+						Term name<input
 							required
-						/>
-					</label>
-					<label class="block text-sm font-medium">
-						School abbreviation <span class="font-normal text-slate-600">(optional)</span>
-						<input
 							class="form-input"
-							name="school.{index}.abbreviation"
-							bind:value={school.abbreviation}
+							name="calendar.termTitle"
+							bind:value={term.title}
 						/>
 					</label>
-					<label class="block text-sm font-medium">
-						School sourcedId override <span class="font-normal text-slate-600">(optional)</span>
-						<input
+					<label>
+						Term start<input
+							required
 							class="form-input"
-							name="school.{index}.sourcedId"
-							bind:value={school.sourcedId}
+							type="date"
+							name="calendar.termStartDate"
+							bind:value={term.startDate}
 						/>
 					</label>
-					<button
-						type="button"
-						class="min-h-9 justify-self-start rounded px-2 text-sm font-medium text-slate-600 hover:bg-white hover:text-red-800"
-						aria-label="Remove school {index + 1}"
-						onclick={() => schools.splice(index, 1)}
-					>
-						Remove
-					</button>
-				</div>
-				<details class="mt-3">
-					<summary class="cursor-pointer text-sm font-medium">School overrides</summary>
-					<label class="block text-sm">
-						People and assignments (JSON)
-						<textarea
-							class="form-input font-mono text-xs"
-							name="school.{index}.overrides"
-							rows="3"
-							value={school.overrides ? JSON.stringify(school.overrides, null, 2) : ''}
-							placeholder={'{"teachers":[{"index":0,"sourcedId":"sarah","givenName":"Sarah"}]}'}
-						></textarea>
+					<label>
+						Term end<input
+							required
+							class="form-input"
+							type="date"
+							name="calendar.termEndDate"
+							bind:value={term.endDate}
+						/>
 					</label>
-				</details>
-				<fieldset class="mt-4">
-					<legend class="text-sm font-semibold">Grade Levels</legend>
+					{#if terms.length > 1}
+						<label class="lg:col-span-2">
+							<input type="checkbox" name="classTerm" value={i} bind:checked={term.selected} />
+							Assign classes to {term.title || 'this term'} by default
+						</label>
+						<button type="button" class="secondary-button" onclick={() => terms.splice(i, 1)}>
+							Remove term
+						</button>
+					{/if}
+				</fieldset>
+			{/each}
+			<button
+				type="button"
+				class="secondary-button mt-4"
+				onclick={() => terms.push({ title: '', startDate: '', endDate: '', selected: false })}
+			>
+				Add term
+			</button>
+			{@render formats(['schoolYear', 'term'])}
+		</section>
+
+		<section
+			data-step="Schools"
+			hidden={step !== 'Schools'}
+			aria-labelledby="district-schools"
+			class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+		>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h2 id="district-schools" class="text-lg font-semibold tracking-tight">Schools</h2>
 					<p class="mt-1 text-sm text-slate-600">
-						The baseline roster distributes the student total across the selected grades.
+						Set grade levels and roster sizes. Opening school details saves the district.
 					</p>
-					<div class="mt-2 flex flex-wrap gap-2">
-						{#each schoolGradeLevels as grade (grade)}
-							<label
-								class="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-sm has-checked:border-teal-700 has-checked:bg-teal-50"
-							>
+				</div>
+				<button type="button" class="secondary-button" onclick={() => schools.push(blankSchool())}>
+					<span aria-hidden="true">+</span> Add school
+				</button>
+			</div>
+
+			{#each schools as school, index (school)}
+				<fieldset class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
+					<legend class="px-1 text-sm font-semibold">School {index + 1}</legend>
+					<input type="hidden" name="school" value={index} />
+					<input type="hidden" name="school.{index}.id" value={school.id ?? ''} />
+					<div class="grid items-end gap-3 sm:grid-cols-2">
+						<label class="block text-sm font-medium">
+							School name
+							<input
+								class="form-input"
+								name="school.{index}.name"
+								bind:value={school.name}
+								required
+							/>
+						</label>
+						<label class="block text-sm font-medium">
+							School abbreviation <span class="font-normal text-slate-600">(optional)</span>
+							<input
+								class="form-input"
+								name="school.{index}.abbreviation"
+								bind:value={school.abbreviation}
+							/>
+						</label>
+						<label class="block text-sm font-medium">
+							School sourcedId override <span class="font-normal text-slate-600">(optional)</span>
+							<input
+								class="form-input"
+								name="school.{index}.sourcedId"
+								bind:value={school.sourcedId}
+							/>
+						</label>
+						<button
+							type="button"
+							class="min-h-9 justify-self-start rounded px-2 text-sm font-medium text-slate-600 hover:bg-white hover:text-red-800"
+							aria-label="Remove school {index + 1}"
+							onclick={() => schools.splice(index, 1)}
+						>
+							Remove
+						</button>
+					</div>
+					<details class="mt-3">
+						<summary class="cursor-pointer text-sm font-medium">School overrides</summary>
+						<label class="block text-sm">
+							People and assignments (JSON)
+							<textarea
+								class="form-input font-mono text-xs"
+								name="school.{index}.overrides"
+								rows="3"
+								value={school.overrides ? JSON.stringify(school.overrides, null, 2) : ''}
+								placeholder={'{"teachers":[{"index":0,"sourcedId":"sarah","givenName":"Sarah"}]}'}
+							></textarea>
+						</label>
+					</details>
+					<fieldset class="mt-4">
+						<legend class="text-sm font-semibold">Grade Levels</legend>
+						<p class="mt-1 text-sm text-slate-600">
+							The baseline roster distributes the student total across the selected grades.
+						</p>
+						<div class="mt-2 flex flex-wrap gap-2">
+							{#each schoolGradeLevels as grade (grade)}
+								<label
+									class="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-sm has-checked:border-teal-700 has-checked:bg-teal-50"
+								>
+									<input
+										type="checkbox"
+										name="school.{index}.grade"
+										value={grade}
+										bind:group={school.grades}
+										aria-label={grade === 'KG' ? 'Kindergarten' : 'Grade ' + Number(grade)}
+										class="rounded border-slate-400 text-teal-800 focus:ring-teal-700"
+									/>
+									{grade === 'KG' ? 'K' : Number(grade)}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+						{#each schoolCounts as key (key)}
+							{@const readOnly = isCoursePlanCount(key)}
+							<label class="block text-sm font-medium">
+								{rosterCounts[key].label}
 								<input
-									type="checkbox"
-									name="school.{index}.grade"
-									value={grade}
-									bind:group={school.grades}
-									aria-label={grade === 'KG' ? 'Kindergarten' : 'Grade ' + Number(grade)}
-									class="rounded border-slate-400 text-teal-800 focus:ring-teal-700"
+									class="form-input tabular-nums read-only:bg-slate-100"
+									type="number"
+									name={readOnly ? undefined : `school.${index}.${key}`}
+									value={key === 'classesPerSchool'
+										? (preview?.[index]?.counts.classes ?? school.counts[key])
+										: school.counts[key]}
+									oninput={(event) => {
+										if (!readOnly) school.counts[key] = event.currentTarget.value;
+									}}
+									min="0"
+									step="1"
+									readonly={readOnly}
+									required={!readOnly}
 								/>
-								{grade === 'KG' ? 'K' : Number(grade)}
 							</label>
 						{/each}
 					</div>
+					<p class="mt-2 text-sm text-slate-600">Edit course and class totals in School details.</p>
+					<button
+						type="submit"
+						name="editSchool"
+						value={index}
+						class="secondary-button mt-4"
+						aria-label={school.name
+							? `School details for ${school.name}`
+							: `Details for school ${index + 1}`}
+						disabled={saving}
+					>
+						School details <span aria-hidden="true">→</span>
+					</button>
 				</fieldset>
-				<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-					{#each countKeys as key (key)}
-						{@const readOnly = isCoursePlanCount(key)}
-						<label
-							class="block text-sm font-medium"
-							class:hidden={key === 'parentsPerStudent' && familyMode !== 'fixed'}
-						>
-							{rosterCounts[key].label}
-							<input
-								class="form-input tabular-nums read-only:bg-slate-100"
-								type="number"
-								name={readOnly ? undefined : `school.${index}.${key}`}
-								value={key === 'classesPerSchool'
-									? (preview?.[index]?.counts.classes ?? school.counts[key])
-									: school.counts[key]}
-								oninput={(event) => {
-									if (!readOnly) school.counts[key] = event.currentTarget.value;
-								}}
-								min="0"
-								step="1"
-								readonly={readOnly}
-								required={!readOnly}
-							/>
-						</label>
-					{/each}
-				</div>
-				<p class="mt-2 text-sm text-slate-600">Edit course and class totals in School details.</p>
-				<button
-					type="submit"
-					name="editSchool"
-					value={index}
-					class="secondary-button mt-4"
-					aria-label={school.name
-						? `School details for ${school.name}`
-						: `Details for school ${index + 1}`}
-					disabled={saving}
-				>
-					School details <span aria-hidden="true">→</span>
-				</button>
-			</fieldset>
-		{:else}
-			<p class="mt-4 text-sm text-slate-600">No schools configured.</p>
-		{/each}
-	</section>
+			{:else}
+				<p class="mt-4 text-sm text-slate-600">No schools configured.</p>
+			{/each}
+			{@render formats(['school', 'course', 'class', 'enrollment'])}
+		</section>
+		<section
+			data-step="Families"
+			hidden={step !== 'Families'}
+			class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+		>
+			<h2 class="mb-4 text-lg font-semibold tracking-tight">Families</h2>
+			<div>
+				<label class="block text-sm font-medium">
+					Family contacts
+					<select class="form-input" name="familyMode" bind:value={familyMode}>
+						<option value="realistic">Realistic families</option>
+						<option value="fixed">Fixed parents per student</option>
+						<option value="none">No contacts</option>
+					</select>
+				</label>
+			</div>
+			{#if familyMode === 'realistic'}
+				<FamilyPreferences bind:preset initial={initial.familyOptions} />
+			{/if}
+			{#each schools as school, index (school)}
+				{#if familyMode === 'fixed'}
+					<label class="mt-4 block text-sm font-medium">
+						Parents per student · {school.name || 'School ' + (index + 1)}
+						<input
+							class="form-input max-w-40"
+							type="number"
+							min="0"
+							required
+							name="school.{index}.parentsPerStudent"
+							value={school.counts.parentsPerStudent}
+							oninput={(event) => (school.counts.parentsPerStudent = event.currentTarget.value)}
+						/>
+					</label>
+				{:else}
+					<input
+						type="hidden"
+						name="school.{index}.parentsPerStudent"
+						value={school.counts.parentsPerStudent || rosterCounts.parentsPerStudent.defaultValue}
+					/>
+				{/if}
+			{/each}
+			{@render formats(['parent'])}
+		</section>
 
-	<details class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6" bind:open={advancedOpen}>
-		<summary class="cursor-pointer rounded-sm text-lg font-semibold tracking-tight">
-			Advanced settings
-		</summary>
-		<div class="mt-5 space-y-6">
-			<label class="block max-w-48 text-sm font-medium">
-				Seed
-				<input
-					class="form-input tabular-nums"
-					type="number"
-					name="seed"
-					value={seed}
-					oninput={(event) => (seed = event.currentTarget.value)}
-					step="1"
-					required
-				/>
-			</label>
-
-			<label class="block max-w-lg text-sm font-medium">
-				District sourcedId override <span class="font-normal text-slate-600">(optional)</span>
-				<input class="form-input" name="sourcedId" value={initial.sourcedId} />
-			</label>
-
-			<fieldset class="border-t border-slate-200 pt-1">
-				<legend class="pr-3 font-semibold">sourcedId formats</legend>
-				<p class="mt-1 text-sm text-slate-600">
-					Leave a prefix blank for defaults. Sequences start at 1. Padding sets the minimum digit
-					count. Templates require {'{sequence}'} and can include {'{year}'}, {'{districtAbbreviation}'}
-					or {'{schoolAbbreviation}'} when available.
-				</p>
-				<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-					{#each prefixKeys as key (key)}
-						<IdFormat entity={key} {initial} />
-					{/each}
-				</div>
-			</fieldset>
-
+		<section
+			data-step="People"
+			hidden={step !== 'People'}
+			class="space-y-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+		>
+			<h2 class="text-lg font-semibold tracking-tight">People and roles</h2>
+			{@render formats(['student', 'teacher', 'admin', 'role'])}
 			<EmailTemplates initial={initial.emailTemplates} {districtAbbreviation} {schools} />
+		</section>
+		<div class="flex flex-wrap items-center gap-3">
+			{#if current > 0}<button
+					type="button"
+					class="secondary-button"
+					onclick={() => navigate(steps[current - 1])}
+				>
+					Back
+				</button>
+			{:else}<a href={resolve('/')} class="secondary-button">Cancel</a>{/if}
+			<button
+				class={current === steps.length - 1
+					? 'primary-button ml-auto'
+					: 'ml-auto text-sm font-semibold text-teal-800 hover:underline'}
+				disabled={saving}
+			>
+				{saving ? 'Saving…' : 'Save district'}
+			</button>
+			{#if current < steps.length - 1}<button
+					class="primary-button"
+					type="button"
+					onclick={() => navigate(steps[current + 1])}
+				>
+					Next <span aria-hidden="true">→</span>
+				</button>{/if}
 		</div>
-	</details>
-
-	<div class="flex flex-wrap items-center gap-3">
-		<button class="primary-button" disabled={saving}>{saving ? 'Saving…' : 'Save district'}</button>
-		<a href={resolve('/')} class="secondary-button">Cancel</a>
-	</div>
-</form>
+	</form>
+	<aside
+		aria-label="District preview"
+		class="overflow-hidden rounded-xl border border-slate-200 bg-white text-sm wrap-anywhere md:sticky md:top-5"
+	>
+		<div class="bg-teal-950 p-5 text-white">
+			<h2 class="text-xs font-semibold tracking-widest text-teal-200 uppercase">
+				District preview
+			</h2>
+			<p class="mt-2 text-xl font-semibold tracking-tight">{name.trim() || 'Untitled district'}</p>
+			{#if districtAbbreviation || districtId}<p class="mt-1 text-teal-100">
+					{[districtAbbreviation, districtId].filter(Boolean).join(' · ')}
+				</p>{/if}
+		</div>
+		<div class="divide-y divide-slate-200 px-5">
+			<dl class="grid grid-cols-2 gap-3 py-4">
+				{#each Object.entries(totals) as [label, count] (label)}
+					<div class="flex flex-col-reverse">
+						<dt class="text-xs text-slate-600">{label}</dt>
+						<dd class="text-xl font-semibold tabular-nums">
+							{count.toLocaleString()}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+			<div class="py-4">
+				<h3 class="font-semibold">{year.title || 'School year'}</h3>
+				<p class="mt-1 text-xs text-slate-600">{year.startDate} – {year.endDate}</p>
+				{#each terms as term, i (term)}<p class="mt-1 text-slate-600">
+						{term.title || 'Term ' + (i + 1)}
+					</p>{/each}
+			</div>
+			<div class="py-4">
+				<h3 class="font-semibold">Schools</h3>
+				{#each schools as school, i (school)}
+					<div class="mt-2">
+						<p>{school.name.trim() || 'School ' + (i + 1)}</p>
+						<p class="text-xs text-slate-600">
+							{school.counts.studentsPerSchool || 0} students · {preview?.[i]?.counts.classes ??
+								school.counts.classesPerSchool} classes
+						</p>
+					</div>
+				{:else}No schools yet{/each}
+			</div>
+			<div class="py-4">
+				<h3 class="font-semibold">Families</h3>
+				<p class="mt-1 text-slate-600 first-letter:uppercase">
+					{familyMode === 'realistic'
+						? preset + ' families'
+						: familyMode === 'fixed'
+							? 'Fixed parents per student'
+							: 'No contacts'}
+				</p>
+			</div>
+		</div>
+	</aside>
+</div>

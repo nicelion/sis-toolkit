@@ -53,6 +53,11 @@
 		</label>
 	{/if}
 	{#if format === 'sequence' || format === 'template'}
+		{#if format === 'template'}<p class="text-xs wrap-anywhere text-slate-600">
+				Include {'{sequence}'}. Optional variables include {'{year}'}, {'{districtAbbreviation}'} and
+				{'{schoolAbbreviation}'} when available.
+			</p>{/if}
+		<p class="text-xs text-slate-600">Padding sets the minimum digit count.</p>
 		<div class="grid grid-cols-3 gap-2">
 			{#each ['start', 'end', 'padding'] as const as key (key)}
 				<label class="capitalize">

@@ -6,6 +6,7 @@ test('opens overcapacity sections from the school dashboard with the same revisi
 	await page.goto('/');
 	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Bay Schools');
+	await page.getByRole('button', { name: 'Schools', exact: true }).click();
 	await page.getByLabel('School name').fill('Harbor');
 	await page.getByLabel('Students', { exact: true }).fill('4');
 	await page.getByRole('button', { name: 'School details for Harbor' }).click();

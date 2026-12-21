@@ -4,6 +4,7 @@ test('returns to a filtered student directory after opening a profile', async ({
 	await page.goto('/');
 	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('River District');
+	await page.getByRole('button', { name: 'Schools', exact: true }).click();
 	await page.getByLabel('School name').fill('Valley');
 	await page.getByLabel('Students', { exact: true }).fill('80');
 	await page.getByRole('button', { name: 'Save district' }).click();

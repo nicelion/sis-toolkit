@@ -11,9 +11,19 @@ Turbo builds both packages first, then starts the app at `http://127.0.0.1:5173`
 
 ## District profiles
 
-Select **New district** to name a district and add schools. The district and each school can have an abbreviation. Each school also has its own roster sizes and optional `sourcedId` override. **Advanced settings** holds the generation seed, the district's `sourcedId` override, ID prefixes, and email templates. Save the district to return to the home list, then select it there to edit its profile.
+Select **New district** and click any of the five steps to edit the profile. **District** holds the name, abbreviation, generation seed and district `sourcedId` override. **Calendar** sets the school year and terms. **Schools** sets roster sizes, grades and school identifiers. **Families** controls family generation. **People** holds staff and student IDs, role IDs and email templates. Each step includes the relevant ID formats. The preview updates as you edit. Save the district to return to the home list, then select it there to edit its profile.
 
 The **Email templates** section lists the variables you can use and previews each template with sample names and the selected school's abbreviation. For example, `{firstName}.{lastName}@{schoolAbbreviation}.{districtAbbreviation}.example.test` previews as `alex.rivera@middle.pv.example.test` when the school abbreviation is `middle` and the district abbreviation is `pv`.
+
+## Choose school courses
+
+Open **School details** to preview the SCED courses selected from the seed and school grades. Leave a title blank for automatic selection. Select a single subject to narrow the choices.
+
+To replace a course in place, type a title override or click **Choose SCED** beneath the title. The row keeps its class count and terms. **Use automatic title and subject** restores seeded selection.
+
+Both pickers search the full SCED catalog. Selecting a course outside the school’s grades makes it available to all grades at that school. Automatic selection stays within the school’s grades.
+
+Use **Search SCED** to filter **Course to add** by title, subject or five-digit code. Select a course and click **Add course** to keep that definition in the plan. Editing its title or subjects turns it into a local course. You can also add a saved course or choose **Custom course** and enter a title.
 
 ## Schedule students before generating a baseline
 

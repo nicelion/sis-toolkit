@@ -5,7 +5,6 @@ import {
 	addCatalogCourse,
 	deleteCatalogCourse,
 	listCatalogCourses,
-	predefinedCourses,
 	updateCatalogCourse
 } from '#lib/server/course-catalog.js';
 import { listDistrictProfiles } from '#lib/server/district-profiles.js';
@@ -13,8 +12,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => ({
 	districts: listDistrictProfiles(),
-	catalogCourses: listCatalogCourses(),
-	predefinedCourses
+	catalogCourses: listCatalogCourses()
 });
 
 export const actions: Actions = {

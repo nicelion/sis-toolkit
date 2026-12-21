@@ -99,7 +99,7 @@
 				Courses
 			</h2>
 			<p class="mt-2 text-slate-600">
-				Copy a predefined course into a school’s plan or save your own to reuse.
+				Schools use SCED courses by default. Save custom courses here to reuse across schools.
 			</p>
 		</div>
 		<button
@@ -112,50 +112,47 @@
 		</button>
 	</div>
 
-	{#each [{ id: 'saved-courses', label: 'Saved courses', courses: data.catalogCourses, editable: true }, { id: 'predefined-courses', label: 'Predefined courses', courses: data.predefinedCourses, editable: false }] as group (group.id)}
-		<div class="mt-8">
-			<h3 id={group.id} class="text-lg font-semibold">{group.label}</h3>
-			{#if group.courses.length}
-				<ul aria-labelledby={group.id} class="mt-3 grid gap-4 sm:grid-cols-2">
-					{#each group.courses as course (course.id)}
-						<li
-							id="course-{course.id}"
-							class="flex min-w-0 scroll-mt-4 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5 target:bg-teal-50"
-						>
-							<div class="min-w-0">
-								<h4 class="text-lg font-semibold wrap-anywhere">{course.title}</h4>
-								{#if course.subjects.length}
-									<p class="mt-1 text-sm wrap-anywhere text-slate-600">
-										{course.subjects.join(', ')}
-									</p>
-								{/if}
-							</div>
-							{#if group.editable}
-								<ActionMenu
-									label="Actions for {course.title}"
-									actions={[
-										{ label: 'Edit', onSelect: () => openCourseDialog(course), opensDialog: true },
-										{
-											label: 'Delete',
-											onSelect: () => confirmCourseDeletion(course),
-											opensDialog: true,
-											destructive: true
-										}
-									]}
-								/>
+	<div class="mt-8">
+		<h3 id="saved-courses" class="text-lg font-semibold">Saved courses</h3>
+		{#if data.catalogCourses.length}
+			<ul aria-labelledby="saved-courses" class="mt-3 grid gap-4 sm:grid-cols-2">
+				{#each data.catalogCourses as course (course.id)}
+					<li
+						id="course-{course.id}"
+						class="flex min-w-0 scroll-mt-4 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5 target:bg-teal-50"
+					>
+						<div class="min-w-0">
+							<h4 class="text-lg font-semibold wrap-anywhere">{course.title}</h4>
+							{#if course.subjects.length}
+								<p class="mt-1 text-sm wrap-anywhere text-slate-600">
+									{course.subjects.join(', ')}
+								</p>
 							{/if}
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p
-					class="mt-3 rounded-xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center font-semibold text-slate-900"
-				>
-					No saved courses yet
-				</p>
-			{/if}
-		</div>
-	{/each}
+						</div>
+
+						<ActionMenu
+							label="Actions for {course.title}"
+							actions={[
+								{ label: 'Edit', onSelect: () => openCourseDialog(course), opensDialog: true },
+								{
+									label: 'Delete',
+									onSelect: () => confirmCourseDeletion(course),
+									opensDialog: true,
+									destructive: true
+								}
+							]}
+						/>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p
+				class="mt-3 rounded-xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center font-semibold text-slate-900"
+			>
+				No saved courses yet
+			</p>
+		{/if}
+	</div>
 </section>
 
 <dialog

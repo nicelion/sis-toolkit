@@ -63,7 +63,7 @@
 		{/if}
 	</div>
 
-	{#key form ?? data}
+	{#key data}
 		<DistrictProfileForm initial={form?.values ?? data.values} error={form?.error} />
 	{/key}
 

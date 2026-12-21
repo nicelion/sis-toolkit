@@ -222,3 +222,28 @@ it("preserves an existing SCED snapshot generated before school grade filtering"
   if (!reopened.valid) throw Error(JSON.stringify(reopened.diagnostics));
   expect(reopened.data.current).toEqual(saved);
 });
+
+it("exports a selected SCED definition and rejects mismatched codes, grades or overrides", () => {
+  const result = generateFileSet({ schools: [{ courses: [{ scedCode: "02052" }] }] });
+  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
+  expect(result.data.files["courses.csv"]!.rows[0]).toMatchObject({
+    courseCode: "02052", title: "Algebra I", subjects: ["Mathematics"], subjectCodes: ["02"]
+  });
+  for (const school of [
+    { courses: [{ scedCode: "99999" }] },
+    { courses: [{ scedCode: "02052", title: "Drawing" }] },
+    { courses: [{ scedCode: "02052" }], grades: ["KG"] }
+  ]) expect(resolveConfig({ schools: [school] })).toMatchObject({
+    valid: false, diagnostics: [{ code: "invalid_sced_course" }]
+  });
+});
+
+it("allows a manual SCED grade override without changing the official course codes", () => {
+  const result = generateFileSet({ schools: [{ grades: ["09"], courses: [
+    { scedCode: "01029", allowGradeMismatch: true }
+  ] }] });
+  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
+  expect(result.data.files["courses.csv"]!.rows[0]).toMatchObject({
+    courseCode: "01029", title: "Language Arts (grade 1)", grades: ["09"], subjectCodes: ["01"]
+  });
+});

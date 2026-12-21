@@ -4,6 +4,7 @@ test('follows a school course to its saved sections and back', async ({ page }) 
 	await page.goto('/');
 	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Lake District');
+	await page.getByRole('button', { name: 'Schools', exact: true }).click();
 	await page.getByLabel('School name').fill('Valley');
 	await page.getByLabel('Students', { exact: true }).fill('80');
 	await page.getByRole('button', { name: 'Save district' }).click();

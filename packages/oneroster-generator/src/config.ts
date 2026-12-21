@@ -72,6 +72,8 @@ const identity = z.strictObject({
 });
 const terms = z.array(text).min(1).optional();
 const course = z.strictObject({
+  allowGradeMismatch: z.boolean().optional(),
+  scedCode: z.string().regex(/^\d{5}$/).optional(),
   terms,
   title: z.string().optional(),
   subjects: z.array(text).optional(),
@@ -430,6 +432,17 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       });
     }
     const courses = planCourses(counts, effective.courses, terms, seed, index, effective.grades);
+    courses.forEach((course, i) => {
+      const input = effective.courses?.[i];
+      if (!input?.scedCode) return;
+      if (!course.scedCode || !course.grades?.length || (input.title && input.title !== course.title) ||
+        (input.subjects && (input.subjects.length !== 1 || input.subjects[0] !== course.subjects[0]))) {
+        diagnostics.push({
+          severity: "error", code: "invalid_sced_course", path: `schools[${index}].courses[${i}].scedCode`,
+          message: `Choose a SCED course matching the grades, title and subject for course ${i + 1}, or use a custom course.`
+        });
+      }
+    });
     const school = {
       ...plan,
       ...effective,

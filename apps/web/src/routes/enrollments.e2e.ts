@@ -6,6 +6,7 @@ test('follows a matching person through the section and dated assignment', async
 	await page.goto('/');
 	await page.getByRole('link', { name: 'New district' }).click();
 	await page.getByLabel('District name').fill('Stone District');
+	await page.getByRole('button', { name: 'Schools', exact: true }).click();
 	await page.getByLabel('School name').fill('Valley');
 	await page.getByLabel('Students', { exact: true }).fill('80');
 	await page.getByRole('button', { name: 'Save district' }).click();

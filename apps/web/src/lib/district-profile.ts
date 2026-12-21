@@ -114,6 +114,8 @@ export const schoolGradeLevels: readonly string[] = [
 export const defaultSchoolGrades: readonly string[] = ['09', '10', '11', '12'];
 
 export type CourseDetails = {
+	scedCode?: string;
+	allowGradeMismatch?: boolean;
 	title: string;
 	subjects?: string[];
 	sections?: number;
@@ -209,8 +211,9 @@ export function previewClasses(
 				courses:
 					courseDetails &&
 					Array.from({ length: Number(counts.coursesPerSchool) }, (_, index) => {
-						const { title, subjects, sections, terms } = courseDetails[index] ?? {};
-						return { title, subjects, sections, terms };
+						const { title, subjects, sections, terms, scedCode, allowGradeMismatch } =
+							courseDetails[index] ?? {};
+						return { title, subjects, sections, terms, scedCode, allowGradeMismatch };
 					})
 			})
 		)

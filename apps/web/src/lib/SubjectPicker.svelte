@@ -4,6 +4,7 @@
 
 	let {
 		label = 'Subjects',
+		placeholder,
 		value,
 		existingSubjects = [],
 		optional = false,
@@ -11,6 +12,7 @@
 		onChange
 	}: {
 		label?: string;
+		placeholder?: string;
 		value: string;
 		existingSubjects?: readonly string[];
 		optional?: boolean;
@@ -51,7 +53,13 @@
 		<span class="ml-1 font-normal text-slate-600">(optional)</span>{/if}
 </p>
 {#if readOnly}
-	<input class="form-input" aria-label={label} {value} placeholder="Automatic" readonly />
+	<input
+		class="form-input"
+		aria-label={label}
+		{value}
+		placeholder={placeholder || 'Automatic'}
+		readonly
+	/>
 {:else}
 	<input type="hidden" name="subjects" {value} />
 	<details class="group/picker">
@@ -61,7 +69,7 @@
 			aria-describedby={descriptionId}
 		>
 			<span id={descriptionId} class="truncate" class:text-slate-600={!selected.length}>
-				{selected.length ? selected.join(', ') : 'Select subjects'}
+				{selected.length ? selected.join(', ') : placeholder || 'Select subjects'}
 			</span>
 			<span aria-hidden="true" class="shrink-0 text-slate-600 group-open/picker:rotate-180">▾</span>
 		</summary>

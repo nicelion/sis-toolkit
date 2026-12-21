@@ -1,26 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { withDatabase } from '#lib/server/district-profiles.js';
 
-export const predefinedCourses = (
-	[
-		['algebra-1', 'Algebra 1', 'Mathematics'],
-		['algebra-2', 'Algebra 2', 'Mathematics'],
-		['geometry', 'Geometry', 'Mathematics'],
-		['us-history', 'US History', 'Social Studies'],
-		['world-history', 'World History', 'Social Studies'],
-		['human-geography', 'Human Geography', 'Social Studies'],
-		['english-1', 'English I', 'English Language Arts'],
-		['english-2', 'English II', 'English Language Arts'],
-		['english-3', 'English III', 'English Language Arts'],
-		['biology-1', 'Biology I', 'Science'],
-		['chemistry', 'Chemistry', 'Science'],
-		['physics', 'Physics', 'Science'],
-		['pe', 'PE', 'Physical Education'],
-		['computer-science', 'Computer Science', 'Computer Science'],
-		['art', 'Art', 'Visual Arts']
-	] as const
-).map(([key, title, subject]) => ({ id: `predefined-${key}`, title, subjects: [subject] }));
-
 export function listCatalogCourses() {
 	return withDatabase((database) => {
 		const rows = database
