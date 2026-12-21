@@ -110,6 +110,10 @@ export function planSchedule(
     const scheduled: number[] = [];
 
     for (const c of order) {
+      if (courses[c]!.scheduled === false) {
+        students[c] = original[c]!;
+        continue;
+      }
       const allowed = (period: number) => !bells || bells.available[c]!.includes(period);
       const busy = new Map<number, Set<number>>();
       const teaching = new Map<number, Set<number>>();

@@ -456,6 +456,20 @@ courses from a group. A course can appear in one rule per grade.
 Optional courses fill requested seats or a student's remaining course load.
 An explicit student schedule must satisfy that grade's requirements.
 
+By default the grade's load follows its requirements and requested seats.
+Set school `courseLoads: { "09": { min: 6, target: 7, max: 8 } }` to aim
+for seven academic courses while allowing six or eight to accommodate
+seat limits. This overrides `coursesPerStudent` for ninth graders.
+The bounds apply to explicit schedules too. Alternatives in one choice
+group must count equally when a load is specified.
+
+Each offering has four independent switches, all enabled by default.
+For a scheduled advisory outside the academic load, add it to the required
+courses and set `countsTowardLoad: false`. Set `scheduled: false` to reserve
+no time, or `requiresTeacher: false` to assign no teacher.
+With `includeInExport: false`, the baseline retains the offering while
+`generateFileSet` omits its course, classes and enrollments.
+
 On an offering, `grades` controls eligibility and `gradeAllocations` fixes
 seat counts. Use `gradeWeights: { "09": 3, "10": 1 }` to prefer a 3-to-1
 split where seats are flexible. An omitted weight defaults to one.

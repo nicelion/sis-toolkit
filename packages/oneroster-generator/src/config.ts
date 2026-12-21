@@ -84,6 +84,9 @@ const courseDefinition = z.strictObject({
 });
 const catalogEntry = courseDefinition.extend({ settingsId: count, title: text });
 const course = courseDefinition.extend({
+  scheduled: z.boolean().optional(),
+  requiresTeacher: z.boolean().optional(),
+  includeInExport: z.boolean().optional(),
   countsTowardLoad: z.boolean().optional(),
   meeting: meeting.optional(),
   catalogId: count.optional(),

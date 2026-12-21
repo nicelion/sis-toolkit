@@ -1,6 +1,6 @@
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
-import { generateBaseline, openDistrict, resolveConfig, type SchoolConfig, type Result } from "../src/index.js";
+import { generateFileSet, generateBaseline, openDistrict, resolveConfig, type SchoolConfig, type Result } from "../src/index.js";
 
 function unwrap<T>(result: Result<T>) {
   if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
@@ -25,7 +25,7 @@ function read(input: SchoolConfig, seed = 42) {
   const baseline = unwrap(generateBaseline({ seed, schools: [input] }));
   expect(unwrap(openDistrict(JSON.parse(JSON.stringify(baseline)))).current).toEqual(baseline);
   const binding = createOneRoster({ version: "1.2" });
-  const parsed = unwrap(binding.parse(unwrap(binding.write(baseline.roster, "zip"))));
+  const parsed = unwrap(binding.parse(unwrap(binding.write(unwrap(generateFileSet({ seed, schools: [input] })), "zip"))));
   expect(binding.validate(parsed).valid).toBe(true);
   const files = parsed.files;
   const students = files["users.csv"]!.rows.filter(u => u.grades?.length);
@@ -93,6 +93,10 @@ it("derives the academic load while independently allocating time, staffing and 
   expect(placements.filter(e => e.role === "teacher").map(e => e.classSourcedId))
     .toEqual([classes[0]!.sourcedId, classes[1]!.sourcedId]);
   input.courses![2]!.includeInExport = false;
+  const derived = { ...input, counts: { students: 4 }, staffing: "derived" as const };
+  const baseline = unwrap(generateBaseline({ schools: [derived] }));
+  expect(baseline.settings.schools[0]!.counts.teachers).toBe(2);
+  expect(baseline.roster.files["classes.csv"]!.rows).toHaveLength(3);
   const { schedules } = read(input);
   expect(schedules).toEqual(Array(4).fill(["English", "Homeroom"]));
   expect(resolveConfig({ schools: [{ ...input, periodsPerDay: 1 }] }).valid).toBe(false);

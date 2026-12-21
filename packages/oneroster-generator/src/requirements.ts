@@ -134,7 +134,8 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
       else group([c], 1);
     }
     const electives = remaining.filter(academic);
-    group(remaining.filter(c => !academic(c)));
+    const other = remaining.filter(c => !academic(c));
+    if (other.length) group(other);
     if (load === undefined) group(electives);
     else {
       const min = Math.max(0, (bounds?.min ?? load) - required);
@@ -150,7 +151,10 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
       group(bounds ? shuffle(electives) : electives, Math.max(min, Math.min(max, load - required)), min, max);
     }
   }
-  if (!flow.solve()) return fail("Reconcile required courses, grade allocations and section capacities.");
+  if (!flow.solve()) {
+    if (school.courseLoads) return fail("Cannot fit grade course loads. Adjust load bounds, grade allocations or section capacities.");
+    return fail("Reconcile required courses, grade allocations and section capacities.");
+  }
   for (const place of placements) place();
   return { valid: true, data: undefined, diagnostics: [] };
 }

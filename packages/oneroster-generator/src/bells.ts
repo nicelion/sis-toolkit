@@ -100,6 +100,12 @@ export function planBells(school: School, calendar: Calendar, index: number):
   const dates: Set<string>[] = [];
   const available: number[][] = [];
   for (const [i, course] of school.courses.entries()) {
+    if (course.scheduled === false) {
+      if (course.meeting) return invalid(`courses[${i}].meeting`, "Remove the meeting or schedule this course.");
+      dates.push(new Set());
+      available.push([]);
+      continue;
+    }
     const rule = course.meeting;
     if (rule?.cycleDays?.some(day => !cycle.includes(day)) ||
         rule?.weekdays?.some(day => !weekdays.includes(day)) ||
