@@ -17,12 +17,18 @@ test('compares saved representations of one reviewed roster', async ({ page }) =
 	await page.getByRole('button', { name: 'Generate baseline' }).click();
 	await page.getByRole('link', { name: 'Exchange profiles' }).click();
 	await page.getByLabel('Profile name').fill('Registrar');
+	await page.getByLabel('Period labels').fill('1=Morning');
+	await page.getByLabel('Organization roles').fill('siteAdministrator=principal');
+	await page.getByLabel('Enrollment roles').fill('teacher=proctor');
 	await page.getByRole('button', { name: 'Save profile and ZIP' }).click();
 	async function download(name: string) {
 		const href = await page.getByRole('link', { name: 'Download ' + name }).getAttribute('href');
 		return (await page.request.get(href!)).body();
 	}
 	const first = await download('Registrar');
+	expect(parseRoster(first).classes.some((c) => c.periods?.includes('Morning'))).toBe(true);
+	expect(parseRoster(first).roles.some((r) => r.role === 'principal')).toBe(true);
+	expect(parseRoster(first).enrollments.some((e) => e.role === 'proctor')).toBe(true);
 	expect(parseRoster(first).orgs.filter((org) => org.type === 'school')).toHaveLength(2);
 	await page.getByLabel('Profile name').fill('Minimal');
 	await page.getByLabel('Include dates').uncheck();

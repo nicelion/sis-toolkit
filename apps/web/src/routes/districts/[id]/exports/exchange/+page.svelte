@@ -4,6 +4,11 @@
 	let { data, form }: PageProps = $props();
 	let template = $state('');
 	let profile = $derived(data.saved.find((item) => item.id === template)?.profile);
+	function mapping(labels?: Record<string, string> | false) {
+		return Object.entries(labels || {})
+			.map(([key, value]) => key + '=' + value)
+			.join('\n');
+	}
 	const references: Record<string, string> = {
 		userSourcedId: 'users.csv',
 		agentSourcedIds: 'users.csv',
@@ -74,6 +79,32 @@
 			</label>
 			<label>
 				<input type="checkbox" name="metadata" checked={profile?.metadata} /> Include metadata
+			</label>
+		</div>
+		<p class="text-sm">
+			Enter one source=receiver pair per line. Leave blank to keep the original labels.
+		</p>
+		<div class="grid gap-3 text-sm sm:grid-cols-3">
+			<label>
+				Period labels<textarea
+					class="form-input"
+					name="labels"
+					placeholder="1=Morning"
+					value={mapping(profile?.periods)}></textarea>
+			</label>
+			<label>
+				Organization roles<textarea
+					class="form-input"
+					name="roles"
+					placeholder="siteAdministrator=principal"
+					value={mapping(profile?.roles)}></textarea>
+			</label>
+			<label>
+				Enrollment roles<textarea
+					class="form-input"
+					name="enrollmentRoles"
+					placeholder="teacher=proctor"
+					value={mapping(profile?.enrollmentRoles)}></textarea>
 			</label>
 		</div>
 	{/key}

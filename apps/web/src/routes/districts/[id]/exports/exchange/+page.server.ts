@@ -32,6 +32,24 @@ export const load: PageServerLoad = ({ params, url }) => {
 	return { id: params.id, revision, saved, current, comparison, person, section, records };
 };
 
+function mapping(form: FormData, name: string) {
+	const entries = new Map<string, string>();
+	const input = form.get(name) ?? '';
+	if (typeof input !== 'string') throw new RosterInputError('Enter mappings as text.');
+	for (const line of input.split('\n')) {
+		if (!line.trim()) continue;
+		const split = line.indexOf('=');
+		const key = line.slice(0, split).trim();
+		const value = line.slice(split + 1).trim();
+		if (split < 1 || !key || !value || entries.has(key))
+			throw new RosterInputError(
+				'Use one source=receiver mapping per line and enter each source once.'
+			);
+		entries.set(key, value);
+	}
+	return Object.fromEntries(entries);
+}
+
 export const actions: Actions = {
 	default: async ({ params, request, url }) => {
 		const revision = parseExportRevision(url.searchParams.get('revision'));
@@ -48,7 +66,9 @@ export const actions: Actions = {
 				dates: form.has('dates'),
 				specials: form.has('specials'),
 				metadata: form.has('metadata'),
-				periods: form.has('periods') ? {} : false,
+				periods: form.has('periods') ? mapping(form, 'labels') : false,
+				roles: mapping(form, 'roles'),
+				enrollmentRoles: mapping(form, 'enrollmentRoles'),
 				elementary,
 				courseOwner: form.has('district') ? 'district' : 'school',
 				courseIdentity: form.has('persistent') ? 'persistent' : 'annual'
