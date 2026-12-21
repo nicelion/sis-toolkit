@@ -33,13 +33,16 @@
 	let field = $derived('school.' + index + '.');
 	let expanded = $derived(expandTemplate(school, index));
 	let grades = $derived(expanded.valid ? expanded.data.resolved : []);
+	let replacing = $state(false);
 	let reset = $state(false);
 	const sizeKeys = ['studentsPerSchool', 'teachersPerSchool', 'adminsPerSchool'] as const;
 	let inherited = $derived({ ...defaultSetup(), mode: setup.mode, template: setup.template });
 	let impact = $derived.by(() => {
 		if (!reset || setup.mode !== 'course') return;
 		const result = resolveConfig({
-			schools: [schoolConfig({ ...school, setup: inherited }, index, false, true)]
+			schools: [
+				schoolConfig({ ...school, offerings: undefined, setup: inherited }, index, false, true)
+			]
 		});
 		return result.valid ? result.data.schools[0].counts : undefined;
 	});
@@ -75,6 +78,7 @@
 		<select
 			class="form-input"
 			name={field + 'template'}
+			disabled={!!school.offerings}
 			value={setup.template}
 			onchange={(event) => {
 				const selected = presets.find((p) => p.template === event.currentTarget.value)!;
@@ -93,6 +97,41 @@
 		? 'Distribute the student total across the selected grades.'
 		: 'Classrooms and courses determine enrollment. The generator assigns teachers.'}
 </p>
+{#if school.offerings}
+	<input type="hidden" name={field + 'template'} value={setup.template} />
+	{#if setup.mode === 'course'}
+		<div class="mt-3 space-y-2 rounded-lg bg-teal-50 p-3 text-sm text-teal-950">
+			<p>
+				School details controls this course list and its population sources. Replacing it restores
+				template defaults on save.
+			</p>
+			{#if reset}
+				<p>{counts?.students ?? '—'} → {impact?.students ?? '—'} students</p>
+				<p>{counts?.classes ?? '—'} → {impact?.classes ?? '—'} classes</p>
+				<button
+					class="primary-button"
+					type="button"
+					onclick={() => {
+						school.offerings = undefined;
+						school.setup = inherited;
+						replacing = true;
+						reset = false;
+					}}
+				>
+					Replace offerings
+				</button>
+				<button class="secondary-button" type="button" onclick={() => (reset = false)}>
+					Keep offerings
+				</button>
+			{:else}
+				<button type="button" class="secondary-button" onclick={() => (reset = true)}>
+					Preview template replacement
+				</button>
+			{/if}
+		</div>
+	{/if}
+{/if}
+{#if replacing}<input type="hidden" name={field + 'replaceOfferings'} value="yes" />{/if}
 {#if setup.mode === 'student' && view !== 'Quick'}
 	<div class="mt-3 space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm">
 		<p class="font-medium">School roster sizes</p>
@@ -129,12 +168,15 @@
 		{/if}
 	</div>
 {/if}
-{#if setup.mode === 'course' && view === 'Quick'}
+{#if !school.offerings && setup.mode === 'course' && view === 'Quick'}
 	<p class="mt-2 text-sm text-teal-800">
 		Use Guided for classroom sizes and subjects, or Advanced for grade population sources.
 	</p>
 {/if}
-<div hidden={view === 'Quick' || setup.mode !== 'course'} class="mt-4 space-y-3 text-sm">
+<div
+	hidden={!!school.offerings || view === 'Quick' || setup.mode !== 'course'}
+	class="mt-4 space-y-3 text-sm"
+>
 	<h3 class="font-semibold">Teaching plan</h3>
 	<p class="text-slate-600">
 		Leave fields blank to inherit the template. Separate subjects with commas.
@@ -259,7 +301,7 @@
 			</div>
 		{/each}
 	</div>
-	{#if reset}
+	{#if reset && !school.offerings}
 		<div class="space-y-2 rounded-lg bg-teal-50 p-3 text-teal-950">
 			<p>Restore template sizes, subjects and population sources for the selected grades.</p>
 			{#if impact}

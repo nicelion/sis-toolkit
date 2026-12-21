@@ -6,6 +6,7 @@ import {
 	type SchoolTemplateInput,
 	type FamilySettings,
 	type IdFormats,
+	type DistrictConfig,
 	type SchoolConfig
 } from '@nicelion/oneroster-generator';
 
@@ -133,6 +134,10 @@ export function parseCourseSubjects(value: string): string[] {
 		.filter(Boolean);
 }
 
+export type OfferingPlan = Required<
+	Pick<SchoolConfig, 'courses' | 'populationSources' | 'enrollmentRequirements'>
+>;
+export type CourseCatalog = NonNullable<DistrictConfig['courseCatalog']>;
 export type SchoolProfile<Value extends number | string = number> = {
 	id?: string;
 	settingsId?: number;
@@ -143,6 +148,7 @@ export type SchoolProfile<Value extends number | string = number> = {
 	sourcedId: string;
 	grades?: string[];
 	counts: Record<CountKey, Value>;
+	offerings?: OfferingPlan;
 	courseDetails?: CourseDetails[];
 	periodsPerDay?: number;
 	scheduleConflictPolicy?: SchoolConfig['scheduleConflictPolicy'];
@@ -154,6 +160,7 @@ export type SchoolProfile<Value extends number | string = number> = {
 };
 
 export type DistrictProfile<Value extends number | string = number> = {
+	courseCatalog?: CourseCatalog;
 	name: string;
 	abbreviation?: string;
 	seed: Value;
@@ -181,10 +188,12 @@ export function previewClasses(
 	schools: SchoolProfile<number | string>[],
 	seed: number,
 	calendar: AcademicCalendar,
-	classTerms?: string[]
+	classTerms?: string[],
+	courseCatalog?: CourseCatalog
 ) {
 	const result = resolveConfig({
 		calendar,
+		courseCatalog,
 		defaults: { terms: classTerms },
 		seed,
 		schools: withSchoolIds(schools).map((school, i) => schoolConfig(school, i, false, true))
@@ -299,7 +308,15 @@ export function schoolConfig(
 				courseSettingsIds: course?.settingsId === undefined ? [] : [course.settingsId]
 			};
 		});
-		return { ...common, ...school, counts: people };
+		return {
+			...common,
+			...school,
+			...profile.offerings,
+			enrollmentRequirements: profile.offerings?.enrollmentRequirements.length
+				? profile.offerings.enrollmentRequirements
+				: school.enrollmentRequirements,
+			counts: people
+		};
 	}
 	return {
 		...common,
@@ -322,5 +339,28 @@ export function blankSchool(): SchoolProfile<string> {
 		sourcedId: '',
 		grades: [...defaultSchoolGrades],
 		counts: mapRosterCounts((key) => String(rosterCounts[key].defaultValue))
+	};
+}
+export function districtConfig(profile: DistrictProfile): DistrictConfig {
+	return {
+		seed: profile.seed,
+		courseCatalog: profile.courseCatalog,
+		families: profile.familyMode
+			? { ...profile.familyOptions, mode: profile.familyMode }
+			: undefined,
+		systemName: profile.name,
+		systemCode: profile.sourcedId || undefined,
+		defaults: { emails: profile.emailTemplates, terms: profile.classTerms },
+		district: {
+			name: profile.name,
+			sourcedId: profile.sourcedId || undefined,
+			abbreviation: profile.abbreviation || undefined
+		},
+		schools: profile.schools.map((school, index) =>
+			schoolConfig(school, index, !profile.familyMode || profile.familyMode === 'fixed')
+		),
+		idFormats: profile.idFormats,
+		calendar: profile.calendar,
+		idPrefixes: profile.idPrefixes
 	};
 }

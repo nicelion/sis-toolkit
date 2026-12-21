@@ -5,6 +5,8 @@ import { resolve } from '$app/paths';
 import {
 	parseCourseSubjects,
 	type CourseDetails,
+	type CourseCatalog,
+	type OfferingPlan,
 	type SchoolProfile
 } from '#lib/district-profile.js';
 import { listCatalogCourses } from '#lib/server/course-catalog.js';
@@ -24,6 +26,7 @@ export const load: PageServerLoad = ({ params }) => {
 	const { district, school } = readSchool(params.id, params.schoolId);
 	const hasBaseline = Boolean(getBaselineCounts(params.id));
 	return {
+		district,
 		districtId: params.id,
 		districtName: district.name,
 		schoolName: school.name,
@@ -50,6 +53,34 @@ export const load: PageServerLoad = ({ params }) => {
 };
 
 export const actions: Actions = {
+	offerings: async ({ params, request }) => {
+		const { district, school } = readSchool(params.id, params.schoolId);
+		if (getBaselineCounts(params.id) || school.setup?.mode !== 'course')
+			return fail(409, { values: undefined, error: 'This course list is no longer editable.' });
+		const fields = await request.formData();
+		try {
+			const plan = fields.get('plan');
+			const catalog = fields.get('catalog');
+			if (typeof plan !== 'string' || typeof catalog !== 'string') throw Error();
+			// Select only offering fields. The generator validates their contents before persistence.
+			const { courses, populationSources, enrollmentRequirements } = JSON.parse(
+				plan
+			) as OfferingPlan;
+			if (![courses, populationSources, enrollmentRequirements].every(Array.isArray)) throw Error();
+			school.offerings = { courses, populationSources, enrollmentRequirements };
+			district.courseCatalog = JSON.parse(catalog) as CourseCatalog;
+		} catch {
+			return fail(400, { values: undefined, error: 'Invalid course list.' });
+		}
+		const preview = resolveConfig(districtConfig(district));
+		if (!preview.valid)
+			return fail(400, {
+				values: undefined,
+				error: preview.diagnostics.map((d) => d.message).join(' ')
+			});
+		if (!updateDistrictProfile(params.id, district)) error(404, 'District profile not found.');
+		redirect(303, resolve('/districts/[id]?settings', { id: params.id }));
+	},
 	save: async ({ params, request }) => {
 		const formData = await request.formData();
 		const { district, school } = readSchool(params.id, params.schoolId);

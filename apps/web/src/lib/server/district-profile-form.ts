@@ -31,7 +31,11 @@ export function toFormValues(profile: DistrictProfile): DistrictProfile<string> 
 	};
 }
 
-export function readDistrictProfileForm(formData: FormData, savedSchools: SchoolProfile[] = []) {
+export function readDistrictProfileForm(
+	formData: FormData,
+	savedSchools: SchoolProfile[] = [],
+	courseCatalog?: DistrictProfile['courseCatalog']
+) {
 	const text = (value: FormDataEntryValue | null | undefined) =>
 		typeof value === 'string' ? value.trim() : '';
 	const read = (field: string) => text(formData.get(field));
@@ -50,6 +54,7 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 	const choices = formData.getAll('classTerm').map((index) => terms[Number(index)]?.title ?? '');
 	const familyMode = read('familyMode');
 	const values: DistrictProfile<string> = {
+		courseCatalog,
 		familyMode: familyMode === 'none' || familyMode === 'realistic' ? familyMode : 'fixed',
 		name: read('name'),
 		abbreviation: read('abbreviation'),
@@ -69,6 +74,7 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 			const template = presets.find((p) => p.template === field('template'))?.template;
 			return {
 				...savedSchool,
+				offerings: field('replaceOfferings') === 'yes' ? undefined : savedSchool?.offerings,
 				overrides: undefined,
 				setup: template
 					? {

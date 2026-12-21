@@ -74,7 +74,8 @@
 				...year,
 				terms: terms.map(({ title, startDate, endDate }) => ({ title, startDate, endDate }))
 			},
-			terms.length > 1 ? terms.filter((t) => t.selected).map((t) => t.title) : undefined
+			terms.length > 1 ? terms.filter((t) => t.selected).map((t) => t.title) : undefined,
+			initial.courseCatalog
 		)
 	);
 	let familyMode = $state(untrack(() => initial.familyMode ?? 'fixed'));
@@ -396,6 +397,13 @@
 					/>
 					<fieldset class="mt-4">
 						<legend class="text-sm font-semibold">Grade Levels</legend>
+						{#if school.offerings && school.setup.mode === 'course'}
+							{#each school.grades ?? [] as grade (grade)}<input
+									type="hidden"
+									name="school.{index}.grade"
+									value={grade}
+								/>{/each}
+						{/if}
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each schoolGradeLevels as grade (grade)}
 								<label
@@ -403,6 +411,7 @@
 								>
 									<input
 										type="checkbox"
+										disabled={!!school.offerings && school.setup.mode === 'course'}
 										name="school.{index}.grade"
 										value={grade}
 										bind:group={school.grades}
@@ -452,19 +461,19 @@
 					{:else}
 						<p class="mt-2 text-sm text-slate-600">
 							Edit course and class totals in School details.
-						</p>
-						<button
-							type="submit"
-							name="editSchool"
-							value={index}
-							class="secondary-button mt-4"
-							aria-label={school.name
-								? `School details for ${school.name}`
-								: `Details for school ${index + 1}`}
-							disabled={saving}
-						>
-							School details <span aria-hidden="true">→</span>
-						</button>{/if}
+						</p>{/if}
+					<button
+						type="submit"
+						name="editSchool"
+						value={index}
+						class="secondary-button mt-4"
+						aria-label={school.name
+							? `School details for ${school.name}`
+							: `Details for school ${index + 1}`}
+						disabled={saving}
+					>
+						School details <span aria-hidden="true">→</span>
+					</button>
 				</fieldset>
 			{:else}
 				<p class="mt-4 text-sm text-slate-600">No schools configured.</p>
