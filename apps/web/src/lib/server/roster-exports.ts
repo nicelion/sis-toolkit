@@ -1,3 +1,6 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { GenerationRecipe } from '@nicelion/oneroster-generator';
+import type { DistrictProfile } from '#lib/district-profile.js';
 import { generateDelta, type Snapshot } from '@nicelion/oneroster-generator';
 import { createOneRoster, type AuthoredFileSet } from '@nicelion/oneroster';
 import { randomUUID } from 'node:crypto';
@@ -13,16 +16,39 @@ import { readDistrictProfile, withDatabase } from './district-profiles';
 import { binding, RosterInputError, validationMessage } from './district-roster';
 import { getRosterSnapshot } from './roster-snapshots';
 
-export function saveBaseline(districtId: string, snapshot: Snapshot) {
+export function saveBaseline(
+	districtId: string,
+	snapshot: Snapshot,
+	run?: { profile: DistrictProfile; recipe: GenerationRecipe; generationMs: number }
+) {
+	const start = performance.now();
 	const dataset = rosterRows(snapshot.roster);
 	const counts = Object.fromEntries(exportFiles.map((file) => [file, dataset[file].length]));
 	withDatabase((db) => {
-		const profile = readDistrictProfile(db, districtId);
-		if (!profile) throw new RosterInputError('District profile not found.');
-		db.prepare(
-			`INSERT INTO roster_snapshots (district_id, revision, dataset, file_counts)
+		db.exec('BEGIN IMMEDIATE');
+		try {
+			const profile = readDistrictProfile(db, districtId);
+			if (!profile) throw new RosterInputError('District profile not found.');
+			if (run && !isDeepStrictEqual(profile, run.profile))
+				throw new RosterInputError('District settings changed. Preview the roster again.');
+			const insert = db
+				.prepare(
+					`INSERT INTO roster_snapshots (district_id, revision, dataset, file_counts)
 			 VALUES (?, 1, ?, ?) ON CONFLICT(district_id, revision) DO NOTHING`
-		).run(districtId, JSON.stringify(snapshot), JSON.stringify(counts));
+				)
+				.run(districtId, JSON.stringify(snapshot), JSON.stringify(counts));
+			if (!insert.changes) throw new RosterInputError('A baseline already exists.');
+			if (run) {
+				const recipe = JSON.stringify(run.recipe);
+				db.prepare(
+					'INSERT INTO generation_runs (district_id,revision,recipe,generation_ms,persistence_ms) VALUES (?,1,?,?,?)'
+				).run(districtId, recipe, run.generationMs, performance.now() - start);
+			}
+			db.exec('COMMIT');
+		} catch (error) {
+			db.exec('ROLLBACK');
+			throw error;
+		}
 	});
 }
 

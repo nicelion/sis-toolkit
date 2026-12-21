@@ -1,13 +1,13 @@
+import { generate, generationTiming } from '#lib/server/generation.js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { isExportFile, type ExportFile } from '#lib/export-selection.js';
 import { getDistrictProfile } from '#lib/server/district-profiles.js';
-import { generateDistrictBaseline, RosterInputError } from '#lib/server/district-roster.js';
+import { RosterInputError } from '#lib/server/district-roster.js';
 import { parseExportRevision } from '#lib/server/export-revision.js';
 import {
 	getBaselineCounts,
 	listExports,
-	saveBaseline,
 	saveBulkExport,
 	saveDeltaExport
 } from '#lib/server/roster-exports.js';
@@ -25,6 +25,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 	return {
 		id: params.id,
 		districtName: district.name,
+		timing: source?.revision === 1 ? generationTiming(params.id) : undefined,
 		counts: source?.counts,
 		revision: source?.revision,
 		revisions: listRosterRevisions(params.id),
@@ -54,16 +55,18 @@ function createExport(id: string, form: FormData, mode?: ExportFile[] | 'delta')
 }
 
 export const actions: Actions = {
-	generate: ({ params }) => {
+	generate: async ({ params, request, url }) => {
+		const form = await request.formData();
 		const profile = getDistrictProfile(params.id);
 		if (!profile) error(404, 'District profile not found.');
-		if (!getBaselineCounts(params.id)) {
-			try {
-				saveBaseline(params.id, generateDistrictBaseline(profile));
-			} catch (cause) {
-				if (cause instanceof RosterInputError) return fail(400, { error: cause.message });
-				throw cause;
-			}
+		if (getBaselineCounts(params.id)) return fail(409, { error: 'A baseline already exists.' });
+		try {
+			const job = form.get('job');
+			if (job !== null && typeof job !== 'string') error(400);
+			await generate(params.id, params.id + '/' + job, profile, url.searchParams.get('review'));
+		} catch (cause) {
+			if (cause instanceof RosterInputError) return fail(400, { error: cause.message });
+			throw cause;
 		}
 		redirect(303, resolve('/districts/[id]/exports', params));
 	},
