@@ -16,6 +16,7 @@ import { reserveFamilies } from "./explicit.js";
 import { familySettings, resolveFamilies, type FamilySettings } from "./families.js";
 import { planTeaching } from "./teaching.js";
 import { planSchedule, type SchoolSchedule } from "./timetable.js";
+import { applyCohorts } from "./cohorts.js";
 import { planEnrollments } from "./enrollments.js";
 import { isOffering, planCourses, type ResolvedCourse } from "./courses.js";
 import { idFormats, type IdKind } from "./identity.js";
@@ -87,6 +88,8 @@ const course = courseDefinition.extend({
   terms,
   title: z.string().optional(),
   sections: count.optional(),
+  /** Keep each eligible classroom together in its own section. */
+  keepCohorts: z.boolean().optional(),
   /** Section sizes used to establish a course-driven population. */
   classSize: classSize.optional(),
   /** Number of seats assigned to each grade in a mixed-grade offering. */
@@ -480,11 +483,13 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     };
     const timetable = schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
-    if (!diagnostics.length && (timetable || effective.maxClassSize !== undefined ||
+    if (!diagnostics.length && (timetable || courses.some(course => course.keepCohorts) || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
       const result = planEnrollments(school, seed, index);
-      if (result.valid) students = result.data;
-      else diagnostics.push(...result.diagnostics);
+      if (result.valid) {
+        students = result.data;
+        applyCohorts(school, students, index, diagnostics);
+      } else diagnostics.push(...result.diagnostics);
     }
     counts.classes = courses.reduce(
       (total, course) => total + course.sections,

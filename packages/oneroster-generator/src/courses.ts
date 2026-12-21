@@ -26,6 +26,8 @@ export interface ResolvedCourse {
   sections: number;
   /** Number of seats assigned to each grade in a mixed-grade offering. */
   gradeAllocations?: Record<string, number>;
+  /** Keep each eligible classroom together in its own section. */
+  keepCohorts?: boolean;
   /** Section sizes used to establish a course-driven population. */
   classSize?: NonNullable<SchoolConfig["courses"]>[number]["classSize"];
 }
@@ -136,6 +138,7 @@ export function planCourses(counts: { classes: number; courses: number }, course
       subjects: subjects ?? (title.includes(",") ? [] : [title]),
       terms: course?.terms ?? terms,
       ...(course?.gradeAllocations && { gradeAllocations: course.gradeAllocations }),
+      ...(course?.keepCohorts && { keepCohorts: true }),
       ...(course?.classSize && { classSize: course.classSize }),
       sections: course?.sections ?? allocatedSections(counts.classes, counts.courses, index)
     };

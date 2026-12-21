@@ -43,15 +43,36 @@ function resolveSizes(rule: z.infer<typeof classSize>, sections: number, seed: n
   return sizes;
 }
 
-export const populationSources = z.array(z.strictObject({
+export const populationSources = z.array(z.union([z.strictObject({
   /** Grade whose population these courses establish. */
   grade: z.string().min(1),
   /** One offering or a group of alternatives by settings ID. */
   courseSettingsIds: z.array(z.int().nonnegative()).min(1)
-}));
+}), z.strictObject({
+  /** Grade whose classrooms establish its population. */
+  grade: z.string().min(1),
+  /** Cohorts maintained independently of homeroom sections. */
+  cohorts: z.strictObject({
+    /** Number of classrooms. */
+    count: size,
+    /** Students per classroom. */
+    size,
+    /** Exact students per zero-based classroom index. */
+    sizeOverrides: z.record(z.string().regex(/^(0|[1-9]\d*)$/), size).optional()
+  })
+})]));
 
 /** Distinct student population established by course offerings. */
 export interface Population {
+  /** Classroom membership after grade reservations. */
+  cohorts?: {
+    /** School-local identity based on grade and zero-based classroom index. */
+    id: string;
+    /** Grade of these students. */
+    grade: string;
+    /** Zero-based school student positions. */
+    students: number[];
+  }[];
   /** Grade by zero-based student position, including reservations. */
   studentGrades: string[];
   /** Headcount and contributing seats for each school grade. */
@@ -86,9 +107,24 @@ export function derivePopulation(plan: SchoolConfig, grades: string[], courses: 
     return;
   }
   const totals: Population["totals"] = [];
+  const classrooms = new Map<string, number[]>();
   for (const grade of grades) {
     const source = sources.get(grade)!;
     const contributions: Population["totals"][number]["contributions"] = [];
+    if ("cohorts" in source) {
+      const { count, size, sizeOverrides } = source.cohorts;
+      const sizes = Array<number>(count).fill(size);
+      for (const [key, value] of Object.entries(sizeOverrides ?? {})) {
+        if (Number(key) >= count) {
+          fail(`Choose a classroom index below ${count} for grade ${grade}.`);
+          return;
+        }
+        sizes[Number(key)] = value;
+      }
+      classrooms.set(grade, sizes);
+      totals.push({ grade, contributions, students: sizes.reduce((n, seats) => n + seats, 0) });
+      continue;
+    }
     if (new Set(source.courseSettingsIds).size !== source.courseSettingsIds.length) {
       fail(`List each course only once in the population source for grade ${grade}.`);
       return;
@@ -134,5 +170,15 @@ export function derivePopulation(plan: SchoolConfig, grades: string[], courses: 
       studentGrades[cursor++] = grade;
     }
   }
-  return { totals, studentGrades };
+  if (!classrooms.size) return { totals, studentGrades };
+  const cohorts = [...classrooms].flatMap(([grade, sizes]) => {
+    const members = studentGrades.flatMap((g, i) => g === grade ? [i] : []);
+    let start = 0;
+    return sizes.map((size, i) => {
+      const students = members.slice(start, start + size);
+      start += size;
+      return { id: grade + ":" + i, grade, students };
+    });
+  });
+  return { totals, studentGrades, cohorts };
 }

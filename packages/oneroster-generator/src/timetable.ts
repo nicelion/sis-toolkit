@@ -79,6 +79,9 @@ export function planSchedule(
       if (request.sectionIndex !== undefined) pinned[request.courseIndex]!.add(index);
     }
   }
+  for (const [c, course] of courses.entries()) {
+    if (course.keepCohorts) pinned[c] = new Set(original[c]!.flat());
+  }
   const order = courses.map((_, c) => c).filter(c => courses[c]!.sections > 0)
     .sort((a, b) => pinned[b]!.size - pinned[a]!.size);
   function conflict(c: number, message: string): Result<never> {
@@ -204,7 +207,7 @@ export function planSchedule(
           students[c] = groups;
         } else {
           for (const id of missing) {
-            if (policy === "skip" && !explicit.has(id)) continue;
+            if (policy === "skip" && !explicit.has(id) && !courses[c]!.keepCohorts) continue;
             if (policy === "add-sections" && !pinned[c]!.has(id)) {
               for (let p = 1; p <= limit; p++) {
                 if (busy.get(id)?.has(p) || [...extra[c]!.values()].includes(p)) continue;
