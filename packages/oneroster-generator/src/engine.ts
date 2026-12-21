@@ -177,7 +177,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     const schoolOrdinal = schoolIndex + 1;
     const roleId = (userId: string) => allocate("role", `${prefixes.role}-${userId}`, schoolIndex);
 
-    const { overrides, grades, counts, courses: plannedCourses } = plan.schools[schoolIndex]!;
+    const { overrides, grades, population, counts, courses: plannedCourses } = plan.schools[schoolIndex]!;
     const scope = plan.nameScope === "school" ? plan.schools[schoolIndex]!.settingsId ?? schoolIndex : undefined;
     const studentsSource = scope === undefined ? studentNames : nameStream(streams.studentNames, scope);
     const staffSource = scope === undefined ? staffNames : nameStream(streams.staffNames, scope);
@@ -218,7 +218,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
           }
         });
       }
-      school.students.push(add(id, "student", override, links, grades[i % grades.length] ?? "09"));
+      school.students.push(add(id, "student", override, links, population?.studentGrades[i] ?? grades[i % grades.length] ?? "09"));
     }
     for (let i = 0; i < counts.teachers; i++) {
       teacherOrdinal++;

@@ -12,7 +12,8 @@ export function explicitFamilies(settings: FamilySettings): Family[] {
 
 // Place reservations before planning courses so grade eligibility uses the same positions.
 export function reserveFamilies(settings: FamilySettings, schools: SchoolConfig[],
-  defaults: { counts: { students: number }; grades: string[] }, diagnostics: GeneratorDiagnostic[]) {
+  defaults: { counts: { students: number }; grades: string[] }, diagnostics: GeneratorDiagnostic[],
+  studentGrades: (string[] | undefined)[]) {
   if (!settings.explicit?.length) return;
   function fail(path: string, message: string, code = "conflicting_input") {
     diagnostics.push({ severity: "error", path, message, code });
@@ -35,14 +36,14 @@ export function reserveFamilies(settings: FamilySettings, schools: SchoolConfig[
   for (const family of settings.explicit) {
     for (const adult of family.adults) if ("sourcedId" in adult) adults.add(adult.sourcedId);
   }
-  const slots = schools.map(school => {
+  const slots = schools.map((school, i) => {
     const grades = school.grades ?? defaults.grades;
-    const count = school.counts?.students ?? defaults.counts.students;
+    const count = studentGrades[i]?.length ?? school.counts?.students ?? defaults.counts.students;
     const occupied = new Set(school.overrides?.students?.map(item => item.index));
     const free = new Map<string, number[]>();
     for (let index = count - 1; index >= 0; index--) {
       if (occupied.has(index)) continue;
-      const grade = grades[index % grades.length]!;
+      const grade = studentGrades[i]?.[index] ?? grades[index % grades.length]!;
       if (!free.has(grade)) free.set(grade, []);
       free.get(grade)!.push(index);
     }
