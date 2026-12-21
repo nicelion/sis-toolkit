@@ -1,3 +1,4 @@
+import { planBells } from "./bells.js";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
 import type { EnrollmentPlan } from "./enrollments.js";
 import { planTeaching, type TeachingPlan } from "./teaching.js";
@@ -63,12 +64,16 @@ export function planSchedule(
   school: School, original: EnrollmentPlan, calendar: Calendar, seed: number, schoolIndex: number
 ): Result<SchoolSchedule> {
   const { courses, counts } = school;
-  const policy = school.scheduleConflictPolicy ?? "add-periods";
-  const limit = school.periodsPerDay ?? 8;
+  const result = school.bellSchedule || courses.some(c => c.meeting) ? planBells(school, calendar, schoolIndex) : undefined;
+  if (result && !result.valid) return result;
+  const bells = result?.data;
+  const requested = school.scheduleConflictPolicy ?? "add-periods";
+  const policy = bells && requested === "add-periods" ? "error" : requested;
+  const limit = bells?.labels.length ?? school.periodsPerDay ?? 8;
   const capacity = school.classSizePolicy === "overfill" ? Infinity : school.maxClassSize ?? Infinity;
   const terms = new Map(calendar.terms.map(t => [t.title, t]));
   const dates = courses.map(course => (course.terms ?? []).map(title => terms.get(title)!));
-  const overlaps = (a: number, b: number) => dates[a]!.some(x =>
+  const overlaps = (a: number, b: number) => bells ? courses[a]!.meetingDates!.some(date => bells.dates[b]!.has(date)) : dates[a]!.some(x =>
     dates[b]!.some(y => x.startDate < y.endDate && y.startDate < x.endDate));
   const pinned = courses.map(() => new Set<number>());
   const explicit = new Set<number>();
@@ -83,11 +88,12 @@ export function planSchedule(
     if (course.keepCohorts) pinned[c] = new Set(original[c]!.flat());
   }
   const order = courses.map((_, c) => c).filter(c => courses[c]!.sections > 0)
-    .sort((a, b) => pinned[b]!.size - pinned[a]!.size);
+    .sort((a, b) => (bells ? bells.available[a]!.length - bells.available[b]!.length : 0) ||
+      pinned[b]!.size - pinned[a]!.size);
   function conflict(c: number, message: string): Result<never> {
     return { valid: false, diagnostics: [{
       severity: "error", code: "schedule_conflict", path: `schools[${schoolIndex}].courses[${c}]`,
-      message: `${courses[c]!.title}: ${message} Increase periodsPerDay or change the schedule.`
+      message: `${courses[c]!.title}: ${message} ${bells ? "Change the meeting days or available bells." : "Increase periodsPerDay or change the schedule."}`
     }] };
   }
 
@@ -103,6 +109,7 @@ export function planSchedule(
     const scheduled: number[] = [];
 
     for (const c of order) {
+      const allowed = (period: number) => !bells || bells.available[c]!.includes(period);
       const busy = new Map<number, Set<number>>();
       const teaching = new Map<number, Set<number>>();
       function reserve(map: Map<number, Set<number>>, id: number, period: number) {
@@ -135,7 +142,7 @@ export function planSchedule(
         let fewest = Infinity;
         for (let i = 0; i < limit; i++) {
           const period = (preferred - 1 + i) % limit + 1;
-          if (blocked(s, period)) continue;
+          if (!allowed(period) || blocked(s, period)) continue;
           let collisions = 0;
           for (const student of members) {
             if (!busy.get(student)?.has(period)) continue;
@@ -176,6 +183,7 @@ export function planSchedule(
           tried.add(candidate.join(","));
           const reserved = new Set<string>();
           const available = candidate.every((period, s) => {
+            if (!allowed(period)) return false;
             const teacher = teachers[c]![s];
             if (teacher === undefined) return true;
             const key = teacher + "/" + period;
@@ -210,7 +218,7 @@ export function planSchedule(
             if (policy === "skip" && !explicit.has(id) && !courses[c]!.keepCohorts) continue;
             if (policy === "add-sections" && !pinned[c]!.has(id)) {
               for (let p = 1; p <= limit; p++) {
-                if (busy.get(id)?.has(p) || [...extra[c]!.values()].includes(p)) continue;
+                if (!allowed(p) || busy.get(id)?.has(p) || [...extra[c]!.values()].includes(p)) continue;
                 extra[c]!.set(groups.length, p);
                 groups.push([]);
                 courses[c]!.sections++;
@@ -225,6 +233,9 @@ export function planSchedule(
       }
       scheduled.push(c);
     }
+    if (bells) courses.forEach((course, i) => {
+      course.sectionPeriods = periods[i]!.map(slot => bells.labels[slot - 1]!);
+    });
     return { valid: true, data: { students, teachers, periods }, diagnostics: [] };
   }
 }
