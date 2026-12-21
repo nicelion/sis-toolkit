@@ -396,6 +396,27 @@ Weekdays use Monday 1 through Sunday 7 and default to Monday through Friday. The
 
 Set `periodsPerDay` to 2 to fit both classes.
 
+## Keep classrooms together across subjects
+
+Use a cohort population source to count each student once. This example creates
+100 third graders, 16 sections and 400 student enrollments without a homeroom.
+
+```ts
+const school = {
+  grades: ["03"],
+  populationSources: [{ grade: "03", cohorts: { count: 4, size: 25 } }],
+  courses: ["Math", "Science", "Reading", "History"].map(title => ({
+    title, sections: 4, keepCohorts: true
+  }))
+};
+```
+
+Add `sizeOverrides: { 1: 21 }` inside `cohorts` to give the second classroom
+21 students and reduce the grade total to 96. Inspect `population.cohorts` on
+the resolved school for school-local IDs and zero-based student positions.
+Each course with `keepCohorts` needs one section per eligible classroom and
+must include every member. Other courses can group students independently.
+
 ## Plan student enrollments
 
 Each student takes one section of every scheduled course offered for their grade by default. The generator shuffles students separately for each course using the district seed, then fills the least occupied sections. The planner starts with balanced sections. Fixed seats and period availability can affect the final sizes.

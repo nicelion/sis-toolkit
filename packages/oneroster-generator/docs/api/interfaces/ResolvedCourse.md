@@ -92,6 +92,14 @@ Purpose of instruction at this school, independent of subject.
 
 ***
 
+### keepCohorts?
+
+> `optional` **keepCohorts?**: `boolean`
+
+Keep each eligible classroom together in its own section.
+
+***
+
 ### meeting?
 
 > `optional` **meeting?**: `object`

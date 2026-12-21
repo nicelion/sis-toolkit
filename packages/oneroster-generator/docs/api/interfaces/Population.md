@@ -10,6 +10,32 @@ Distinct student population established by course offerings.
 
 ## Properties
 
+### cohorts?
+
+> `optional` **cohorts?**: `object`[]
+
+Classroom membership after grade reservations.
+
+#### grade
+
+> **grade**: `string`
+
+Grade of these students.
+
+#### id
+
+> **id**: `string`
+
+School-local identity based on grade and zero-based classroom index.
+
+#### students
+
+> **students**: `number`[]
+
+Zero-based school student positions.
+
+***
+
 ### studentGrades
 
 > **studentGrades**: `string`[]
