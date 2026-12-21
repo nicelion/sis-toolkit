@@ -4,7 +4,7 @@ export { restoreRevision, type SavedTransition } from "./restore.js";
 export { compareRosters } from "./changes.js";
 export type { GeneratedDataFile } from "./engine.js";
 export {
-  resolveConfig, type DistrictConfig, type SchoolConfig, type ResolvedDistrictConfig,
+  identifySettings, type SettingsIdentityResult, resolveConfig, type DistrictConfig, type SchoolConfig, type ResolvedDistrictConfig,
   type GenerationSettings, type Result, type GeneratorDiagnostic
 } from "./config.js";
 export type { SettingsChange } from "./settings.js";
@@ -17,6 +17,8 @@ export {
   type PersonOverride, type StudentOverride, type ArrivalInput, type StudentInput, type ParentInput, type StaffInput, type CreationOperation, type StudentArrival, type ParentArrival, type StaffArrival
 } from "./creation.js";
 export { listScedCourses } from "./courses.js";
+export type { TeachingAssignment } from "./responsibilities.js";
+export type { Population } from "./population.js";
 export type { ResolvedCourse } from "./courses.js";
 export { importBaseline } from "./import.js";
 export { generateBaseline, type Snapshot } from "./snapshot.js";
@@ -44,3 +46,12 @@ export { nextGrades } from "./progression.js";
 export { familyReport, type FamilyReport } from "./family-report.js";
 export { generateFileSetWithFamilyReports } from "./generate.js";
 export type { FamilyChange } from "./family-changes.js";
+export * from "./school-templates.js";
+export { generateExchange, type ExchangeProfile, type ExchangeTrace, type Exchange } from "./exchange.js";
+export { previewGeneration, rerollPlan, type RerollOptions, type GenerationPlan } from "./plan.js";
+export { materializePlan } from "./snapshot.js";
+export type { SchoolSchedule } from "./timetable.js";
+export type { EnrollmentPlan } from "./enrollments.js";
+export type { TeachingPlan } from "./teaching.js";
+export { generateBaselineAsync, type BaselineProgress, type BaselineBatch, type BaselineMetadata, type BaselineOptions, type BatchOptions } from "./background.js";
+export { createGenerationRecipe, replayGenerationRecipe, type GenerationRecipe } from "./recipe.js";

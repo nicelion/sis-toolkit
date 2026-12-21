@@ -1,6 +1,7 @@
 # @nicelion/oneroster-generator
 
 Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records for integration tests. This walkthrough builds **cedar.zip** for two schools, then reads it back to check the users and enrollments.
+See the [reference schools and measured capacity](BENCHMARKS.md) for a reproducible plan, CLI replay and scale fixtures.
 
 ## How it works
 
@@ -11,6 +12,78 @@ Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records fo
 Check `valid` before reading `data` at each step. Inspect `diagnostics` for errors and warnings. If a test only needs records, stop after generation and use `roster.data.files`. For a district that changes over time, start with `createDistrict` and save its snapshot.
 
 To see how a roster changes over time, [export the same simulation in bulk and delta modes](#replay-a-transfer-and-arrival).
+
+### Keep assignments stable while editing
+
+Call `identifySettings(config)` once **before** editing a legacy district. Save the successful result’s `data`. New baselines also save these identities in `snapshot.config`. Each school and each listed course has a numeric `settingsId`, unique in its list. Keep it when renaming or moving an item. Assign a fresh ID when replacing an item. The generator processes each list in settings ID order, independently of exported `sourcedId` values.
+
+Migration binds student and teacher course indexes and explicit family school indexes to their original targets. The resulting `courseSettingsId` and `schoolSettingsId` take precedence over indexes. Update those references when changing a target. Missing targets produce diagnostics.
+
+For school-specific student, staff and fixed parent name streams, set `nameScope: "school"`. The default district stream preserves existing seeded names. Realistic families and shared surnames remain district-wide. Changing population counts can change family groupings and generated sequential IDs.
+
+### Start from a school template
+
+Use `listSchoolTemplates()` to choose a grade span. A custom template requires explicit grades.
+
+```ts
+const result = resolveSchoolTemplate({
+  template: "k8", settingsId: 7,
+  district: { classrooms: 4, classSize: 24, sectionSize: 25 },
+  school: { specials: ["Art", "PE"] },
+  byGrade: { "06": { students: 101 } },
+  offerings: [{ grade: "06", subject: "Math", sections: 6 }]
+});
+if (result.valid) {
+  console.log(result.data.resolved);
+  const baseline = generateBaseline({ schools: [result.data.school] });
+}
+```
+
+Classroom grades multiply classrooms by class size. Departmental grades use one population cohort per grade
+and regroup students for each subject. Section recommendations round demand divided by section size up.
+Here Math has six sections despite a recommendation of five. Remove the override to restore five.
+Use `variation: { seed: 42, percent: 10 }` to vary preset classroom sizes and departmental populations
+by school settings ID and grade. Explicit values stay fixed. Reuse the template input without the
+school settings ID or individual `overrides`. Supply these separately for each school.
+
+### Offer a district course at several schools
+
+Give each entry in `courseCatalog` a unique numeric `settingsId` and a title. Reference that ID with `catalogId` in a school's `courses` or in `defaults.courses`. Each offering has its own settings ID, section count and calendar terms. Omit `catalogId` to define a local course.
+
+```json
+{
+  "courseCatalog": [
+    { "settingsId": 8, "title": "Algebra I", "grades": ["09", "10"], "instructionalCategory": "departmental-core" }
+  ],
+  "schools": [
+    { "name": "North", "grades": ["09"], "courses": [
+      { "catalogId": 8, "sections": 2, "terms": ["Fall Term"] },
+      { "title": "River Studies", "subjects": ["Ecology"], "sections": 1 }
+    ] },
+    { "name": "South", "grades": ["10"], "courses": [
+      { "catalogId": 8, "sections": 3, "instructionalCategory": "intervention" }
+    ] }
+  ]
+}
+```
+
+Inspect `resolveConfig` to see grade eligibility restricted to the school's grades. The offering can override `grades`, `title`, `subjects`, `scedCode` and `instructionalCategory`. Catalog offerings and local courses with grades or a category use case-insensitive SCED title matches to fill missing codes and subjects. Algebra I supplies `02052` and Mathematics. The category stays in the plan.
+
+### Model student programs
+
+Set `studentPrograms` on a school. Each program has its own seeded participation probability per student, independent of personal traits. Use zero-based `studentIndexes` to guarantee participation. Omit the rate for explicit placements only. For example, if course 10 is grade-level Math and 11 is advanced Math, this pathway accelerates some ninth graders and specifies a separate step for tenth graders. The second program models interest in course 20.
+
+```ts
+studentPrograms: [
+  { settingsId: 1, participationRate: 0.15, studentIndexes: [0], rules: [
+    { grade: "09", require: [11], exclude: [10] },
+    { grade: "10", require: [12], exclude: [11] }
+  ] },
+  { settingsId: 2, participationRate: 0.4, rules: [{ grade: "09", prefer: [20] }] }
+]
+```
+
+Use course settings IDs throughout. A required course grants eligibility and counts toward matching choice groups. Exclude a usual requirement to replace it, for example with reading intervention. Preferences guide eligible choices within capacity. Fixed student schedules must satisfy the resulting requirements. The planner applies only the current grade’s step and reports capacity conflicts instead of skipping placements when programs are enabled.
 
 ## 1. Set up a Node project
 
@@ -237,13 +310,37 @@ Fixed district and school `sourcedId` strings reserve their values first. Duplic
 
 ## Assign teachers to sections
 
-The generator staffs each school after student enrollment determines the final section count. It balances the number of classes across teachers, keeping sections of the same course together where workloads allow. When a teacher needs another course, the planner prefers a matching subject from SCED or your own course data. The district seed breaks ties. Each staffed class has one primary teacher, and teachers use no student seats.
+The generator staffs each school after student enrollment determines the final section count. It balances the number of classes across teachers, keeping sections of the same course together where workloads allow. When a teacher needs another course, the planner prefers a matching subject from SCED or your own course data. The district seed breaks ties. Each staffed class has at most one primary teacher at a time, and teachers use no student seats.
 
 ### 1. Set the starting staff and workload limit
 
 Set `counts.teachers` to the starting staff size. Set `maxClassesPerTeacher` to a positive number of sections across the school year. Omit the maximum for unlimited classes. Both settings and the capacity policy can be set in district `defaults` or on an individual school.
 
-### 2. Choose a capacity policy
+Set `staffing: "derived"` in district defaults or on a school to calculate `counts.teachers` from the final sections. A school can override this default with its own teacher count or `staffing: "explicit"`. Choose only one of derived staffing and a teacher count at the same level.
+
+- Courses with `keepCohorts: true` and an omitted or `classroom-core` instructional category share a teacher per classroom across subjects.
+- Other courses share teachers within the same instructional category and first subject. For example, four classrooms taking four core courses and two `related-arts` courses with subjects Art and PE need four classroom teachers and two specialists. Use distinct subjects if SCED groups several courses together.
+- Each school reserves explicit teaching assignments first. A teacher can cover several groups by explicit assignment. Additional teachers cover sections beyond `maxClassesPerTeacher`. Fixed assignments above that limit cause a diagnostic unless you select `overload`.
+
+For rotating classes, set `teacherWorkload` on the school or in district defaults. For example, a specialist teaching four Art sections each weekday can use the following limits with five instructional bells per day.
+
+```json
+{
+  "maxClassesPerTeacher": 20,
+  "teacherWorkload": {
+    "maxPeriodsPerDay": 4,
+    "maxPeriodsPerCycle": 20,
+    "minPlanningPeriodsPerDay": 1,
+    "maxPreparations": 1
+  }
+}
+```
+
+Use five Art offerings with four sections each and set each offering’s `meeting.weekdays` to one of `[1]` through `[5]`. Preparations count distinct catalog IDs or local course titles. A cycle follows the school’s rotation or a Monday-based week when no rotation is defined. The planner checks the assigned teachers on actual meeting dates. If a limit fails, change the responsibilities, staffing or meeting patterns. Set `overrides.teachers[].unavailable` to an array of meeting patterns such as `[{"weekdays":[1],"period":1}]` to exclude those bells from teaching and planning. Breaks never count as planning periods.
+
+Shared teachers work at one school each day by default. Set `sameDayTravelMinutes` on a `sharedTeachers` entry to allow same-day sharing with that minimum gap. Each participating school’s limits apply to the combined workload. The planner reports `unchecked_travel` or `unchecked_workload` warnings when it lacks timing detail. Include those codes in `strictWarnings` to require verification.
+
+### 2. Choose a capacity policy for explicit staffing
 
 Set `teacherCapacityPolicy` alongside `maxClassesPerTeacher`. Each setting inherits independently. For example, a school can raise its limit and keep the district’s policy.
 
@@ -253,6 +350,23 @@ Set `teacherCapacityPolicy` alongside `maxClassesPerTeacher`. Each setting inher
 | `overload` | Distribute extra classes across existing teachers. Requires at least one teacher when there are classes. |
 | `add-teachers` | Generate enough additional teachers to cover every section within the maximum. |
 | `skip` | Keep classes and student enrollments, leaving excess sections without a teacher. This preserves zero-teacher schools when no limit or policy is set. |
+
+### Qualifications and dated responsibilities
+
+Use `overrides.teachers[].qualifications` to restrict a teacher to a list of subjects. A match on any course subject qualifies the teacher. Omit the list for a generalist or pass an empty list for no qualifications. The school or district `qualificationPolicy` defaults to `preferred`, which favors qualified staff and reports `unqualified_teacher` warnings for exceptions. Choose `strict` to reject exceptions, including fixed assignments, or `unrestricted` to ignore qualifications. The separate `subjects` preference never changes a teacher’s qualifications.
+
+For a handoff, end one lead assignment on the date the next begins. Assignment dates must fall within the class terms. For example, put these entries in `overrides.teachers` at a school with four teachers.
+
+```json
+[
+  { "index": 0, "assignments": [{ "courseIndex": 0, "endDate": "2025-10-01" }] },
+  { "index": 1, "assignments": [{ "courseIndex": 0, "beginDate": "2025-10-01" }] },
+  { "index": 2, "assignments": [{ "courseIndex": 0, "responsibility": "co-teacher" }] },
+  { "index": 3, "assignments": [{ "courseIndex": 0, "responsibility": "support" }] }
+]
+```
+
+The default responsibility is `lead`. Resolved `teachingAssignments` retain the distinction between co-teaching and support. Both export as non-primary teacher enrollments. The timetable reserves each instructor for the section’s periods only during their assignment dates, including the start and excluding the end.
 
 ### 3. Assign a course or a specific section
 
@@ -286,7 +400,37 @@ Indexes start at zero. A section assignment takes precedence over a whole-course
 
 ## Prevent student schedule conflicts
 
+Set district `scheduling` independently of how schools derive their populations. For example, use `{"scheduling":{"level":"periods","strategy":"balanced","maxAttempts":32}}`.
+
+- `roster-only` keeps enrollment and staffing checks, omits periods and reports `unchecked_schedule`. Workload and travel checks that need a timetable can also produce warnings.
+- `periods` checks section periods and overlapping terms. Supply bells for day-specific meetings, rotations and teacher availability.
+- `master` requires a bell schedule at each school. Give shared teachers timed periods to verify travel between schools.
+
+With explicit scheduling, a fixed day is the default. Omit `scheduling` to keep the original scheduling and expansion defaults. Inspect `sectionPeriods` on each scheduled offering. The planner tries the lowest-conflict periods first and revisits earlier choices after a conflict, retaining fixed seats and responsibilities. Each attempt checks the district including visitors and shared teachers. Search varies periods and rematches eligible seats within courses, retaining course selections and teaching teams. Strategies allow four (`fast`), 32 (`balanced`, default) or 256 (`thorough`) district attempts. A positive `maxAttempts` overrides this budget. A fixed collision produces `schedule_conflict`. A budget cutoff with unexplored alternatives produces `search_exhausted`.
+
 The generator plans a school’s classes for the full year. Two classes can share a period if their terms do not overlap or they have no students or teachers in common. The generator checks term dates even when the terms have different names. The same seed and settings reproduce the schedule.
+
+For a dated timetable, give `calendar.terms` entries unique titles, inclusive starts and exclusive ends. A term can name a containing term in `parent` and set `type` to `semester`, `gradingPeriod` or `term`. Use a term spanning the year for annual offerings.
+
+Set `defaults.bellSchedule` for district instructional days, or replace it on a school. The following school runs Art every sixth instructional day.
+
+```json
+{
+  "bellSchedule": {
+    "cycle": ["A", "B", "C", "D", "E", "F"],
+    "closedDates": ["2025-09-01"],
+    "bells": [
+      { "period": "Studio", "start": "08:00", "end": "09:00" },
+      { "break": "Recess", "start": "09:00", "end": "09:15" },
+      { "period": 2, "start": "09:15", "end": "10:00" }
+    ],
+    "overrides": [{ "cycleDay": "F", "bells": [{ "period": "Studio", "start": "10:00", "end": "11:00" }] }]
+  },
+  "courses": [{ "title": "Art", "sections": 1, "meeting": { "cycleDays": ["F"], "period": "Studio" } }]
+}
+```
+
+Weekdays use Monday 1 through Sunday 7 and default to Monday through Friday. The cycle starts on the first instructional day and skips closures. A day can match one override by weekday, cycle day or both. Courses meet daily within their selected terms unless filtered by `meeting.weekdays` or `meeting.cycleDays`. Both filters must match when supplied. Each section uses one period available on all its dates. Configured bells prevent automatic extra periods. Inspect `instructionalDays` on the resolved school and `meetingDates` and `sectionPeriods` on each offering. The ZIP includes period labels and academic sessions. Clock times and rotations stay in the plan.
 
 Set `periodsPerDay` to a positive integer (default 8) and `scheduleConflictPolicy` under district `defaults` or on a school. Each school setting overrides the corresponding district setting. The planner tries alternate sections of the same course and can move other students to make room. It respects fixed section choices and class capacity.
 
@@ -319,7 +463,99 @@ Only `add-periods` can extend the day. With a fixed day, an unavailable teacher 
 
 2. Run `node --experimental-strip-types generate.mts`. In `cedar.zip`, find the two student rows in `enrollments.csv`. Match their `classSourcedId` values to `sourcedId` in `classes.csv`. History is in period 1 and Math is in period 2.
 3. Switch to `skip` and run again. Both classes now meet in period 1 with different teachers. Only one student enrollment remains.
-4. Try `error` or `add-sections`. Both report a conflict because the student needs two different periods. A second section in the same period cannot help. Set `periodsPerDay` to 2 to fit both classes.
+4. Try `error` or `add-sections`. Both report a conflict because the student needs two different periods. A second section in the same period cannot help. For a dated timetable, give `calendar.terms` entries unique titles, inclusive starts and exclusive ends. A term can name a containing term in `parent` and set `type` to `semester`, `gradingPeriod` or `term`. Use a term spanning the year for annual offerings.
+5. Set `periodsPerDay` to 2 to fit both classes.
+
+## Keep classrooms together across subjects
+
+Use a cohort population source to count each student once. This example creates
+100 third graders, 16 sections and 400 student enrollments without a homeroom.
+
+```ts
+const school = {
+  grades: ["03"],
+  populationSources: [{ grade: "03", cohorts: { count: 4, size: 25 } }],
+  courses: ["Math", "Science", "Reading", "History"].map(title => ({
+    title, sections: 4, keepCohorts: true
+  }))
+};
+```
+
+Add `sizeOverrides: { 1: 21 }` inside `cohorts` to give the second classroom
+21 students and reduce the grade total to 96. Inspect `population.cohorts` on
+the resolved school for school-local IDs and zero-based student positions.
+Each course with `keepCohorts` needs one section per eligible classroom and
+must include every member. Other courses can group students independently.
+
+To combine or split classrooms, use `cohortSeats` instead of `keepCohorts`.
+Each entry assigns exact seats to one section by cohort ID. For example,
+give each of grades 03 and 04 two classrooms of six students. Then use these
+offerings to combine grades for Science and split grade 03 for PE.
+
+```ts
+const courses = [
+  { title: "Science", grades: ["03", "04"], sections: 2,
+    cohortSeats: [{ "03:0": 6, "04:0": 6 }, { "03:1": 6, "04:1": 6 }] },
+  { title: "PE", grades: ["03"], sections: 3,
+    cohortSeats: [{ "03:0": 4 }, { "03:0": 2, "03:1": 2 }, { "03:1": 4 }] }
+];
+```
+
+Include every eligible classroom member exactly once. Pinned students take
+their seats first, then remaining students fill sections in classroom order.
+Omit both settings for independent seeded grouping by course.
+
+## Set enrollment requirements by grade
+
+Use each offering's `settingsId` to identify the courses in a rule. These
+school settings give every ninth grader one math course and English I.
+The other 20 English seats go to eligible tenth graders.
+
+```ts
+const school = {
+  grades: ["09", "10"],
+  populationSources: [
+    { grade: "09", courseSettingsIds: [1, 2] },
+    { grade: "10", courseSettingsIds: [4] }
+  ],
+  courses: [
+    { settingsId: 1, title: "Algebra", grades: ["09"], sections: 6, classSize: { exact: 25 } },
+    { settingsId: 2, title: "Geometry", grades: ["09"], sections: 2, classSize: { exact: 25 } },
+    { settingsId: 3, title: "English I", grades: ["09", "10"], sections: 10,
+      classSize: { exact: 22 }, gradeAllocations: { "09": 200, "10": 20 } },
+    { settingsId: 4, title: "History", grades: ["10"], sections: 2, classSize: { exact: 25 } }
+  ],
+  enrollmentRequirements: [
+    { grade: "09", kind: "choose-one", courseSettingsIds: [1, 2] },
+    { grade: "09", kind: "required", courseSettingsIds: [3] },
+    { grade: "10", kind: "optional", courseSettingsIds: [3] }
+  ]
+} satisfies SchoolConfig;
+```
+
+Use `kind: "choose-several"` with `count: 2` to require two distinct
+courses from a group. A course can appear in one rule per grade.
+Optional courses fill requested seats or a student's remaining course load.
+An explicit student schedule must satisfy that grade's requirements.
+
+By default the grade's load follows its requirements and requested seats.
+Set school `courseLoads: { "09": { min: 6, target: 7, max: 8 } }` to aim
+for seven academic courses while allowing six or eight to accommodate
+seat limits. This overrides `coursesPerStudent` for ninth graders.
+The bounds apply to explicit schedules too. Alternatives in one choice
+group must count equally when a load is specified.
+
+Each offering has four independent switches, all enabled by default.
+For a scheduled advisory outside the academic load, add it to the required
+courses and set `countsTowardLoad: false`. Set `scheduled: false` to reserve
+no time, or `requiresTeacher: false` to assign no teacher.
+With `includeInExport: false`, the baseline retains the offering while
+`generateFileSet` omits its course, classes and enrollments.
+
+On an offering, `grades` controls eligibility and `gradeAllocations` fixes
+seat counts. Use `gradeWeights: { "09": 3, "10": 1 }` to prefer a 3-to-1
+split where seats are flexible. An omitted weight defaults to one.
+A weight cannot make an ineligible student eligible.
 
 ## Plan student enrollments
 
@@ -377,6 +613,14 @@ Change `classSizePolicy` and rerun the same example. The maximum counts students
 | `add-sections` | Grow to four sections of 3, 3, 3 and 2. Even an explicit positive section count can grow. |
 | `skip` | Fill the nine seats. The two remaining students stay in the roster without this enrollment. |
 | `error` (default) | Return a `class_capacity` diagnostic. Generation produces no partial roster. |
+
+For 125 students required to take Biology in four sections capped at 30,
+`resolveConfig` reports `class_capacity` with `expected: 125`, `actual: 120`
+and `missingSeats: 5`. Inspect `proposedChanges` to compare five sections,
+a largest class of 32, or five students left out of Biology. Selecting a
+remedy produces a warning with `appliedPolicy`. Set district-level
+`strictWarnings: ["class_capacity"]` to block generation on that warning.
+Explicit grade allocations and exact class sizes remain constraints.
 
 Leave `maxClassSize` unset for unlimited seating. Set it to a positive integer to activate the policy. Leave `coursesPerStudent` unset for all eligible courses or set it to a nonnegative integer. Zero creates no automatic student enrollments. A request for more distinct courses than a student's grade offers returns `insufficient_courses`. Extra sections of the same course cannot satisfy that request. A course with zero sections stays unscheduled.
 
@@ -611,3 +855,33 @@ Choose `{ strategy: "new" }` to start a separate family for each student or
 first sibling's surname and individual links with known roles. A surname
 override takes precedence. An explicit `parentsPerStudent` count creates
 a separate family and cannot be combined with a strategy.
+
+### Shared teachers and visiting students
+
+Link existing school positions with district settings. Each school and host offering needs a numeric `settingsId`. Position and section indexes start at zero.
+
+```json
+{
+  "sharedTeachers": [{
+    "home": { "schoolSettingsId": 20, "index": 1 },
+    "hosts": [{ "schoolSettingsId": 10, "index": 1 }],
+    "scope": [10, 20]
+  }],
+  "visitingStudents": [{
+    "schoolSettingsId": 20, "index": 0, "hostSchoolSettingsId": 10,
+    "enrollments": [{ "courseSettingsId": 2, "sectionIndex": 0 }]
+  }]
+}
+```
+
+Use assignment overrides at each school to pin the teacher to Music. Set personal fields only at the home school. Each school counts its teaching positions, and the district emits one user with roles in both schools. Sharing requires an explicit list of permitted schools or `"scope": "district"`. A classroom or departmental core assignment blocks sharing unless the entry includes `"allowCore": true`.
+
+List one visit per student and host with all requested sections. The visitor counts toward class size at the host and toward student headcount only at the primary school.
+
+### Generate in the background
+
+In Node, `await generateBaselineAsync(config, { signal, onProgress })` returns the same validated snapshot as `generateBaseline(config)`. Progress reports the current phase and the total number of staged rows. Pass an AbortController’s signal to cancel even during synchronous planning or validation.
+
+For incremental output, supply `onBatch({ file, rows })` and optionally `batchSize` (default 1,000). Each write finishes before the next batch starts. Append rows in arrival order within each file, with mode `bulk`. The successful result contains the remaining snapshot fields plus `manifest`. The worker resolves shared people, family relationships, addresses and visiting placements before emitting rows. It retains the district for full validation and hashing, so worker memory still grows with roster size.
+
+Keep all writes in a private staging area. Publish only after the promise resolves with `valid: true`. Discard staged rows on diagnostics that invalidate the result, cancellation or a failed write. Cancellation rejects with the signal’s reason. Pass the signal through to any pending write so that it can also stop.

@@ -36,6 +36,32 @@
 			: selected.filter((other) => !pair.includes(other));
 	}
 
+	let phase = $state('');
+	let jobUrl = $state('');
+	function generate({ formData }: { formData: FormData }) {
+		const job = crypto.randomUUID();
+		formData.set('job', job);
+		const url = resolve('/districts/[id]/exports/generation', { id: data.id }) + '?job=' + job;
+		jobUrl = url;
+		phase = 'Starting generation';
+		const finish = submit();
+		async function poll() {
+			const status: unknown = await fetch(url)
+				.then((response) => response.json())
+				.catch(() => null);
+			if (jobUrl !== url) return;
+			if (typeof status === 'string') phase = status;
+			timer = setTimeout(() => void poll(), 200);
+		}
+		let timer = setTimeout(() => void poll(), 30);
+		return async (options: Parameters<typeof finish>[0]) => {
+			clearTimeout(timer);
+			jobUrl = '';
+			phase = '';
+			await finish(options);
+		};
+	}
+
 	function submit() {
 		submitting = true;
 		return async ({ update }: { update: () => Promise<void> }) => {
@@ -65,6 +91,20 @@
 <h1 class="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Roster exports</h1>
 <p class="mt-2 text-slate-600">{data.districtName}</p>
 
+{#if data.timing}
+	<section aria-label="Generation timing" class="mt-2 text-sm text-slate-600">
+		Generation {Math.round(data.timing.generation_ms)} ms · Persistence before commit {Math.round(
+			data.timing.persistence_ms
+		)} ms
+		<a
+			class="ml-3 text-teal-800 underline"
+			href={resolve('/districts/[id]/exports/recipe', { id: data.id })}
+			download
+		>
+			Download generation recipe
+		</a>
+	</section>
+{/if}
 {#if form?.error}
 	<p role="alert" class="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
 		{form.error}
@@ -72,6 +112,12 @@
 {/if}
 
 {#if data.counts && data.revision !== undefined}
+	<a
+		class="secondary-button"
+		href={resolve(`/districts/[id]/exports/exchange?revision=${data.revision}`, { id: data.id })}
+	>
+		Exchange profiles
+	</a>
 	<div class="mt-7 flex flex-wrap items-end justify-between gap-4">
 		{#if data.revisions.length > 1}
 			<form method="GET" class="flex flex-wrap items-end gap-2">
@@ -220,10 +266,28 @@
 			Generate and save the roster from the current district settings. Future exports will use these
 			same records.
 		</p>
-		<form class="mt-5" method="POST" action="?/generate" use:enhance={submit}>
+		<form
+			class="mt-5"
+			method="POST"
+			action={page.url.searchParams.has('review')
+				? '?/generate&review=' + encodeURIComponent(page.url.searchParams.get('review')!)
+				: '?/generate'}
+			use:enhance={generate}
+		>
 			<button class="primary-button" disabled={submitting}>
 				{submitting ? 'Generating…' : 'Generate baseline'}
 			</button>
+			{#if phase}
+				<button
+					type="button"
+					class="secondary-button"
+					disabled={phase === 'Starting generation'}
+					onclick={() => fetch(jobUrl, { method: 'POST' })}
+				>
+					Cancel generation
+				</button>
+				<p role="status">{phase}…</p>
+			{/if}
 		</form>
 	</section>
 {/if}

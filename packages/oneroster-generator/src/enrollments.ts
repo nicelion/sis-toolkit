@@ -1,5 +1,7 @@
+import { planPrograms } from "./programs.js";
+import { assignCourses, populationSizes, usesRequirements } from "./requirements.js";
 import { generateMersenne32Randomizer } from "@faker-js/faker";
-import type { ResolvedDistrictConfig, Result } from "./config.js";
+import type { GeneratorDiagnostic, ResolvedDistrictConfig, Result } from "./config.js";
 
 /** Zero-based student indexes grouped by course, then section. */
 export type EnrollmentPlan = number[][][];
@@ -17,9 +19,12 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   const { courses, counts, grades, coursesPerStudent, maxClassSize } = school;
   const policy = school.classSizePolicy ?? "error";
   const limit = maxClassSize ?? Infinity;
+  const locked = new Set(school.placementLocks?.map(lock => lock.index));
   const overrides = school.overrides?.students ?? [];
   const byStudent = new Map(overrides.map(o => [o.index, o]));
-  const grade = (i: number) => byStudent.get(i)?.grade ?? grades[i % grades.length]!;
+  const grade = (i: number) => school.population?.studentGrades[i] ?? byStudent.get(i)?.grade ?? grades[i % grades.length]!;
+  const programs = school.studentPrograms?.length ? planPrograms(school, schoolIndex, seed, grade) : undefined;
+  if (programs && !programs.valid) return programs;
   const pools = new Map(grades.map(g => [g, courses.flatMap((c, i) =>
     c.sections && (!c.grades || c.grades.includes(g)) ? [i] : [])]));
   const eligible = (i: number) => pools.get(grade(i))!;
@@ -36,7 +41,10 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
     const seen = new Set<number>();
     for (const [j, { courseIndex: c, sectionIndex: s }] of enrollments.entries()) {
       const path = `overrides.students[${i}].enrollments[${j}]`;
-      if (!eligible(index).includes(c)) return fail("invalid_course", path + ".courseIndex",
+      const policyForStudent = programs?.data.students.get(index);
+      const id = courses[c]?.settingsId;
+      const permitted = id !== undefined && policyForStudent?.require.has(id);
+      if ((!eligible(index).includes(c) && !permitted) || (id !== undefined && policyForStudent?.exclude.has(id))) return fail("invalid_course", path + ".courseIndex",
         "Choose a scheduled course offered for the student's grade.");
       if (seen.has(c)) return fail("duplicate_course", path + ".courseIndex", "Choose only one section per course.");
       seen.add(c);
@@ -44,8 +52,12 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
       else {
         const section = sections[c]![s];
         if (!section) return fail("invalid_section", path + ".sectionIndex", "Choose an existing section of this course.");
+        const size = courses[c]!.classSize;
+        if (size && !("target" in size) && section.length >= ("exact" in size ? size.exact : size.max)) {
+          return fail("class_capacity", path + ".sectionIndex", "These assignments exceed the section's class size.");
+        }
         if (section.length >= limit && policy !== "overfill") {
-          if (policy === "skip") continue;
+          if (!locked.has(index) && policy === "skip" && index < counts.students && !usesRequirements(school)) continue;
           return fail("class_capacity", path + ".sectionIndex",
             "The requested section is full. Omit the section index to allow another section.");
         }
@@ -57,7 +69,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
 
   const load = (c: number) => members[c]!.size + fixed[c]!;
   const random = generateMersenne32Randomizer();
-  random.seed([seed, schoolIndex, 1]);
+  random.seed([seed, school.settingsId ?? schoolIndex, 1]);
   const next = () => random.next();
 
   function optionsFor(student: number, visited: Set<number>) {
@@ -91,7 +103,10 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   }
 
   const flexible: number[] = [];
-  for (let student = 0; student < counts.students; student++) {
+  if (usesRequirements(school)) {
+    const result = assignCourses(school, schoolIndex, grade, members, items => shuffle(items, next), programs?.data);
+    if (!result.valid) return result;
+  } else for (let student = 0; student < counts.students; student++) {
     if (byStudent.get(student)?.enrollments) continue;
     const choices = eligible(student);
     if (coursesPerStudent === undefined || coursesPerStudent === choices.length) {
@@ -103,18 +118,35 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
     if (coursesPerStudent) flexible.push(student);
   }
 
+  const warnings: GeneratorDiagnostic[] = [];
   function handleOverflow(c: number): Result<never> | undefined {
     const course = courses[c]!;
     const required = Math.ceil(load(c) / limit);
-    if (required <= course.sections || policy === "overfill") return;
-    if (policy === "error") return fail("class_capacity", `courses[${c}].sections`,
-      `${course.title} needs at least ${required} sections for ${load(c)} students at this class size.`);
+    if (required <= course.sections) return;
+    const expected = load(c);
+    const actual = course.sections * limit;
+    const missingSeats = expected - actual;
+    const diagnostic: GeneratorDiagnostic = {
+      severity: policy === "error" ? "error" : "warning", code: "class_capacity", path: `schools[${schoolIndex}].courses[${c}].sections`,
+      courseSettingsId: course.settingsId, expected, actual, missingSeats,
+      message: `${course.title} needs ${expected} seats but has ${actual}, short by ${missingSeats}.`,
+      proposedChanges: [
+        { policy: "add-sections", sections: required },
+        { policy: "overfill", largestClass: Math.ceil(expected / course.sections) },
+        { policy: "skip", unplaced: missingSeats }
+      ]
+    };
+    if (policy === "error" || (programs && policy === "skip")) {
+      return { valid: false, diagnostics: [{ ...diagnostic, severity: "error" }] };
+    }
+    warnings.push({ ...diagnostic, appliedPolicy: policy });
+    if (policy === "overfill") return;
     if (policy === "add-sections") {
       course.sections = required;
       return;
     }
     // A full section skips only the excess requests. Prefer explicit schedules.
-    random.seed([seed, schoolIndex, 3, c]);
+    random.seed([seed, school.settingsId ?? schoolIndex, 3, courses[c]!.settingsId ?? c]);
     const candidates = shuffle([...members[c]!], next);
     candidates.sort((a, b) => Number(!!byStudent.get(b)?.enrollments) - Number(!!byStudent.get(a)?.enrollments));
     members[c] = new Set(candidates.slice(0, course.sections * limit - fixed[c]!));
@@ -152,12 +184,27 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   for (const [c, course] of courses.entries()) {
     const groups = sections[c]!;
     while (groups.length < course.sections) groups.push([]);
+    const size = course.classSize;
+    if (size && "min" in size && groups.reduce((n, group) => n + Math.max(0, size.min - group.length), 0) > members[c]!.size) {
+      return fail("class_capacity", `courses[${c}].classSize`, `Each section of ${course.title} needs at least ${size.min} students after fixed placements.`);
+    }
+    if (size && "target" in size && load(c) !== size.target * course.sections) {
+      warnings.push({ code: "class_size_target", severity: "warning", path: `schools[${schoolIndex}].courses[${c}].classSize`,
+        courseSettingsId: course.settingsId, expected: size.target * course.sections, actual: load(c),
+        message: `${course.title} has ${load(c)} students across ${course.sections} sections, targeting ${size.target} per section.` });
+    }
     if (!members[c]!.size) continue;
     // Fill the least occupied sections in rounds, respecting pinned seats.
-    random.seed([seed, schoolIndex, 2, c]);
+    random.seed([seed, school.settingsId ?? schoolIndex, 2, course.settingsId ?? c]);
     const students = shuffle([...members[c]!], next);
     const ordered = [...groups].sort((a, b) => a.length - b.length);
     let cursor = 0;
+    const sizes = populationSizes(school, course.settingsId);
+    if (sizes && sizes.reduce((n, count) => n + count, 0) === load(c) && groups.every((group, i) => group.length <= sizes[i]! && sizes[i]! <= limit)) {
+      for (const [i, group] of groups.entries()) {
+        while (group.length < sizes[i]!) group.push(students[cursor++]!);
+      }
+    }
     while (cursor < students.length) {
       const level = ordered[0]!.length;
       for (const group of ordered) {
@@ -167,5 +214,5 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
     }
     for (const group of groups) group.sort((a, b) => a - b);
   }
-  return { valid: true, data: sections, diagnostics: [] };
+  return { valid: true, data: sections, diagnostics: warnings };
 }

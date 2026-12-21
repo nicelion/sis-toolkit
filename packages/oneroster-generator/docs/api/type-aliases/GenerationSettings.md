@@ -26,6 +26,6 @@ Future family preferences without baseline reservations.
 
 ### schools?
 
-> `optional` **schools?**: `Record`\<`string`, `Omit`\<[`SchoolConfig`](SchoolConfig.md), `"name"` \| `"sourcedId"` \| `"overrides"`\>\>
+> `optional` **schools?**: `Record`\<`string`, `Omit`\<[`SchoolConfig`](SchoolConfig.md), `"settingsId"` \| `"name"` \| `"sourcedId"` \| `"overrides"`\>\>
 
 Overrides indexed by exact school sourced ID.

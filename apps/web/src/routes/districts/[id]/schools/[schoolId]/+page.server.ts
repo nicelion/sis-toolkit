@@ -1,10 +1,16 @@
+import { library } from '#lib/server/template-library.js';
+import { parseTemplate, applyTemplate } from '#lib/school-template.js';
 import { resolveConfig } from '@nicelion/oneroster-generator';
 import { districtConfig } from '#lib/server/district-roster.js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import {
 	parseCourseSubjects,
+	planningFields,
+	type PlanningDraft,
 	type CourseDetails,
+	type CourseCatalog,
+	type OfferingPlan,
 	type SchoolProfile
 } from '#lib/district-profile.js';
 import { listCatalogCourses } from '#lib/server/course-catalog.js';
@@ -24,7 +30,9 @@ export const load: PageServerLoad = ({ params }) => {
 	const { district, school } = readSchool(params.id, params.schoolId);
 	const hasBaseline = Boolean(getBaselineCounts(params.id));
 	return {
+		district,
 		districtId: params.id,
+		templates: hasBaseline ? [] : library(),
 		districtName: district.name,
 		schoolName: school.name,
 		calendar: district.calendar,
@@ -50,6 +58,83 @@ export const load: PageServerLoad = ({ params }) => {
 };
 
 export const actions: Actions = {
+	template: async ({ params, request }) => {
+		const fields = await request.formData();
+		const { district, school } = readSchool(params.id, params.schoolId);
+		if (getBaselineCounts(params.id) || school.setup?.mode !== 'course')
+			return fail(409, { values: undefined, error: 'This school is no longer editable.' });
+		try {
+			const json = fields.get('template');
+			const title = fields.get('name');
+			if (typeof json !== 'string') throw Error('Missing template.');
+			const template = parseTemplate(json);
+			const name = typeof title === 'string' ? title.trim() : '';
+			if (name) {
+				applyTemplate(district, template, [params.schoolId]);
+				library({ name, template });
+				return { values: undefined, error: undefined };
+			}
+			const percent = Number(fields.get('percent'));
+			const { profile } = applyTemplate(
+				district,
+				template,
+				fields.getAll('targets').map(String),
+				percent ? { seed: Number(fields.get('seed')), percent } : undefined
+			);
+			if (!updateDistrictProfile(params.id, profile)) throw Error('District no longer exists.');
+		} catch (e) {
+			return fail(400, { values: undefined, error: (e as Error).message });
+		}
+		redirect(303, resolve('/districts/[id]?settings', { id: params.id }));
+	},
+	offerings: async ({ params, request }) => {
+		const { district, school } = readSchool(params.id, params.schoolId);
+		if (getBaselineCounts(params.id) || school.setup?.mode !== 'course')
+			return fail(409, { values: undefined, error: 'This course list is no longer editable.' });
+		const fields = await request.formData();
+		try {
+			const plan = fields.get('plan');
+			const catalog = fields.get('catalog');
+			if (typeof plan !== 'string' || typeof catalog !== 'string') throw Error();
+			// Select only offering fields. The generator validates their contents before persistence.
+			const { courses, populationSources, enrollmentRequirements } = JSON.parse(
+				plan
+			) as OfferingPlan;
+			if (![courses, populationSources, enrollmentRequirements].every(Array.isArray)) throw Error();
+			school.offerings = { courses, populationSources, enrollmentRequirements };
+			const nextCourseId = Number(fields.get('nextCourseId'));
+			if (!Number.isSafeInteger(nextCourseId) || nextCourseId < 0) throw Error();
+			school.nextCourseId = Math.max(school.nextCourseId ?? 0, nextCourseId);
+			const planning = fields.get('planning');
+			if (typeof planning !== 'string') throw Error();
+			const draft = JSON.parse(planning) as PlanningDraft;
+			if (
+				draft.school.staffing === 'explicit' &&
+				(!Number.isSafeInteger(draft.teachers) || draft.teachers < 0)
+			)
+				throw Error();
+			school.planning = Object.fromEntries(
+				planningFields.filter((k) => k in draft.school).map((k) => [k, draft.school[k]])
+			);
+			school.overrides = draft.overrides;
+			if (school.planning.staffing === 'explicit') school.counts.teachersPerSchool = draft.teachers;
+			district.scheduling = draft.scheduling;
+			district.sharedTeachers = draft.sharedTeachers;
+			district.visitingStudents = draft.visitingStudents;
+			district.strictWarnings = draft.strictWarnings;
+			district.courseCatalog = JSON.parse(catalog) as CourseCatalog;
+		} catch {
+			return fail(400, { values: undefined, error: 'Invalid course list.' });
+		}
+		const preview = resolveConfig(districtConfig(district));
+		if (!preview.valid)
+			return fail(400, {
+				values: undefined,
+				error: preview.diagnostics.map((d) => d.message).join(' ')
+			});
+		if (!updateDistrictProfile(params.id, district)) error(404, 'District profile not found.');
+		redirect(303, resolve('/districts/[id]?settings', { id: params.id }));
+	},
 	save: async ({ params, request }) => {
 		const formData = await request.formData();
 		const { district, school } = readSchool(params.id, params.schoolId);

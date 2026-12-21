@@ -10,11 +10,167 @@ A planned course at a school after inheritance and section allocation.
 
 ## Properties
 
+### catalogId?
+
+> `optional` **catalogId?**: `number`
+
+District catalog settings ID, omitted for local courses.
+
+***
+
+### classSize?
+
+> `optional` **classSize?**: \{ `max`: `number`; `min`: `number`; \} \| \{ `exact`: `number`; \} \| \{ `target`: `number`; \}
+
+Section sizes used to establish a course-driven population.
+
+#### Union Members
+
+##### Type Literal
+
+\{ `max`: `number`; `min`: `number`; \}
+
+##### max
+
+> **max**: `number` = `size`
+
+Inclusive maximum students per section.
+
+##### min
+
+> **min**: `number` = `size`
+
+Inclusive minimum students per section.
+
+***
+
+##### Type Literal
+
+\{ `exact`: `number`; \}
+
+##### exact
+
+> **exact**: `number` = `size`
+
+Students in each section.
+
+***
+
+##### Type Literal
+
+\{ `target`: `number`; \}
+
+##### target
+
+> **target**: `number` = `size`
+
+Average students per section with seeded variation.
+
+***
+
+### cohortSeats?
+
+> `optional` **cohortSeats?**: `Record`\<`string`, `number`\>[]
+
+Exact seats by cohort ID for each section, in section order.
+
+***
+
+### countsTowardLoad?
+
+> `optional` **countsTowardLoad?**: `boolean`
+
+Count this offering toward the academic load unless false.
+
+***
+
+### gradeAllocations?
+
+> `optional` **gradeAllocations?**: `Record`\<`string`, `number`\>
+
+Number of seats assigned to each grade in a mixed-grade offering.
+
+***
+
 ### grades?
 
 > `optional` **grades?**: `string`[]
 
-Offered grades eligible for this SCED course. Local courses use all school grades.
+Eligible school grades. Omission allows all school grades.
+
+***
+
+### gradeWeights?
+
+> `optional` **gradeWeights?**: `Record`\<`string`, `number`\>
+
+Relative grade preferences among eligible students. Omitted weights default to one.
+
+***
+
+### includeInExport?
+
+> `optional` **includeInExport?**: `boolean`
+
+Include the offering in generated file sets unless false.
+
+***
+
+### instructionalCategory?
+
+> `optional` **instructionalCategory?**: `string`
+
+Purpose of instruction at this school, independent of subject.
+
+***
+
+### keepCohorts?
+
+> `optional` **keepCohorts?**: `boolean`
+
+Keep each eligible classroom together in its own section.
+
+***
+
+### meeting?
+
+> `optional` **meeting?**: `object`
+
+Optional offering-wide recurrence and fixed period.
+
+#### cycleDays?
+
+> `optional` **cycleDays?**: `string`[]
+
+Eligible rotation days named in the school's bell schedule.
+
+#### period?
+
+> `optional` **period?**: `string` \| `number`
+
+Required instructional period in the school's bell schedule.
+
+#### weekdays?
+
+> `optional` **weekdays?**: `number`[]
+
+Eligible weekdays from Monday (1) through Sunday (7).
+
+***
+
+### meetingDates?
+
+> `optional` **meetingDates?**: `string`[]
+
+Instructional dates when bells are configured.
+
+***
+
+### requiresTeacher?
+
+> `optional` **requiresTeacher?**: `boolean`
+
+Include sections in staffing demand unless false.
 
 ***
 
@@ -26,11 +182,35 @@ Five-digit SCED course code when a catalog course was selected.
 
 ***
 
+### scheduled?
+
+> `optional` **scheduled?**: `boolean`
+
+Reserve time for each section unless false.
+
+***
+
+### sectionPeriods?
+
+> `optional` **sectionPeriods?**: `string`[]
+
+Assigned period label for each section when scheduling is explicit or bells are configured.
+
+***
+
 ### sections
 
 > **sections**: `number`
 
 Number of classes to generate for this course.
+
+***
+
+### settingsId?
+
+> `optional` **settingsId?**: `number`
+
+Persistent identity within the school.
 
 ***
 

@@ -2,11 +2,13 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { flushSync, untrack } from 'svelte';
+	import SchoolSetup from './SchoolSetup.svelte';
 	import FamilyPreferences from './FamilyPreferences.svelte';
 	import IdFormat from './IdFormat.svelte';
 	import EmailTemplates from './EmailTemplates.svelte';
 	import {
 		blankSchool,
+		defaultSetup,
 		countKeys,
 		previewClasses,
 		isCoursePlanCount,
@@ -18,7 +20,12 @@
 
 	let { initial, error }: { initial: DistrictProfile<string>; error?: string } = $props();
 	let districtAbbreviation = $state(untrack(() => initial.abbreviation ?? ''));
-	let schools = $state(untrack(() => initial.schools.map((school) => ({ ...school }))));
+	let view = $state('Quick');
+	let schools = $state(
+		untrack(() =>
+			initial.schools.map((school) => ({ ...school, setup: school.setup ?? defaultSetup() }))
+		)
+	);
 	let terms = $state(
 		untrack(() =>
 			initial.calendar.terms.map((term) => ({
@@ -32,12 +39,13 @@
 	type Step = (typeof steps)[number];
 	let step = $state<Step>('District');
 	let current = $derived(steps.indexOf(step));
-	let navigation: HTMLElement;
+	let navigation = $state<HTMLElement>();
 	let name = $state(untrack(() => initial.name));
 	let year = $state(untrack(() => ({ ...initial.calendar })));
 	let preset = $state(untrack(() => initial.familyOptions?.preset ?? 'realistic'));
 	let districtId = $state(untrack(() => initial.sourcedId ?? ''));
 	function navigate(next: Step) {
+		if (!navigation) return;
 		step = next;
 		navigation.querySelectorAll('button')[steps.indexOf(next)].focus({ preventScroll: true });
 		navigation.scrollIntoView({ block: 'start' });
@@ -67,17 +75,31 @@
 				...year,
 				terms: terms.map(({ title, startDate, endDate }) => ({ title, startDate, endDate }))
 			},
-			terms.length > 1 ? terms.filter((t) => t.selected).map((t) => t.title) : undefined
+			terms.length > 1 ? terms.filter((t) => t.selected).map((t) => t.title) : undefined,
+			initial.courseCatalog
 		)
 	);
 	let familyMode = $state(untrack(() => initial.familyMode ?? 'fixed'));
-	function total(key: 'studentsPerSchool' | 'teachersPerSchool' | 'adminsPerSchool') {
-		return schools.reduce((sum, school) => sum + Number(school.counts[key]), 0);
+	function count(i: number, key: (typeof schoolCounts)[number]) {
+		const school = schools[i];
+		const counts = preview?.[i]?.counts;
+		if (key === 'classesPerSchool')
+			return counts?.classes ?? (school.setup.mode === 'course' ? '' : school.counts[key]);
+		if (school.setup.mode === 'course') {
+			if (key === 'studentsPerSchool') return counts?.students ?? '';
+			if (key === 'teachersPerSchool') return counts?.teachers ?? '';
+			if (key === 'coursesPerSchool') return counts?.courses ?? '';
+		}
+		return school.counts[key];
 	}
+	function total(key: 'studentsPerSchool' | 'teachersPerSchool' | 'adminsPerSchool') {
+		return schools.reduce((sum, school, i) => sum + Number(count(i, key)), 0);
+	}
+	let unresolved = $derived(!preview && schools.some((s) => s.setup.mode === 'course'));
 	let totals = $derived({
 		Schools: schools.length,
-		Students: total('studentsPerSchool'),
-		Teachers: total('teachersPerSchool'),
+		Students: unresolved ? '—' : total('studentsPerSchool'),
+		Teachers: unresolved ? '—' : total('teachersPerSchool'),
 		Administrators: total('adminsPerSchool')
 	});
 	let saving = $state(false);
@@ -104,6 +126,7 @@
 		<button
 			type="button"
 			aria-current={step === label ? 'step' : undefined}
+			disabled={!navigation}
 			onclick={() => navigate(label)}
 			class="flex flex-col items-center justify-center gap-2 border-b-2 border-transparent py-3 text-xs font-semibold text-slate-500 hover:bg-teal-50 aria-[current=step]:border-teal-700 aria-[current=step]:text-teal-800 sm:flex-row sm:text-sm"
 		>
@@ -289,11 +312,31 @@
 						Set grade levels and roster sizes. Opening school details saves the district.
 					</p>
 				</div>
-				<button type="button" class="secondary-button" onclick={() => schools.push(blankSchool())}>
+				<button
+					type="button"
+					class="secondary-button"
+					onclick={() => schools.push({ ...blankSchool(), setup: defaultSetup() })}
+				>
 					<span aria-hidden="true">+</span> Add school
 				</button>
 			</div>
 
+			<div
+				class="mt-4 inline-flex rounded-lg bg-slate-100 p-1"
+				role="group"
+				aria-label="Setup view"
+			>
+				{#each ['Quick', 'Guided', 'Advanced'] as label (label)}
+					<button
+						type="button"
+						class="rounded-md px-3 py-2 text-sm font-medium text-slate-600 aria-pressed:bg-white aria-pressed:text-teal-900 aria-pressed:shadow-sm"
+						aria-pressed={view === label}
+						onclick={() => (view = label)}
+					>
+						{label}
+					</button>
+				{/each}
+			</div>
 			{#each schools as school, index (school)}
 				<fieldset class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:p-5">
 					<legend class="px-1 text-sm font-semibold">School {index + 1}</legend>
@@ -334,7 +377,7 @@
 							Remove
 						</button>
 					</div>
-					<details class="mt-3">
+					<details class="mt-3" open={view === 'Advanced'}>
 						<summary class="cursor-pointer text-sm font-medium">School overrides</summary>
 						<label class="block text-sm">
 							People and assignments (JSON)
@@ -347,11 +390,22 @@
 							></textarea>
 						</label>
 					</details>
+					<SchoolSetup
+						{school}
+						{index}
+						setup={school.setup}
+						{view}
+						counts={preview?.[index]?.counts}
+					/>
 					<fieldset class="mt-4">
 						<legend class="text-sm font-semibold">Grade Levels</legend>
-						<p class="mt-1 text-sm text-slate-600">
-							The baseline roster distributes the student total across the selected grades.
-						</p>
+						{#if school.offerings && school.setup.mode === 'course'}
+							{#each school.grades ?? [] as grade (grade)}<input
+									type="hidden"
+									name="school.{index}.grade"
+									value={grade}
+								/>{/each}
+						{/if}
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each schoolGradeLevels as grade (grade)}
 								<label
@@ -359,6 +413,7 @@
 								>
 									<input
 										type="checkbox"
+										disabled={!!school.offerings && school.setup.mode === 'course'}
 										name="school.{index}.grade"
 										value={grade}
 										bind:group={school.grades}
@@ -372,16 +427,22 @@
 					</fieldset>
 					<div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
 						{#each schoolCounts as key (key)}
-							{@const readOnly = isCoursePlanCount(key)}
+							{@const derived =
+								school.setup.mode === 'course' &&
+								(key === 'studentsPerSchool' || key === 'teachersPerSchool')}
+							{@const readOnly = isCoursePlanCount(key) || derived}
+							{#if derived}<input
+									type="hidden"
+									name="school.{index}.{key}"
+									value={school.counts[key]}
+								/>{/if}
 							<label class="block text-sm font-medium">
 								{rosterCounts[key].label}
 								<input
 									class="form-input tabular-nums read-only:bg-slate-100"
 									type="number"
 									name={readOnly ? undefined : `school.${index}.${key}`}
-									value={key === 'classesPerSchool'
-										? (preview?.[index]?.counts.classes ?? school.counts[key])
-										: school.counts[key]}
+									value={count(index, key)}
 									oninput={(event) => {
 										if (!readOnly) school.counts[key] = event.currentTarget.value;
 									}}
@@ -393,7 +454,16 @@
 							</label>
 						{/each}
 					</div>
-					<p class="mt-2 text-sm text-slate-600">Edit course and class totals in School details.</p>
+					{#if school.setup.mode === 'course'}
+						<p class="mt-2 text-sm text-slate-600">
+							{preview
+								? 'Students, teachers, courses and classes are calculated.'
+								: 'Check grade levels, subjects and population sources to preview totals.'}
+						</p>
+					{:else}
+						<p class="mt-2 text-sm text-slate-600">
+							Edit course and class totals in School details.
+						</p>{/if}
 					<button
 						type="submit"
 						name="editSchool"
@@ -469,6 +539,7 @@
 			{#if current > 0}<button
 					type="button"
 					class="secondary-button"
+					disabled={!navigation}
 					onclick={() => navigate(steps[current - 1])}
 				>
 					Back
@@ -485,6 +556,7 @@
 			{#if current < steps.length - 1}<button
 					class="primary-button"
 					type="button"
+					disabled={!navigation}
 					onclick={() => navigate(steps[current + 1])}
 				>
 					Next <span aria-hidden="true">→</span>
@@ -528,8 +600,8 @@
 					<div class="mt-2">
 						<p>{school.name.trim() || 'School ' + (i + 1)}</p>
 						<p class="text-xs text-slate-600">
-							{school.counts.studentsPerSchool || 0} students · {preview?.[i]?.counts.classes ??
-								school.counts.classesPerSchool} classes
+							{count(i, 'studentsPerSchool') || '—'} students · {count(i, 'classesPerSchool') ||
+								'—'} classes
 						</p>
 					</div>
 				{:else}No schools yet{/each}

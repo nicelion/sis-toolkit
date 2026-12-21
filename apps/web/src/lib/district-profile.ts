@@ -1,7 +1,12 @@
 import {
 	resolveConfig,
+	identifySettings,
+	listSchoolTemplates,
+	resolveSchoolTemplate,
+	type SchoolTemplateInput,
 	type FamilySettings,
 	type IdFormats,
+	type DistrictConfig,
 	type SchoolConfig
 } from '@nicelion/oneroster-generator';
 
@@ -129,14 +134,48 @@ export function parseCourseSubjects(value: string): string[] {
 		.filter(Boolean);
 }
 
+export const planningFields = [
+	'staffing',
+	'qualificationPolicy',
+	'teacherWorkload',
+	'periodsPerDay',
+	'bellSchedule',
+	'maxClassesPerTeacher',
+	'teacherCapacityPolicy',
+	'maxClassSize',
+	'classSizePolicy',
+	'scheduleConflictPolicy',
+	'courseLoads',
+	'studentPrograms',
+	'placementLocks'
+] as const;
+export type SchoolPlanning = Pick<SchoolConfig, (typeof planningFields)[number]>;
+export type DistrictPlanning = Pick<
+	DistrictConfig,
+	'scheduling' | 'sharedTeachers' | 'visitingStudents' | 'strictWarnings'
+>;
+export type PlanningDraft = DistrictPlanning & {
+	school: SchoolPlanning;
+	teachers: number;
+	overrides: SchoolConfig['overrides'];
+};
+export type OfferingPlan = Required<
+	Pick<SchoolConfig, 'courses' | 'populationSources' | 'enrollmentRequirements'>
+>;
+export type CourseCatalog = NonNullable<DistrictConfig['courseCatalog']>;
 export type SchoolProfile<Value extends number | string = number> = {
 	id?: string;
+	settingsId?: number;
+	setup?: SchoolSetup;
 	overrides?: SchoolConfig['overrides'];
 	name: string;
 	abbreviation?: string;
 	sourcedId: string;
 	grades?: string[];
 	counts: Record<CountKey, Value>;
+	offerings?: OfferingPlan;
+	nextCourseId?: number;
+	planning?: SchoolPlanning;
 	courseDetails?: CourseDetails[];
 	periodsPerDay?: number;
 	scheduleConflictPolicy?: SchoolConfig['scheduleConflictPolicy'];
@@ -147,7 +186,9 @@ export type SchoolProfile<Value extends number | string = number> = {
 	classSizePolicy?: SchoolConfig['classSizePolicy'];
 };
 
-export type DistrictProfile<Value extends number | string = number> = {
+export type DistrictProfile<Value extends number | string = number> = DistrictPlanning & {
+	seeds?: DistrictConfig['seeds'];
+	courseCatalog?: CourseCatalog;
 	name: string;
 	abbreviation?: string;
 	seed: Value;
@@ -175,50 +216,159 @@ export function previewClasses(
 	schools: SchoolProfile<number | string>[],
 	seed: number,
 	calendar: AcademicCalendar,
-	classTerms?: string[]
+	classTerms?: string[],
+	courseCatalog?: CourseCatalog
 ) {
 	const result = resolveConfig({
 		calendar,
+		courseCatalog,
 		defaults: { terms: classTerms },
 		seed,
-		schools: schools.map(
-			({
-				counts,
-				courseDetails,
-				grades,
-				coursesPerStudent,
-				periodsPerDay,
-				scheduleConflictPolicy,
-				maxClassesPerTeacher,
-				teacherCapacityPolicy,
-				maxClassSize,
-				classSizePolicy
-			}) => ({
-				grades,
-				coursesPerStudent,
-				periodsPerDay,
-				scheduleConflictPolicy,
-				maxClassesPerTeacher,
-				teacherCapacityPolicy,
-				maxClassSize,
-				classSizePolicy,
-				counts: {
-					teachers: Number(counts.teachersPerSchool),
-					students: Number(counts.studentsPerSchool),
-					classes: Number(counts.classesPerSchool),
-					courses: Number(counts.coursesPerSchool)
-				},
-				courses:
-					courseDetails &&
-					Array.from({ length: Number(counts.coursesPerSchool) }, (_, index) => {
-						const { title, subjects, sections, terms, scedCode, allowGradeMismatch } =
-							courseDetails[index] ?? {};
-						return { title, subjects, sections, terms, scedCode, allowGradeMismatch };
-					})
-			})
-		)
+		schools: withSchoolIds(schools).map((school, i) => schoolConfig(school, i, false, true))
 	});
 	return result.valid ? result.data.schools : undefined;
+}
+
+// Keep legacy student-only profiles unchanged. New rows are appended, even after deletions.
+export function withSchoolIds<T extends number | string>(schools: SchoolProfile<T>[]) {
+	let next = Math.max(-1, ...schools.map((s) => s.settingsId ?? -1)) + 1;
+	if (next === 0) {
+		if (!schools.some((s) => s.setup?.mode === 'course')) return schools;
+		const identified = identifySettings({ schools: schools.map(() => ({})) });
+		if (identified.valid)
+			return schools.map((school, i) => ({
+				...school,
+				settingsId: identified.data.schools?.[i].settingsId
+			}));
+	}
+	return schools.map((school) => ({ ...school, settingsId: school.settingsId ?? next++ }));
+}
+
+export const presets = listSchoolTemplates();
+export type SchoolSetup = {
+	mode: 'student' | 'course';
+	template: SchoolTemplateInput['template'];
+	classrooms?: number;
+	classSize?: number;
+	core?: string;
+	specials?: string;
+	sources: Record<string, { subject: string; sections?: number; seats?: number }>;
+};
+export function defaultSetup(): SchoolSetup {
+	return { mode: 'student', template: 'custom', sources: {} };
+}
+
+export function expandTemplate(
+	profile: SchoolProfile<number | string>,
+	index: number,
+	variation?: SchoolTemplateInput['variation']
+) {
+	const { template, classrooms, classSize, core, specials } = profile.setup ?? defaultSetup();
+	return resolveSchoolTemplate({
+		variation,
+		template,
+		settingsId: profile.settingsId ?? index,
+		grades: profile.grades,
+		school: {
+			classrooms,
+			classSize,
+			core: core?.trim() ? parseCourseSubjects(core) : undefined,
+			specials: specials?.trim() ? parseCourseSubjects(specials) : undefined
+		}
+	});
+}
+
+export function schoolConfig(
+	profile: SchoolProfile<number | string>,
+	index: number,
+	fixedFamilies: boolean,
+	preview = false
+): SchoolConfig {
+	const {
+		name,
+		sourcedId,
+		abbreviation,
+		overrides,
+		grades,
+		counts,
+		courseDetails,
+		periodsPerDay,
+		scheduleConflictPolicy,
+		maxClassesPerTeacher,
+		teacherCapacityPolicy,
+		maxClassSize,
+		coursesPerStudent,
+		classSizePolicy
+	} = profile;
+	const common = {
+		settingsId: profile.settingsId,
+		placementLocks: profile.planning?.placementLocks,
+		...(!preview && {
+			name,
+			sourcedId: sourcedId || undefined,
+			abbreviation: abbreviation || undefined,
+			overrides
+		}),
+		grades: grades ?? [...defaultSchoolGrades],
+		periodsPerDay,
+		scheduleConflictPolicy,
+		maxClassesPerTeacher,
+		teacherCapacityPolicy,
+		maxClassSize,
+		coursesPerStudent,
+		classSizePolicy
+	};
+	const people = {
+		admins: Number(counts.adminsPerSchool),
+		parentsPerStudent: fixedFamilies ? Number(counts.parentsPerStudent) : undefined
+	};
+	if (profile.setup?.mode === 'course') {
+		const result = expandTemplate(profile, index);
+		// The editor reports template diagnostics before saving. Incomplete edits invalidate live totals.
+		if (!result.valid) return { ...common, grades: [] };
+		const { school } = result.data;
+		school.populationSources = school.populationSources?.map((source) => {
+			const choice = profile.setup?.sources[source.grade];
+			if (!choice?.subject) return source;
+			const course = school.courses?.find(
+				(c) => c.grades?.includes(source.grade) && c.subjects?.includes(choice.subject)
+			);
+			if (course) {
+				course.sections = choice.sections;
+				course.classSize = { exact: choice.seats ?? 0 };
+			}
+			return {
+				grade: source.grade,
+				courseSettingsIds: course?.settingsId === undefined ? [] : [course.settingsId]
+			};
+		});
+		return {
+			...common,
+			...school,
+			...profile.offerings,
+			...profile.planning,
+			enrollmentRequirements: profile.offerings?.enrollmentRequirements.length
+				? profile.offerings.enrollmentRequirements
+				: school.enrollmentRequirements,
+			counts:
+				profile.planning?.staffing === 'explicit'
+					? { ...people, teachers: Number(counts.teachersPerSchool) }
+					: people
+		};
+	}
+	return {
+		...common,
+		counts: {
+			...people,
+			students: Number(counts.studentsPerSchool),
+			teachers: Number(counts.teachersPerSchool),
+			courses: Number(counts.coursesPerSchool),
+			classes: Number(counts.classesPerSchool)
+		},
+		courses:
+			courseDetails &&
+			Array.from({ length: Number(counts.coursesPerSchool) }, (_, i) => courseDetails[i] ?? {})
+	};
 }
 
 export function blankSchool(): SchoolProfile<string> {
@@ -227,5 +377,33 @@ export function blankSchool(): SchoolProfile<string> {
 		sourcedId: '',
 		grades: [...defaultSchoolGrades],
 		counts: mapRosterCounts((key) => String(rosterCounts[key].defaultValue))
+	};
+}
+export function districtConfig(profile: DistrictProfile): DistrictConfig {
+	return {
+		seed: profile.seed,
+		seeds: profile.seeds,
+		scheduling: profile.scheduling,
+		visitingStudents: profile.visitingStudents,
+		strictWarnings: profile.strictWarnings,
+		sharedTeachers: profile.sharedTeachers,
+		courseCatalog: profile.courseCatalog,
+		families: profile.familyMode
+			? { ...profile.familyOptions, mode: profile.familyMode }
+			: undefined,
+		systemName: profile.name,
+		systemCode: profile.sourcedId || undefined,
+		defaults: { emails: profile.emailTemplates, terms: profile.classTerms },
+		district: {
+			name: profile.name,
+			sourcedId: profile.sourcedId || undefined,
+			abbreviation: profile.abbreviation || undefined
+		},
+		schools: profile.schools.map((school, index) =>
+			schoolConfig(school, index, !profile.familyMode || profile.familyMode === 'fixed')
+		),
+		idFormats: profile.idFormats,
+		calendar: profile.calendar,
+		idPrefixes: profile.idPrefixes
 	};
 }

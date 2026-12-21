@@ -26,6 +26,8 @@ const explicitFamily = z.strictObject({
   students: z.array(member.extend({
     /** Zero-based index of the school. */
     schoolIndex: z.number().int().nonnegative(),
+    /** Persistent school reference, taking precedence over the display index. */
+    schoolSettingsId: z.int().nonnegative().optional(),
     /** Grade at the school. */
     grade: text
   })).min(1),

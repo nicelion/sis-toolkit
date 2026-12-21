@@ -300,6 +300,22 @@ The validator checks the following parts of the exchange.
 - manifest consistency
 - cross-file references between orgs, users, courses, classes, roles, enrollments, and academic sessions
 
+## Reproduce a reviewed generation plan
+
+Save the successful result of `createGenerationRecipe(plan, profile)` from
+`@nicelion/oneroster-generator` by writing `JSON.stringify(result.data)` to
+`recipe.json`. Use a plan returned by `previewGeneration` or `rerollPlan`.
+
+```sh
+pnpm exec oneroster generate --recipe recipe.json --out bulk.zip
+```
+
+This command checks package and template versions, recomputes the plan,
+checks its revision and writes a bulk ZIP using the saved exchange profile.
+It reports the plan revision and diagnostics as JSON. To change settings,
+review a new plan first. Keep the original snapshot and ZIP for historical
+comparisons and byte-identical retries.
+
 ## Replay a roster simulation
 
 Download a simulation from **Roster changes** in the web harness or serialize a generator `Simulation`. Run the following command in CI.

@@ -24,7 +24,7 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 	const database = new DatabaseSync(filename);
 	try {
 		database.exec('PRAGMA busy_timeout = 5000');
-		if (database.prepare('PRAGMA user_version').get()?.user_version !== 4) {
+		if (database.prepare('PRAGMA user_version').get()?.user_version !== 6) {
 			database.exec('BEGIN IMMEDIATE');
 			try {
 				const version = database.prepare('PRAGMA user_version').get()?.user_version;
@@ -32,6 +32,8 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 				else if (
 					version !== 3 &&
 					version !== 4 &&
+					version !== 5 &&
+					version !== 6 &&
 					(version !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())
 				) {
 					throw new Error('Incompatible district database. Set ONEROSTER_WEB_DB to a fresh path.');
@@ -117,7 +119,21 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 				duplicate_assignments TEXT NOT NULL
 			) STRICT;
 			CREATE INDEX IF NOT EXISTS receiver_observations_by_export ON receiver_observations(export_id);
-			PRAGMA user_version = 4;
+			CREATE TABLE IF NOT EXISTS generation_runs (
+				district_id TEXT PRIMARY KEY NOT NULL,
+				revision INTEGER NOT NULL CHECK(revision=1),
+				recipe TEXT NOT NULL CHECK(json_valid(recipe)),
+				generation_ms REAL NOT NULL,
+				persistence_ms REAL NOT NULL,
+				FOREIGN KEY(district_id,revision) REFERENCES roster_snapshots(district_id,revision)
+			) STRICT;
+			CREATE TABLE IF NOT EXISTS exchange_exports (
+				export_id TEXT PRIMARY KEY NOT NULL REFERENCES roster_exports(id),
+				name TEXT NOT NULL,
+				profile TEXT NOT NULL CHECK(json_valid(profile)),
+				trace TEXT NOT NULL CHECK(json_valid(trace))
+			) STRICT;
+			PRAGMA user_version = 6;
 			COMMIT;
 		`);
 			} catch (cause) {
@@ -202,6 +218,7 @@ export function deleteDistrictProfile(id: string): void {
 				'receiver_observations',
 				'bulk_omission_tests',
 				'delta_exports',
+				'exchange_exports',
 				'export_rows',
 				'export_files'
 			]) {
@@ -210,7 +227,12 @@ export function deleteDistrictProfile(id: string): void {
 					 WHERE export_id IN (SELECT id FROM roster_exports WHERE district_id = ?)`
 				).run(id);
 			}
-			for (const table of ['roster_exports', 'roster_scenarios', 'roster_snapshots']) {
+			for (const table of [
+				'roster_exports',
+				'roster_scenarios',
+				'generation_runs',
+				'roster_snapshots'
+			]) {
 				db.prepare(`DELETE FROM ${table} WHERE district_id = ?`).run(id);
 			}
 			db.prepare('DELETE FROM district_profiles WHERE id = ?').run(id);

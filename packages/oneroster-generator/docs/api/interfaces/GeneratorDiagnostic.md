@@ -10,11 +10,35 @@ A configuration or roster diagnostic.
 
 ## Properties
 
+### actual?
+
+> `optional` **actual?**: `number`
+
+Available seats before applying a class size policy.
+
+***
+
+### appliedPolicy?
+
+> `optional` **appliedPolicy?**: `"add-sections"` \| `"skip"` \| `"overfill"`
+
+Explicit remedy used to resolve the shortfall.
+
+***
+
 ### code
 
 > **code**: `string`
 
 Stable machine-readable reason.
+
+***
+
+### courseSettingsId?
+
+> `optional` **courseSettingsId?**: `number`
+
+Stable course identity when configured.
 
 ***
 
@@ -26,11 +50,27 @@ Available candidates when a group selection exceeds eligibility.
 
 ***
 
+### expected?
+
+> `optional` **expected?**: `number`
+
+Required seats.
+
+***
+
 ### message
 
 > **message**: `string`
 
 Human-readable description.
+
+***
+
+### missingSeats?
+
+> `optional` **missingSeats?**: `number`
+
+Required seats beyond capacity.
 
 ***
 
@@ -47,6 +87,14 @@ Zero-based index of the failing scenario operation.
 > `optional` **path?**: `string`
 
 Configuration location, using zero-based array indexes.
+
+***
+
+### proposedChanges?
+
+> `optional` **proposedChanges?**: (\{ `policy`: `"add-sections"`; `sections`: `number`; \} \| \{ `largestClass`: `number`; `policy`: `"overfill"`; \} \| \{ `policy`: `"skip"`; `unplaced`: `number`; \})[]
+
+Alternatives for a section capacity conflict.
 
 ***
 

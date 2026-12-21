@@ -70,7 +70,7 @@ export const actions: Actions = {
 		const isNew = params.id === 'new';
 		const saved = isNew ? undefined : getDistrictProfile(params.id);
 		if (!isNew && !saved) error(404, 'District profile not found.');
-		const result = readDistrictProfileForm(formData, saved?.schools);
+		const result = readDistrictProfileForm(formData, saved?.schools, saved?.courseCatalog, saved);
 		if (!result.profile) return fail(400, { values: result.values, error: result.error });
 
 		const profile = {

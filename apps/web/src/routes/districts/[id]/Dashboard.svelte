@@ -172,6 +172,21 @@
 					/>
 				</label>
 			</div>
+			{@const person =
+				browser.student?.user.sourcedId ??
+				browser.staff?.user.sourcedId ??
+				browser.connections?.person.id}
+			{#if person || browser.section}
+				{@const target = person
+					? 'person=' + encodeURIComponent(person)
+					: 'section=' + encodeURIComponent(browser.section!.row.sourcedId)}
+				<a
+					class="secondary-button justify-self-start"
+					href={resolve(`/districts/[id]/exports/exchange?revision=${revision}&${target}`, { id })}
+				>
+					Inspect exchange
+				</a>
+			{/if}
 			{#if browser.raw}
 				<div role="tablist" aria-label="Record view" class="flex border-b border-slate-200">
 					{#each ['Details', 'Raw data'] as label, index (label)}
@@ -321,6 +336,9 @@
 				<p class="mt-2 mb-5 text-sm text-slate-600">
 					Generate a baseline from district settings to browse the saved schools.
 				</p>
+				<a class="secondary-button mr-2 mb-2" href={resolve('/districts/[id]/preview', { id })}>
+					Preview roster
+				</a>
 				<a class="primary-button" href={resolve('/districts/[id]/exports', { id })}>
 					Generate baseline
 				</a>

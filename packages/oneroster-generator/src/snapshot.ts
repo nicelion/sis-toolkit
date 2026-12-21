@@ -1,3 +1,5 @@
+import { freeze, canonicalJson } from "./canonical.js";
+export { canonicalJson } from "./canonical.js";
 import { matchesFamilyMetadata } from "./family-exchange.js";
 import { family, validMembership, type Family } from "./families.js";
 import { planCourses } from "./courses.js";
@@ -8,7 +10,9 @@ import { z } from "zod";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
 import { resolveConfig, type DistrictConfig, type ResolvedDistrictConfig, type Result } from "./config.js";
-import { generateRoster } from "./generate.js";
+import { checkReview, previewGeneration, type GenerationPlan } from "./plan.js";
+import type { BaselineObserver } from "./engine.js";
+import { emitRosters } from "./generate.js";
 import { identitySpaces, type IdReservations } from "./identity.js";
 
 /** A deeply frozen, JSON-serializable revision of one district. */
@@ -52,21 +56,6 @@ export function observedIds(roster: AuthoredFileSet): IdReservations {
   return ids;
 }
 
-function freeze<T>(value: T): T {
-  if (value && typeof value === "object") {
-    for (const item of Object.values(value)) freeze(item);
-    Object.freeze(value);
-  }
-  return value;
-}
-
-export function canonicalJson(input: unknown): string {
-  return JSON.stringify(input, (_, value) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
-  });
-}
-
 // Older snapshots include the former course defaults in their hashed settings.
 // Reconstruct those settings only for validation. Never rewrite the saved records.
 function legacyCourseSettings(plan: ResolvedDistrictConfig, config: DistrictConfig, catalog: "local" | "sced") {
@@ -93,8 +82,40 @@ function legacyCourseSettings(plan: ResolvedDistrictConfig, config: DistrictConf
 
 export function sealSnapshot(input: Omit<Snapshot, "revisionId">): Snapshot {
   // A spread from a previous snapshot may still include its ID.
-  const json = canonicalJson({ ...input, revisionId: undefined });
-  return freeze({ ...JSON.parse(json), revisionId: bytesToHex(sha256(json)) });
+  const hash = sha256.create();
+  // Copy and hash the same canonical JSON in bounded pieces. A single string
+  // holding every file can exceed V8's maximum length even with heap to spare.
+  function copy(value: unknown): unknown {
+    if (Array.isArray(value)) {
+      const items: unknown[] = [];
+      hash.update("[");
+      for (let i = 0; i < value.length; i += 1024) {
+        if (i) hash.update(",");
+        const chunk = canonicalJson(value.slice(i, i + 1024));
+        hash.update(chunk.slice(1, -1));
+        for (const item of JSON.parse(chunk)) items.push(item);
+      }
+      hash.update("]");
+      return items;
+    }
+    if (!value || typeof value !== "object") {
+      const json = canonicalJson(value);
+      hash.update(json);
+      return JSON.parse(json);
+    }
+    hash.update("{");
+    // Object enumeration puts integer keys first, just like canonicalJson.
+    const sorted = Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+    const object = Object.fromEntries(Object.entries(sorted).map(([key, v], index) => {
+      hash.update((index ? "," : "") + JSON.stringify(key) + ":");
+      return [key, copy(v)];
+    }));
+    hash.update("}");
+    return object;
+  }
+  const state = copy({ ...input, revisionId: undefined }) as Omit<Snapshot, "revisionId">;
+  return freeze({ ...state, revisionId: bytesToHex(hash.digest()) });
 }
 
 export function childSnapshot(previous: Snapshot, draft: Snapshot,
@@ -113,20 +134,35 @@ export function childSnapshot(previous: Snapshot, draft: Snapshot,
 
 /** Generate and retain one complete district, ready for storage or independent sessions. */
 export function generateBaseline(input: DistrictConfig = {}): Result<Snapshot> {
-  const generated = generateRoster(input);
+  const plan = previewGeneration(input);
+  return plan.valid ? materializePlan(plan.data) : plan;
+}
+
+/** Create the complete baseline from a reviewed district plan. */
+export function materializePlan(plan: GenerationPlan, current?: DistrictConfig): Result<Snapshot> {
+  const review = checkReview(plan, current);
+  if (!review.valid) return review;
+  return buildBaseline(plan);
+}
+
+export function buildBaseline(plan: GenerationPlan, observer?: BaselineObserver): Result<Snapshot> {
+  const generated = emitRosters([plan.settings], [plan.schedules], plan.settings, plan.diagnostics, false,
+    undefined, undefined, undefined, observer);
   if (!generated.valid) return generated;
   const { roster, families } = generated.data;
-  const { schoolCount, schools, ...options } = input;
+  const { schools, ...options } = plan.config;
   const orgs = roster.files["orgs.csv"]!.rows;
   const config = {
     ...options,
-    district: { ...input.district, sourcedId: orgs[0]!.sourcedId },
+    district: { ...options.district, sourcedId: orgs[0]!.sourcedId },
     schools: orgs.slice(1).map((org, index) => ({ ...schools?.[index], sourcedId: org.sourcedId }))
   };
-  const resolved = resolveConfig(config);
-  if (!resolved.valid) return resolved;
+  const settings = {
+    ...plan.settings, district: config.district,
+    schools: plan.settings.schools.map((school, index) => ({ ...school, sourcedId: config.schools[index]!.sourcedId }))
+  };
   const data = sealSnapshot({
-    families, roster, config, settings: resolved.data, reservations: observedIds(roster),
+    families, roster, config, settings, reservations: observedIds(roster),
     revision: 0, parentId: null, ancestors: []
   });
   return { valid: true, data, diagnostics: generated.diagnostics };

@@ -2,6 +2,9 @@ import { resolveConfig } from '@nicelion/oneroster-generator';
 import { districtConfig } from './district-roster.js';
 import {
 	countKeys,
+	withSchoolIds,
+	presets,
+	expandTemplate,
 	familyPreferences,
 	mergeFamilyPreferences,
 	parseOverrides,
@@ -28,7 +31,12 @@ export function toFormValues(profile: DistrictProfile): DistrictProfile<string> 
 	};
 }
 
-export function readDistrictProfileForm(formData: FormData, savedSchools: SchoolProfile[] = []) {
+export function readDistrictProfileForm(
+	formData: FormData,
+	savedSchools: SchoolProfile[] = [],
+	courseCatalog?: DistrictProfile['courseCatalog'],
+	saved?: DistrictProfile
+) {
 	const text = (value: FormDataEntryValue | null | undefined) =>
 		typeof value === 'string' ? value.trim() : '';
 	const read = (field: string) => text(formData.get(field));
@@ -47,6 +55,12 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 	const choices = formData.getAll('classTerm').map((index) => terms[Number(index)]?.title ?? '');
 	const familyMode = read('familyMode');
 	const values: DistrictProfile<string> = {
+		courseCatalog,
+		seeds: saved?.seeds,
+		scheduling: saved?.scheduling,
+		visitingStudents: saved?.visitingStudents,
+		strictWarnings: saved?.strictWarnings,
+		sharedTeachers: saved?.sharedTeachers,
 		familyMode: familyMode === 'none' || familyMode === 'realistic' ? familyMode : 'fixed',
 		name: read('name'),
 		abbreviation: read('abbreviation'),
@@ -62,7 +76,35 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 		schools: schoolIndexes.map((index) => {
 			const id = read(`school.${index}.id`) || undefined;
 			const savedSchool = id ? savedSchoolsById.get(id) : undefined;
+			const field = (key: string) => read('school.' + index + '.' + key);
+			const template = presets.find((p) => p.template === field('template'))?.template;
 			return {
+				...savedSchool,
+				planning: field('replaceOfferings') === 'yes' ? undefined : savedSchool?.planning,
+				offerings: field('replaceOfferings') === 'yes' ? undefined : savedSchool?.offerings,
+				overrides: undefined,
+				setup: template
+					? {
+							mode: field('mode') === 'course' ? 'course' : 'student',
+							template,
+							classrooms: field('classrooms') ? Number(field('classrooms')) : undefined,
+							classSize: field('classSize') ? Number(field('classSize')) : undefined,
+							core: field('core') || undefined,
+							specials: field('specials') || undefined,
+							sources: Object.fromEntries(
+								schoolGradeLevels
+									.filter((grade) => field(grade + '.subject'))
+									.map((grade) => [
+										grade,
+										{
+											subject: field(grade + '.subject'),
+											sections: Number(field(grade + '.sections')),
+											seats: Number(field(grade + '.seats'))
+										}
+									])
+							)
+						}
+					: savedSchool?.setup,
 				id,
 				name: read(`school.${index}.name`),
 				abbreviation: read(`school.${index}.abbreviation`),
@@ -75,15 +117,7 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 						return String(savedSchool?.counts[key] ?? rosterCounts[key].defaultValue);
 					}
 					return read(`school.${index}.${key}`);
-				}),
-				periodsPerDay: savedSchool?.periodsPerDay,
-				scheduleConflictPolicy: savedSchool?.scheduleConflictPolicy,
-				maxClassesPerTeacher: savedSchool?.maxClassesPerTeacher,
-				teacherCapacityPolicy: savedSchool?.teacherCapacityPolicy,
-				maxClassSize: savedSchool?.maxClassSize,
-				coursesPerStudent: savedSchool?.coursesPerStudent,
-				classSizePolicy: savedSchool?.classSizePolicy,
-				courseDetails: savedSchool?.courseDetails
+				})
 			};
 		}),
 		idFormats: readIdFormats(read),
@@ -162,7 +196,18 @@ export function readDistrictProfileForm(formData: FormData, savedSchools: School
 		});
 	}
 
-	const profile = { ...values, seed: Number(values.seed), schools } satisfies DistrictProfile;
+	const profile = {
+		...values,
+		seed: Number(values.seed),
+		schools: withSchoolIds(schools)
+	} satisfies DistrictProfile;
+	for (const [index, school] of profile.schools.entries()) {
+		if (school.setup?.mode === 'course') {
+			const result = expandTemplate(school, index);
+			if (!result.valid)
+				return { values, error: school.name + ' · ' + result.diagnostics[0].message };
+		}
+	}
 	const preview = resolveConfig(districtConfig(profile));
 	if (!preview.valid)
 		return {
