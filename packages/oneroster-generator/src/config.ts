@@ -10,6 +10,7 @@
  
 */
 
+import { derivePopulation, classSize, populationSources, type Population } from "./population.js";
 import { orderSettings } from "./settings-identity.js";
 import { reserveFamilies } from "./explicit.js";
 import { familySettings, resolveFamilies, type FamilySettings } from "./families.js";
@@ -86,6 +87,10 @@ const course = courseDefinition.extend({
   terms,
   title: z.string().optional(),
   sections: count.optional(),
+  /** Section sizes used to establish a course-driven population. */
+  classSize: classSize.optional(),
+  /** Number of seats assigned to each grade in a mixed-grade offering. */
+  gradeAllocations: z.record(text, count).optional(),
 });
 const templates = z
   .strictObject({ student: text, teacher: text, admin: text, parent: text })
@@ -139,6 +144,8 @@ const overrides = z
   })
   .partial();
 const school = identity.extend({
+  /** One source per grade. Omit for student-driven generation. */
+  populationSources: populationSources.optional(),
   settingsId: count.optional(),
   overrides: overrides.optional(),
   ...settings.shape,
@@ -219,6 +226,8 @@ export type ResolvedDistrictConfig = Omit<
   schools: (Omit<SchoolConfig & ResolvedSettings, "courses"> & {
     /** Courses and section allocations in generation order. */
     courses: ResolvedCourse[];
+    /** Grade totals and positions for course-driven generation. */
+    population?: Population;
   })[];
 };
 
@@ -404,10 +413,17 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   );
   if (families.mode === "none") resolved.counts.parentsPerStudent = 0;
   const plans = schools!;
-  reserveFamilies(families, plans, resolved, diagnostics);
   const seed = config.seed ?? 42;
-  const effectiveSchools = plans.map((plan, index) => {
+  const prepared = plans.map((plan, index) => {
     const effective = inherit(resolved, plan);
+    const { counts, terms } = effective;
+    const courses = planCourses(counts, effective.courses, terms, seed, plan.settingsId ?? index, effective.grades);
+    const population = derivePopulation(plan, effective.grades, courses, seed, index, diagnostics);
+    if (population) counts.students = population.studentGrades.length;
+    return { plan, effective, courses, population };
+  });
+  reserveFamilies(families, plans, resolved, diagnostics, prepared.map(p => p.population?.studentGrades));
+  const effectiveSchools = prepared.map(({ plan, effective, courses, population }, index) => {
     const { counts, terms } = effective;
     if (families.mode === "none") counts.parentsPerStudent = 0;
     for (const group of [
@@ -437,7 +453,6 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
           "Add at least one course to generate classes or set the class target to zero.",
       });
     }
-    const courses = planCourses(counts, effective.courses, terms, seed, plan.settingsId ?? index, effective.grades);
     courses.forEach((course, i) => {
       const input = effective.courses?.[i];
       if (input?.grades && !course.grades?.length) {
@@ -459,6 +474,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     const school = {
       ...plan,
       ...effective,
+      ...(population && { population }),
       courses,
       idFormats: { ...config.idFormats, ...plan.idFormats },
     };
