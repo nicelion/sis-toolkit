@@ -1,3 +1,4 @@
+import { checkWorkloads, teacherWorkload } from "./workload.js";
 import { sharedTeachers, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
 import { enrollmentRequirements, usesRequirements } from "./requirements.js";
 /**
@@ -145,6 +146,7 @@ const settings = z.strictObject({
   bellSchedule: bellSchedule.optional(),
   periodsPerDay: z.int().positive().optional(),
   scheduleConflictPolicy: z.enum(["add-periods", "add-sections", "skip", "allow-conflicts", "error"]).optional(),
+  teacherWorkload: teacherWorkload.optional(),
   maxClassesPerTeacher: z.int().positive().optional(),
   staffing: z.enum(["explicit", "derived"]).optional(),
   teacherCapacityPolicy: z.enum(["overload", "add-teachers", "skip", "error"]).optional(),
@@ -254,6 +256,7 @@ type ResolvedSettings = {
   bellSchedule?: SchoolConfig["bellSchedule"];
   periodsPerDay?: number;
   scheduleConflictPolicy?: SchoolConfig["scheduleConflictPolicy"];
+  teacherWorkload?: SchoolConfig["teacherWorkload"];
   maxClassesPerTeacher?: number;
   staffing?: SchoolConfig["staffing"];
   teacherCapacityPolicy?: SchoolConfig["teacherCapacityPolicy"];
@@ -343,6 +346,9 @@ function inherit(
     bellSchedule: input.bellSchedule ?? parent.bellSchedule,
     periodsPerDay: input.periodsPerDay ?? parent.periodsPerDay,
     scheduleConflictPolicy: input.scheduleConflictPolicy ?? parent.scheduleConflictPolicy,
+    ...(input.teacherWorkload || parent.teacherWorkload ? {
+      teacherWorkload: { ...parent.teacherWorkload, ...input.teacherWorkload }
+    } : {}),
     maxClassesPerTeacher: input.maxClassesPerTeacher ?? parent.maxClassesPerTeacher,
     staffing: input.staffing ?? (parent.staffing === "derived" && input.counts?.teachers !== undefined
       ? "explicit" : parent.staffing),
@@ -399,7 +405,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   const parsed = prepareSettings(input, false);
   if (!parsed.valid) return parsed;
   const { schools, defaults, ...config } = parsed.data;
-  if (config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
+  if (defaults?.teacherWorkload || schools?.some(s => s.teacherWorkload) || config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
   const diagnostics: GeneratorDiagnostic[] = [];
   const warnings: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
@@ -613,6 +619,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     return school;
   });
   if (!diagnostics.length && config.sharedTeachers?.length) checkSharing(config, effectiveSchools, schedules!, diagnostics);
+  if (!diagnostics.length && schedules) checkWorkloads(config, effectiveSchools, schedules, diagnostics, warnings);
   function checkTemplates(
     school: ResolvedSettings,
     path: string,

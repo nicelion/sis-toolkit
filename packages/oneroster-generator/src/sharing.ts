@@ -8,6 +8,7 @@ export const sharedTeachers = z.array(z.strictObject({
   home: position,
   hosts: z.array(position).min(1),
   scope: z.union([z.literal("district"), z.array(index).min(2)]),
+  sameDayTravelMinutes: z.int().nonnegative().optional(),
   allowCore: z.boolean().optional()
 }));
 
