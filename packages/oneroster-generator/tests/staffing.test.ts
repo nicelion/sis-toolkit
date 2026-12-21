@@ -1,11 +1,7 @@
+import { unwrap } from "./unwrap.js";
 import { reviewDistrict } from "./review-district.js";
 import { expect, it } from "vitest";
-import { generateBaseline, resolveConfig, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { generateBaseline, resolveConfig } from "../src/index.js";
 
 const elementary = {
   staffing: "derived" as const,

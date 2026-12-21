@@ -1,14 +1,10 @@
+import { unwrap } from "./unwrap.js";
 import { reviewDistrict } from "./review-district.js";
 import sarah from "../examples/sarah.json" with { type: "json" };
 import type { DistrictConfig } from "../src/index.js";
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
-import { generateBaseline, openDistrict, resolveConfig, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { generateBaseline, openDistrict, resolveConfig } from "../src/index.js";
 
 const schools = [10, 20].map(settingsId => ({
   settingsId, grades: ["03"], counts: { students: 2, teachers: 2 },

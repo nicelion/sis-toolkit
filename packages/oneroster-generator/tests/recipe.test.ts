@@ -1,13 +1,9 @@
+import { unwrap } from "./unwrap.js";
 import { expect, it } from "vitest";
 import {
   createGenerationRecipe, replayGenerationRecipe, materializePlan,
-  previewGeneration, rerollPlan, type Result
+  previewGeneration, rerollPlan
 } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
 
 function review() {
   const plan = unwrap(previewGeneration({

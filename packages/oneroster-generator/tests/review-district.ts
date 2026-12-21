@@ -1,14 +1,10 @@
+import { unwrap } from "./unwrap.js";
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect } from "vitest";
 import {
   generateBaseline, materializePlan, openDistrict, previewGeneration,
-  type DistrictConfig, type GenerationPlan, type Result
+  type DistrictConfig, type GenerationPlan
 } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
 
 export function reviewDistrict(input: DistrictConfig, expected: Partial<GenerationPlan["counts"]> = {}) {
   const config = { seed: 42, calendar: { startDate: "2025-08-01", endDate: "2026-06-30" }, ...input };

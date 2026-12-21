@@ -1,11 +1,7 @@
+import { unwrap } from "./unwrap.js";
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
-import { generateBaseline, openDistrict, resolveConfig, type SchoolConfig, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { generateBaseline, openDistrict, resolveConfig, type SchoolConfig } from "../src/index.js";
 
 const school: SchoolConfig = {
   grades: ["09", "10"], counts: { students: 24 },

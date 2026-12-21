@@ -1,11 +1,7 @@
+import { unwrap } from "./unwrap.js";
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
-import { listSchoolTemplates, resolveSchoolTemplate, generateBaseline, generateExchange, openDistrict, type Result, type Snapshot, type ExchangeProfile } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { listSchoolTemplates, resolveSchoolTemplate, generateBaseline, generateExchange, openDistrict, type Snapshot, type ExchangeProfile } from "../src/index.js";
 
 function inspect(snapshot: Snapshot, profile?: ExchangeProfile) {
   const binding = createOneRoster({ version: "1.2" });

@@ -464,28 +464,7 @@ Only `add-periods` can extend the day. With a fixed day, an unavailable teacher 
 2. Run `node --experimental-strip-types generate.mts`. In `cedar.zip`, find the two student rows in `enrollments.csv`. Match their `classSourcedId` values to `sourcedId` in `classes.csv`. History is in period 1 and Math is in period 2.
 3. Switch to `skip` and run again. Both classes now meet in period 1 with different teachers. Only one student enrollment remains.
 4. Try `error` or `add-sections`. Both report a conflict because the student needs two different periods. A second section in the same period cannot help. For a dated timetable, give `calendar.terms` entries unique titles, inclusive starts and exclusive ends. A term can name a containing term in `parent` and set `type` to `semester`, `gradingPeriod` or `term`. Use a term spanning the year for annual offerings.
-
-Set `defaults.bellSchedule` for district instructional days, or replace it on a school. The following school runs Art every sixth instructional day.
-
-```json
-{
-  "bellSchedule": {
-    "cycle": ["A", "B", "C", "D", "E", "F"],
-    "closedDates": ["2025-09-01"],
-    "bells": [
-      { "period": "Studio", "start": "08:00", "end": "09:00" },
-      { "break": "Recess", "start": "09:00", "end": "09:15" },
-      { "period": 2, "start": "09:15", "end": "10:00" }
-    ],
-    "overrides": [{ "cycleDay": "F", "bells": [{ "period": "Studio", "start": "10:00", "end": "11:00" }] }]
-  },
-  "courses": [{ "title": "Art", "sections": 1, "meeting": { "cycleDays": ["F"], "period": "Studio" } }]
-}
-```
-
-Weekdays use Monday 1 through Sunday 7 and default to Monday through Friday. The cycle starts on the first instructional day and skips closures. A day can match one override by weekday, cycle day or both. Courses meet daily within their selected terms unless filtered by `meeting.weekdays` or `meeting.cycleDays`. Both filters must match when supplied. Each section uses one period available on all its dates. Configured bells prevent automatic extra periods. Inspect `instructionalDays` on the resolved school and `meetingDates` and `sectionPeriods` on each offering. The ZIP includes period labels and academic sessions. Clock times and rotations stay in the plan.
-
-Set `periodsPerDay` to 2 to fit both classes.
+5. Set `periodsPerDay` to 2 to fit both classes.
 
 ## Keep classrooms together across subjects
 

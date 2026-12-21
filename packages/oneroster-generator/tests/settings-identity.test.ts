@@ -1,11 +1,7 @@
+import { unwrap } from "./unwrap.js";
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
-import { identifySettings, generateBaseline, generateFileSet, openDistrict, type DistrictConfig, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { identifySettings, generateBaseline, generateFileSet, openDistrict, type DistrictConfig } from "../src/index.js";
 
 const fixture: DistrictConfig = {
   seed: 719, calendar: { startDate: "2025-08-01", endDate: "2026-06-30" },

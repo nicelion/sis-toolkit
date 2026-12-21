@@ -1,10 +1,6 @@
+import { unwrap } from "./unwrap.js";
 import { expect, it } from "vitest";
-import { listSchoolTemplates, generateBaseline, resolveConfig, resolveSchoolTemplate, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { listSchoolTemplates, generateBaseline, resolveConfig, resolveSchoolTemplate } from "../src/index.js";
 
 it("creates 576 students from four exact classrooms of 24 in every elementary grade", () => {
   const { school } = unwrap(resolveSchoolTemplate({

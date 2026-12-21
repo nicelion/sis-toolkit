@@ -1,11 +1,7 @@
+import { unwrap } from "./unwrap.js";
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
-import { generateBaseline, openDistrict, resolveConfig, type DistrictConfig, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { generateBaseline, openDistrict, resolveConfig, type DistrictConfig } from "../src/index.js";
 
 it("counts distinct ninth graders from math alone beside a student-driven school", () => {
   const district: DistrictConfig = { schools: [

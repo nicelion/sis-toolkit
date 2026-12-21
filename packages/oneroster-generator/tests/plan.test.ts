@@ -1,12 +1,8 @@
+import { unwrap } from "./unwrap.js";
 import { reviewDistrict } from "./review-district.js";
 import cedar from "../examples/two-schools.json" with { type: "json" };
 import { expect, it } from "vitest";
-import { generateBaseline, rerollPlan, materializePlan, openDistrict, previewGeneration, type DistrictConfig, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { generateBaseline, rerollPlan, materializePlan, openDistrict, previewGeneration, type DistrictConfig } from "../src/index.js";
 
 const input: DistrictConfig = {
   seed: 42, calendar: { startDate: "2025-08-01", endDate: "2026-06-30" },
