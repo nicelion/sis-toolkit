@@ -10,8 +10,13 @@ const presets = { elementary, middle, high, k8: [...elementary, ...middle],
   k12: [...elementary, ...middle, ...high], custom: [] };
 
 /** Available presets with their editable grade spans. */
-export function listSchoolTemplates() {
-  return Object.entries(presets).map(([template, grades]) => ({ template, grades: [...grades] }));
+export function listSchoolTemplates(): {
+  /** Preset key accepted by resolveSchoolTemplate. */
+  template: keyof typeof presets;
+  /** Default grades. Custom starts with an empty list. */
+  grades: string[];
+}[] {
+  return (Object.keys(presets) as (keyof typeof presets)[]).map(template => ({ template, grades: [...presets[template]] }));
 }
 
 const text = z.string().trim().min(1);
@@ -63,7 +68,10 @@ function stableId(...parts: (number | string)[]) {
 /** Expand editable defaults into ordinary generator inputs. Individual overrides
  * stay separate from the reusable rules and are checked by resolveConfig. */
 export function resolveSchoolTemplate(input: SchoolTemplateInput): Result<{
-  school: SchoolConfig; resolved: GradePlan[];
+  /** Expanded configuration ready for resolveConfig or generateBaseline. */
+  school: Pick<SchoolConfig, keyof SchoolConfig>;
+  /** Effective settings and their sources by grade and offering. */
+  resolved: GradePlan[];
 }> {
   const parsed = setup.safeParse(input);
   if (!parsed.success) return { valid: false, diagnostics: parsed.error.issues.map(issue => ({

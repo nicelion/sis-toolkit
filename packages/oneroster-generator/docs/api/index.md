@@ -91,6 +91,7 @@ sidebar_position: 10
 | [RosterRow](type-aliases/RosterRow.md) | One authored row of any supported file. |
 | [SchoolConfig](type-aliases/SchoolConfig.md) | Organization identity and settings specific to a single school. |
 | [SchoolCreation](type-aliases/SchoolCreation.md) | Add an empty school under the current district with inherited generation settings. |
+| [SchoolTemplateInput](type-aliases/SchoolTemplateInput.md) | Omit a value to reset it to its inherited setting. |
 | [SettingsIdentityResult](type-aliases/SettingsIdentityResult.md) | A district with persistent settings identities or diagnostics for invalid input. |
 | [StaffArrival](type-aliases/StaffArrival.md) | Serializable staff request. |
 | [StudentArrival](type-aliases/StudentArrival.md) | Serializable student request. |
@@ -136,12 +137,14 @@ sidebar_position: 10
 | [identifySettings](functions/identifySettings.md) | Give a copy of a legacy district persistent settings identities before editing it. |
 | [importBaseline](functions/importBaseline.md) | Start a district from complete bulk records and explicit conventions for future generation. |
 | [listScedCourses](functions/listScedCourses.md) | SCED definitions with OneRoster-safe subject names, optionally limited to offered grades. |
+| [listSchoolTemplates](functions/listSchoolTemplates.md) | Available presets with their editable grade spans. |
 | [nextGrades](functions/nextGrades.md) | Preview advancement in the supplied grade order. Missing, unknown or final grades cannot advance. |
 | [openDistrict](functions/openDistrict.md) | Resume saved records or branch from a snapshot without regenerating the district. |
 | [previewEmail](functions/previewEmail.md) | Render an email with the same normalization and primary role as generation. |
 | [previewUsername](functions/previewUsername.md) | Render a username with the same settings and reservations as generation. |
 | [resolveConfig](functions/resolveConfig.md) | Preview effective generation settings without generating any roster records. |
 | [resolveFamilyRole](functions/resolveFamilyRole.md) | Resolve a link before projection. Unmapped custom labels need an explicit role. |
+| [resolveSchoolTemplate](functions/resolveSchoolTemplate.md) | Expand editable defaults into ordinary generator inputs. Individual overrides stay separate from the reusable rules and are checked by resolveConfig. |
 | [restoreRevision](functions/restoreRevision.md) | Recover an existing bulk revision without rerunning its creation recipe. Supply organization IDs in the config. Use importBaseline for external CSV. Missing rows stay reserved but do not constitute proof of explicit deletion. |
 | [runSimulation](functions/runSimulation.md) | Replay a portable simulation without mutating any saved revision. |
 | [selectUsers](functions/selectUsers.md) | Inspect a group on a complete bulk roster without modifying the records. |
