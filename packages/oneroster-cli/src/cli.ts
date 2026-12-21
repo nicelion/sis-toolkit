@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createOneRoster, type Diagnostic, type Mode } from "@nicelion/oneroster";
 import {
-  runSimulation,
+  replayGenerationRecipe, runSimulation,
   generateFileSet, generateFileSetWithFamilyReports,
   type FileSetConfig,
   type DistrictConfig,
@@ -95,6 +95,32 @@ async function runGenerate(parsed: ParsedArgs): Promise<number> {
   const out = stringFlag(parsed, "out");
   if (!out) {
     throw new Error("Missing required --out <path>");
+  }
+
+  if ("recipe" in parsed.flags) {
+    const path = stringFlag(parsed, "recipe");
+    if (!path || Object.keys(parsed.flags).some(key => key !== "recipe" && key !== "out")) {
+      throw Error("Use --recipe <path> with --out only. Review changes before exporting a new recipe.");
+    }
+    if (resolve(path) === resolve(out)) throw Error("Choose a separate output path for the ZIP.");
+    const text = await readFile(path, "utf8");
+    let recipe: unknown;
+    try { recipe = JSON.parse(text); }
+    catch { throw Error("Invalid recipe JSON."); }
+    const replay = replayGenerationRecipe(recipe);
+    if (!replay.valid) {
+      console.log(JSON.stringify(replay));
+      return 1;
+    }
+    const zip = oneRoster.write(replay.data.exchange.roster, "zip");
+    if (!zip.valid) {
+      printDiagnostics(zip.diagnostics);
+      return 1;
+    }
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, zip.data);
+    console.log(JSON.stringify({ valid: true, revisionId: replay.data.plan.revisionId, diagnostics: replay.diagnostics }));
+    return 0;
   }
 
   const configPath = stringFlag(parsed, "config");
@@ -276,6 +302,7 @@ function printDiagnostics(diagnostics: Diagnostic[]) {
 function printUsage() {
   console.log(`Usage:
   oneroster generate --out ./oneroster.zip [--config ./oneroster.config.json]
+  oneroster generate --recipe ./recipe.json --out ./bulk.zip
   oneroster validate <zip-or-directory>
   oneroster replay <simulation.json> [--out ./final.zip]
 

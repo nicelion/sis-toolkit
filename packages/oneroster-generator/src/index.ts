@@ -54,3 +54,4 @@ export type { SchoolSchedule } from "./timetable.js";
 export type { EnrollmentPlan } from "./enrollments.js";
 export type { TeachingPlan } from "./teaching.js";
 export { generateBaselineAsync, type BaselineProgress, type BaselineBatch, type BaselineMetadata, type BaselineOptions, type BatchOptions } from "./background.js";
+export { createGenerationRecipe, replayGenerationRecipe, type GenerationRecipe } from "./recipe.js";
