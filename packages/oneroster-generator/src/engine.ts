@@ -72,8 +72,14 @@ export const defaultPrefixes: IdPrefixes = {
 type Override = NonNullable<NonNullable<SchoolConfig["overrides"]>["students"]>[number];
 export type UserAddress = (schoolIndex: number, role: string, firstName: string, lastName: string, sourcedId: string, override?: Override) => Pick<UserRow, "username" | "email">;
 
+export interface BaselineObserver {
+  ready(files: AuthoredFileSet["files"]): void;
+  sectionRows(file: "classes.csv" | "courses.csv" | "enrollments.csv", rows: (ClassRow | CourseRow | EnrollmentRow)[]): void;
+  validate(): void;
+}
+
 export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSchedule[], options: GenerationOptions, ids: IdAllocator,
-  path: string, address: UserAddress, families: Family[]): AuthoredFileSet {
+  path: string, address: UserAddress, families: Family[], observer?: BaselineObserver): AuthoredFileSet {
   const prefixes = { ...defaultPrefixes, ...plan.idPrefixes };
   const { mode = "bulk" } = options;
   const { seed, calendar: { year: schoolYear, terms } } = plan;
@@ -260,92 +266,6 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       id => allocate("role", `${prefixes.role}-${id}-${org}`, host)));
   }
 
-  for (const [schoolIndex, school] of schools.entries()) {
-    const schoolOrdinal = schoolIndex + 1;
-    const { grades, courses: plannedCourses } = plan.schools[schoolIndex]!;
-    const schedule = schedules[schoolIndex]!;
-    const teams = groupAssignments(plan.schools[schoolIndex]!);
-    const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices }, courseIndex) => {
-      courseOrdinal += 1;
-      const courseId = allocate("course", `${prefixes.course}-${schoolOrdinal}-${courseIndex + 1}`, schoolIndex);
-      const course: CourseRow = {
-        sourcedId: courseId,
-        status,
-        dateLastModified,
-        schoolYearSourcedId: schoolYearId,
-        title,
-        courseCode: scedCode ?? `C-${courseOrdinal.toString().padStart(3, "0")}`,
-        grades: courseGrades ?? grades,
-        orgSourcedId: school.sourcedId,
-        subjects: [...subjects],
-        subjectCodes: scedCode ? [scedCode.slice(0, 2)] : subjects.map((_, index) => `SUB-${courseOrdinal}-${index + 1}`)
-      };
-      courses.push(course);
-      return {
-        course, periods: plannedCourses[courseIndex]!.sectionPeriods ?? schedule.periods[courseIndex]!, members: schedule.students[courseIndex]!,
-        teams: teams[courseIndex]!, teachers: schedule.teachers[courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? []
-      };
-    });
-
-    let classIndex = 0;
-    for (const { course, termIds, members, team, teacherIndex, period } of coursesForClasses(allocations)) {
-      classOrdinal += 1;
-      const classId = allocate("class", `${prefixes.class}-${schoolOrdinal}-${classIndex + 1}`, schoolIndex);
-      const classRow: ClassRow = {
-        sourcedId: classId,
-        status,
-        dateLastModified,
-        title: `${course.title} ${classIndex + 1}`,
-        grades: course.grades,
-        courseSourcedId: course.sourcedId,
-        classCode: `CLS-${classOrdinal.toString().padStart(4, "0")}`,
-        classType: "scheduled",
-        location: `Room ${100 + classIndex}`,
-        schoolSourcedId: school.sourcedId,
-        termSourcedIds: [...termIds],
-        subjects: course.subjects,
-        subjectCodes: course.subjectCodes,
-        ...(period !== undefined && { periods: [String(period)] })
-      };
-      classes.push(classRow);
-
-      const responsibilities = team ?? (teacherIndex === undefined ? [] : [
-        { teacherIndex, responsibility: "lead", beginDate: undefined, endDate: undefined }
-      ]);
-      const enrolled = new Set<number>();
-      for (const assignment of responsibilities) {
-        const { teacherIndex, responsibility, beginDate, endDate } = assignment;
-        const teacher = school.teachers[teacherIndex]!;
-        const suffix = enrolled.has(teacherIndex) ? "-" + (beginDate ?? endDate) : "";
-        enrolled.add(teacherIndex);
-        enrollments.push({
-          ...createEnrollment(
-            allocate("enrollment", `${prefixes.enrollment}-${classId}-${teacher.sourcedId}${suffix}`, schoolIndex),
-            classId, school.sourcedId, teacher.sourcedId, "teacher", responsibility === "lead", status, dateLastModified
-          ),
-          ...(beginDate && { beginDate }), ...(endDate && { endDate })
-        });
-      }
-
-      for (const index of members) {
-        const student = school.students[index] ?? visitors[schoolIndex]![index - school.students.length]!;
-        enrollments.push(
-          createEnrollment(
-            allocate("enrollment", `${prefixes.enrollment}-${classId}-${student.sourcedId}`, schoolIndex),
-            classId,
-            school.sourcedId,
-            student.sourcedId,
-            "student",
-            undefined,
-            status,
-            dateLastModified
-          )
-        );
-      }
-      classIndex += 1;
-    }
-  }
-
   for (const populate of addParents) populate();
 
   if (plan.families?.mode === "realistic") {
@@ -427,6 +347,98 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     "roles.csv": { mode, rows: roles },
     "enrollments.csv": { mode, rows: enrollments }
   };
+  observer?.ready(files);
+
+  for (const [schoolIndex, school] of schools.entries()) {
+    const schoolOrdinal = schoolIndex + 1;
+    const { grades, courses: plannedCourses } = plan.schools[schoolIndex]!;
+    const schedule = schedules[schoolIndex]!;
+    const teams = groupAssignments(plan.schools[schoolIndex]!);
+    const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices }, courseIndex) => {
+      courseOrdinal += 1;
+      const courseId = allocate("course", `${prefixes.course}-${schoolOrdinal}-${courseIndex + 1}`, schoolIndex);
+      const course: CourseRow = {
+        sourcedId: courseId,
+        status,
+        dateLastModified,
+        schoolYearSourcedId: schoolYearId,
+        title,
+        courseCode: scedCode ?? `C-${courseOrdinal.toString().padStart(3, "0")}`,
+        grades: courseGrades ?? grades,
+        orgSourcedId: school.sourcedId,
+        subjects: [...subjects],
+        subjectCodes: scedCode ? [scedCode.slice(0, 2)] : subjects.map((_, index) => `SUB-${courseOrdinal}-${index + 1}`)
+      };
+      courses.push(course);
+      observer?.sectionRows("courses.csv", courses);
+      return {
+        course, periods: plannedCourses[courseIndex]!.sectionPeriods ?? schedule.periods[courseIndex]!, members: schedule.students[courseIndex]!,
+        teams: teams[courseIndex]!, teachers: schedule.teachers[courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? []
+      };
+    });
+
+    let classIndex = 0;
+    for (const { course, termIds, members, team, teacherIndex, period } of coursesForClasses(allocations)) {
+      classOrdinal += 1;
+      const classId = allocate("class", `${prefixes.class}-${schoolOrdinal}-${classIndex + 1}`, schoolIndex);
+      const classRow: ClassRow = {
+        sourcedId: classId,
+        status,
+        dateLastModified,
+        title: `${course.title} ${classIndex + 1}`,
+        grades: course.grades,
+        courseSourcedId: course.sourcedId,
+        classCode: `CLS-${classOrdinal.toString().padStart(4, "0")}`,
+        classType: "scheduled",
+        location: `Room ${100 + classIndex}`,
+        schoolSourcedId: school.sourcedId,
+        termSourcedIds: [...termIds],
+        subjects: course.subjects,
+        subjectCodes: course.subjectCodes,
+        ...(period !== undefined && { periods: [String(period)] })
+      };
+      classes.push(classRow);
+      observer?.sectionRows("classes.csv", classes);
+
+      const responsibilities = team ?? (teacherIndex === undefined ? [] : [
+        { teacherIndex, responsibility: "lead", beginDate: undefined, endDate: undefined }
+      ]);
+      const enrolled = new Set<number>();
+      for (const assignment of responsibilities) {
+        const { teacherIndex, responsibility, beginDate, endDate } = assignment;
+        const teacher = school.teachers[teacherIndex]!;
+        const suffix = enrolled.has(teacherIndex) ? "-" + (beginDate ?? endDate) : "";
+        enrolled.add(teacherIndex);
+        enrollments.push({
+          ...createEnrollment(
+            allocate("enrollment", `${prefixes.enrollment}-${classId}-${teacher.sourcedId}${suffix}`, schoolIndex),
+            classId, school.sourcedId, teacher.sourcedId, "teacher", responsibility === "lead", status, dateLastModified
+          ),
+          ...(beginDate && { beginDate }), ...(endDate && { endDate })
+        });
+        observer?.sectionRows("enrollments.csv", enrollments);
+      }
+
+      for (const index of members) {
+        const student = school.students[index] ?? visitors[schoolIndex]![index - school.students.length]!;
+        enrollments.push(
+          createEnrollment(
+            allocate("enrollment", `${prefixes.enrollment}-${classId}-${student.sourcedId}`, schoolIndex),
+            classId,
+            school.sourcedId,
+            student.sourcedId,
+            "student",
+            undefined,
+            status,
+            dateLastModified
+          )
+        );
+        observer?.sectionRows("enrollments.csv", enrollments);
+      }
+      classIndex += 1;
+    }
+  }
+
   return {
     manifest: { "source.systemName": plan.systemName, "source.systemCode": plan.systemCode },
     files: Object.fromEntries(

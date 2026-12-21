@@ -897,3 +897,11 @@ Link existing school positions with district settings. Each school and host offe
 Use assignment overrides at each school to pin the teacher to Music. Set personal fields only at the home school. Each school counts its teaching positions, and the district emits one user with roles in both schools. Sharing requires an explicit list of permitted schools or `"scope": "district"`. A classroom or departmental core assignment blocks sharing unless the entry includes `"allowCore": true`.
 
 List one visit per student and host with all requested sections. The visitor counts toward class size at the host and toward student headcount only at the primary school.
+
+### Generate in the background
+
+In Node, `await generateBaselineAsync(config, { signal, onProgress })` returns the same validated snapshot as `generateBaseline(config)`. Progress reports the current phase and the total number of staged rows. Pass an AbortController’s signal to cancel even during synchronous planning or validation.
+
+For incremental output, supply `onBatch({ file, rows })` and optionally `batchSize` (default 1,000). Each write finishes before the next batch starts. Append rows in arrival order within each file, with mode `bulk`. The successful result contains the remaining snapshot fields plus `manifest`. The worker resolves shared people, family relationships, addresses and visiting placements before emitting rows. It retains the district for full validation and hashing, so worker memory still grows with roster size.
+
+Keep all writes in a private staging area. Publish only after the promise resolves with `valid: true`. Discard staged rows on diagnostics that invalidate the result, cancellation or a failed write. Cancellation rejects with the signal’s reason. Pass the signal through to any pending write so that it can also stop.

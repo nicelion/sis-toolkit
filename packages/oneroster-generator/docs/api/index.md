@@ -14,6 +14,10 @@ sidebar_position: 10
 | [AccessChange](interfaces/AccessChange.md) | Change access without changing roles or enrollments. |
 | [AddressInput](interfaces/AddressInput.md) | Sample data for expanding a username or email template. |
 | [ArrivalInput](interfaces/ArrivalInput.md) | Shared batch settings for all arrival groups. |
+| [BaselineBatch](interfaces/BaselineBatch.md) | Provisional bulk rows in file order, awaiting complete district validation. |
+| [BaselineOptions](interfaces/BaselineOptions.md) | Controls for background generation. |
+| [BaselineProgress](interfaces/BaselineProgress.md) | Number of records staged so far across all files. |
+| [BatchOptions](interfaces/BatchOptions.md) | Controls for background generation. |
 | [BulkOmissionExport](interfaces/BulkOmissionExport.md) | A complete test exchange and its impact on the source roster. |
 | [ChangeCounts](interfaces/ChangeCounts.md) | Counts for the union of both revisions' row identities. |
 | [ClassEnrollmentChange](interfaces/ClassEnrollmentChange.md) | End one student enrollment and start another at the same school. |
@@ -70,6 +74,7 @@ sidebar_position: 10
 
 | Type Alias | Description |
 | ------ | ------ |
+| [BaselineMetadata](type-aliases/BaselineMetadata.md) | Validated revision information accompanying staged bulk rows. |
 | [CreatedRecords](type-aliases/CreatedRecords.md) | Updated roster and all IDs reserved after creation. |
 | [CreationOperation](type-aliases/CreationOperation.md) | Serializable request for new people and their assignments. |
 | [DistrictConfig](type-aliases/DistrictConfig.md) | Seed, district identity, defaults, and either a school list or count. |
@@ -136,6 +141,7 @@ sidebar_position: 10
 | [createTerm](functions/createTerm.md) | Build a term under an existing school year. |
 | [familyReport](functions/familyReport.md) | Current students and their distinct contacts, grouped only by known primary membership. |
 | [generateBaseline](functions/generateBaseline.md) | Generate and retain one complete district, ready for storage or independent sessions. |
+| [generateBaselineAsync](functions/generateBaselineAsync.md) | Generate a validated baseline on a dedicated Node worker. |
 | [generateBulkOmission](functions/generateBulkOmission.md) | Omit one user from a detached bulk export. The caller verifies prior publication. |
 | [generateDelta](functions/generateDelta.md) | Build a detached exchange of net changes since the receiver's saved revision. |
 | [generateExchange](functions/generateExchange.md) | Represent a saved district without running generation again. |

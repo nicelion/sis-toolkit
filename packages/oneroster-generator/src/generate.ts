@@ -7,7 +7,7 @@ import { createOneRoster, type AuthoredFileSet, type Mode } from "@nicelion/oner
 import { z } from "zod";
 import { invalidConfig, resolveDistrict, type GeneratorDiagnostic, type DistrictConfig, type Result, type ResolvedDistrictConfig } from "./config.js";
 import type { SchoolSchedule } from "./timetable.js";
-import { buildRoster, type UserAddress, type GeneratedDataFile } from "./engine.js";
+import { buildRoster, type BaselineObserver, type UserAddress, type GeneratedDataFile } from "./engine.js";
 
 /** A single district recipe or ordered recipes sharing an exchange. */
 export type FileSetConfig = DistrictConfig | {
@@ -102,7 +102,7 @@ export function generateRoster(input: FileSetConfig, options?: GenerationOptions
 
 export function emitRosters(plans: ResolvedDistrictConfig[], memberships: SchoolSchedule[][],
   publisher: Pick<DistrictConfig, "systemName" | "systemCode">, warnings: GeneratorDiagnostic[],
-  multi: boolean, options?: GenerationOptions, selected?: string[], reports?: ReturnType<typeof familyReport>[]
+  multi: boolean, options?: GenerationOptions, selected?: string[], reports?: ReturnType<typeof familyReport>[], observer?: BaselineObserver
 ): Result<{ roster: AuthoredFileSet; families: Family[] }> {
   const families: Family[] = [];
   const roster: AuthoredFileSet = {
@@ -133,10 +133,14 @@ export function emitRosters(plans: ResolvedDistrictConfig[], memberships: School
     }
     for (const [index, plan] of plans.entries()) {
       const firstFamily = families.length;
-      const district = buildRoster(plan, memberships[index]!, options ?? {}, ids, location(index), userAddress(plan, location(index), addresses), families);
+      const district = buildRoster(plan, memberships[index]!, options ?? {}, ids, location(index), userAddress(plan, location(index), addresses), families,
+        observer && { ...observer, ready(files) {
+          writeFamilyMetadata({ files }, families, plan.families?.metadata);
+          observer.ready(files);
+        } });
       const members = families.slice(firstFamily);
       reports?.push(familyReport({ roster: district, families: members, settings: plan }));
-      writeFamilyMetadata(district, members, plan.families?.metadata);
+      if (!observer) writeFamilyMetadata(district, members, plan.families?.metadata);
       if (addresses.diagnostics.length) return { valid: false, diagnostics: addresses.diagnostics };
       if (options && plan.schools.some(s => s.courses.some(c => c.includeInExport === false))) {
         const validation = createOneRoster({ version: "1.2" }).validate(district);
@@ -156,6 +160,7 @@ export function emitRosters(plans: ResolvedDistrictConfig[], memberships: School
     if (error instanceof IdError) return { valid: false, diagnostics: [error.diagnostic] };
     throw error;
   }
+  observer?.validate();
   const { valid, diagnostics } = createOneRoster({ version: "1.2" }).validate(roster);
   return valid ? { valid, data: { roster, families }, diagnostics: [...warnings, ...diagnostics] } : { valid, diagnostics };
 }
