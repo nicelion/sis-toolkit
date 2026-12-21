@@ -92,11 +92,53 @@ Purpose of instruction at this school, independent of subject.
 
 ***
 
+### meeting?
+
+> `optional` **meeting?**: `object`
+
+Optional offering-wide recurrence and fixed period.
+
+#### cycleDays?
+
+> `optional` **cycleDays?**: `string`[]
+
+Eligible rotation days named in the school's bell schedule.
+
+#### period?
+
+> `optional` **period?**: `string` \| `number`
+
+Required instructional period in the school's bell schedule.
+
+#### weekdays?
+
+> `optional` **weekdays?**: `number`[]
+
+Eligible weekdays from Monday (1) through Sunday (7).
+
+***
+
+### meetingDates?
+
+> `optional` **meetingDates?**: `string`[]
+
+Instructional dates when bells are configured.
+
+***
+
 ### scedCode?
 
 > `optional` **scedCode?**: `string`
 
 Five-digit SCED course code when a catalog course was selected.
+
+***
+
+### sectionPeriods?
+
+> `optional` **sectionPeriods?**: `string`[]
+
+Assigned period label for each section when bells are configured.
 
 ***
 

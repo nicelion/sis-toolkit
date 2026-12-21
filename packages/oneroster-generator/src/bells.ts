@@ -20,8 +20,11 @@ export const bellSchedule = z.strictObject({
   })).optional()
 });
 export const meeting = z.strictObject({
+  /** Eligible weekdays from Monday (1) through Sunday (7). */
   weekdays: z.array(weekday).min(1).optional(),
+  /** Eligible rotation days named in the school's bell schedule. */
   cycleDays: z.array(name).min(1).optional(),
+  /** Required instructional period in the school's bell schedule. */
   period: period.optional()
 });
 
