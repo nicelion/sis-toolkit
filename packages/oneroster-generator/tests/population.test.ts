@@ -89,3 +89,41 @@ it("replays seeded variation around a target average and inside a range", () => 
   expect(first[0]!.reduce((a,b) => a+b)).toBe(140);
   expect(first[1]!.every(n => n >= 14 && n <= 18)).toBe(true);
 });
+
+it("rejects pins leaving too few students for the other section", () => {
+  for (const level of ["roster-only", "periods", "master"] as const) {
+    const result = generateBaseline({ scheduling: { level }, schools: [{
+      grades: ["03"], counts: { students: 4 },
+      courses: [{ title: "Math", sections: 2, classSize: { min: 2, max: 4 } }],
+      overrides: { students: [0,1,2].map(index => ({ index, enrollments: [{ courseIndex: 0, sectionIndex: 0 }] })) }
+    }] });
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: "class_capacity", severity: "error" }));
+  }
+});
+
+it("exports the seeded population seats in their planned sections", () => {
+  for (const classSize of [{ min: 20, max: 30 }, { target: 25 }]) {
+    const baseline = unwrap(generateBaseline({ schools: [{
+      grades: ["03"], populationSources: [{ grade: "03", courseSettingsIds: [0] }],
+      courses: [{ settingsId: 0, title: "Math", sections: 4, classSize }]
+    }] }));
+    const binding = createOneRoster({ version: "1.2" });
+    const { files } = unwrap(binding.parse(unwrap(binding.write(baseline.roster, "zip"))));
+    const seats = files["enrollments.csv"]!.rows.filter(e => e.role === "student");
+    expect(files["classes.csv"]!.rows.map(c => seats.filter(e => e.classSourcedId === c.sourcedId).length))
+      .toEqual("target" in classSize ? [24,22,26,28] : [21,28,30,27]);
+  }
+});
+
+it("reports required course sizes on either side of a soft target", () => {
+  for (const students of [20,27]) {
+    const result = generateBaseline({ schools: [{ grades: ["03"], counts: { students },
+      courses: [{ settingsId: 0, title: "Math", sections: 1, classSize: { target: 25 } }],
+      enrollmentRequirements: [{ grade: "03", kind: "required", courseSettingsIds: [0] }]
+    }] });
+    expect(result.valid).toBe(true);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({
+      code: "class_size_target", severity: "warning", expected: 25, actual: students
+    }));
+  }
+});

@@ -1,5 +1,5 @@
 import { planPrograms } from "./programs.js";
-import { assignCourses, usesRequirements } from "./requirements.js";
+import { assignCourses, populationSizes, usesRequirements } from "./requirements.js";
 import { generateMersenne32Randomizer } from "@faker-js/faker";
 import type { GeneratorDiagnostic, ResolvedDistrictConfig, Result } from "./config.js";
 
@@ -184,12 +184,27 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   for (const [c, course] of courses.entries()) {
     const groups = sections[c]!;
     while (groups.length < course.sections) groups.push([]);
+    const size = course.classSize;
+    if (size && "min" in size && groups.reduce((n, group) => n + Math.max(0, size.min - group.length), 0) > members[c]!.size) {
+      return fail("class_capacity", `courses[${c}].classSize`, `Each section of ${course.title} needs at least ${size.min} students after fixed placements.`);
+    }
+    if (size && "target" in size && load(c) !== size.target * course.sections) {
+      warnings.push({ code: "class_size_target", severity: "warning", path: `schools[${schoolIndex}].courses[${c}].classSize`,
+        courseSettingsId: course.settingsId, expected: size.target * course.sections, actual: load(c),
+        message: `${course.title} has ${load(c)} students across ${course.sections} sections, targeting ${size.target} per section.` });
+    }
     if (!members[c]!.size) continue;
     // Fill the least occupied sections in rounds, respecting pinned seats.
     random.seed([seed, school.settingsId ?? schoolIndex, 2, course.settingsId ?? c]);
     const students = shuffle([...members[c]!], next);
     const ordered = [...groups].sort((a, b) => a.length - b.length);
     let cursor = 0;
+    const sizes = populationSizes(school, course.settingsId);
+    if (sizes && sizes.reduce((n, count) => n + count, 0) === load(c) && groups.every((group, i) => group.length <= sizes[i]! && sizes[i]! <= limit)) {
+      for (const [i, group] of groups.entries()) {
+        while (group.length < sizes[i]!) group.push(students[cursor++]!);
+      }
+    }
     while (cursor < students.length) {
       const level = ordered[0]!.length;
       for (const group of ordered) {

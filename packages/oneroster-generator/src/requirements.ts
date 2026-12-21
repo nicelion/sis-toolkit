@@ -15,6 +15,10 @@ export const enrollmentRequirements = z.array(z.union([
 ]));
 
 type School = ResolvedDistrictConfig["schools"][number];
+export function populationSizes(school: School, id: number | undefined) {
+  return school.population?.totals.flatMap(t => t.contributions).find(c => c.courseSettingsId === id)?.sectionSizes;
+}
+
 export function usesRequirements(school: School) {
   return !!school.studentPrograms?.length || !!school.courseLoads || !!school.enrollmentRequirements || school.courses.some(c => c.countsTowardLoad === false || c.gradeAllocations || c.gradeWeights || c.classSize);
 }
@@ -52,15 +56,18 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
   const limits = courses.map(course => {
     const size = course.classSize;
     const allocated = course.gradeAllocations && Object.values(course.gradeAllocations).reduce((n,x) => n+x, 0);
-    const exact = size && "exact" in size ? size.exact * course.sections : undefined;
+    const exact = size && "exact" in size ? size.exact * course.sections :
+      populationSizes(school, course.settingsId)?.reduce((sum, n) => sum + n, 0);
     const target = size && "target" in size ? size.target * course.sections : undefined;
     const min = size && "min" in size ? size.min * course.sections : 0;
     const max = size && "max" in size ? size.max * course.sections : Infinity;
     const capacity = (relaxCapacity && !size && !course.gradeAllocations && !course.cohortSeats) || school.classSizePolicy === "overfill" || !school.maxClassSize ? Infinity : school.maxClassSize * course.sections;
     const requested = exact ?? allocated ?? target ?? min;
     const node = flow.node();
-    flow.connect(node, root, Math.max(min, exact ?? allocated ?? target ?? 0),
-      Math.min(max, capacity, exact ?? school.counts.students + visitors.length));
+    const upper = Math.min(max, capacity, exact ?? school.counts.students + visitors.length);
+    if (target !== undefined && exact === undefined && allocated === undefined) {
+      flow.demand(node, root, 0, Math.min(target, upper), upper);
+    } else flow.connect(node, root, Math.max(min, exact ?? allocated ?? 0), upper);
     return { node, requested };
   });
   for (const course of courses) {
