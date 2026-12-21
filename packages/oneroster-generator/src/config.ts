@@ -1,3 +1,4 @@
+import { checkWorkloads, teacherWorkload } from "./workload.js";
 import type { TeachingAssignment } from "./responsibilities.js";
 import { sharedTeachers, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
 import { enrollmentRequirements, usesRequirements } from "./requirements.js";
@@ -146,6 +147,7 @@ const settings = z.strictObject({
   bellSchedule: bellSchedule.optional(),
   periodsPerDay: z.int().positive().optional(),
   scheduleConflictPolicy: z.enum(["add-periods", "add-sections", "skip", "allow-conflicts", "error"]).optional(),
+  teacherWorkload: teacherWorkload.optional(),
   maxClassesPerTeacher: z.int().positive().optional(),
   qualificationPolicy: z.enum(["strict", "preferred", "unrestricted"]).optional(),
   staffing: z.enum(["explicit", "derived"]).optional(),
@@ -183,6 +185,7 @@ export const overrides = z
     })),
     parents: z.array(person),
     teachers: z.array(person.extend({
+      unavailable: z.array(meeting).optional(),
       qualifications: z.array(text).optional(),
       subjects: z.array(text).optional(),
       assignments: z.array(z.strictObject({
@@ -260,6 +263,7 @@ type ResolvedSettings = {
   bellSchedule?: SchoolConfig["bellSchedule"];
   periodsPerDay?: number;
   scheduleConflictPolicy?: SchoolConfig["scheduleConflictPolicy"];
+  teacherWorkload?: SchoolConfig["teacherWorkload"];
   maxClassesPerTeacher?: number;
   qualificationPolicy?: SchoolConfig["qualificationPolicy"];
   staffing?: SchoolConfig["staffing"];
@@ -352,6 +356,9 @@ function inherit(
     bellSchedule: input.bellSchedule ?? parent.bellSchedule,
     periodsPerDay: input.periodsPerDay ?? parent.periodsPerDay,
     scheduleConflictPolicy: input.scheduleConflictPolicy ?? parent.scheduleConflictPolicy,
+    ...(input.teacherWorkload || parent.teacherWorkload ? {
+      teacherWorkload: { ...parent.teacherWorkload, ...input.teacherWorkload }
+    } : {}),
     maxClassesPerTeacher: input.maxClassesPerTeacher ?? parent.maxClassesPerTeacher,
     qualificationPolicy: input.qualificationPolicy ?? parent.qualificationPolicy,
     staffing: input.staffing ?? (parent.staffing === "derived" && input.counts?.teachers !== undefined
@@ -409,7 +416,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   const parsed = prepareSettings(input, false);
   if (!parsed.valid) return parsed;
   const { schools, defaults, ...config } = parsed.data;
-  if (config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
+  if (defaults?.teacherWorkload || schools?.some(s => s.teacherWorkload) || config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
   const diagnostics: GeneratorDiagnostic[] = [];
   const warnings: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
@@ -573,7 +580,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     if (visitors.length) school.overrides = {
       ...plan.overrides, students: [...plan.overrides?.students ?? [], ...visitors]
     };
-    const timetable = !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
+    const timetable = school.overrides?.teachers?.some(t => t.unavailable?.length) || !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
     if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts || c.cohortSeats) || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
@@ -627,6 +634,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     return school;
   });
   if (!diagnostics.length && config.sharedTeachers?.length) checkSharing(config, effectiveSchools, schedules!, diagnostics);
+  if (!diagnostics.length && schedules) checkWorkloads(config, effectiveSchools, schedules, diagnostics, warnings);
   function checkTemplates(
     school: ResolvedSettings,
     path: string,

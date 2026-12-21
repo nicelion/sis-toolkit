@@ -305,6 +305,24 @@ Set `staffing: "derived"` in district defaults or on a school to calculate `coun
 - Other courses share teachers within the same instructional category and first subject. For example, four classrooms taking four core courses and two `related-arts` courses with subjects Art and PE need four classroom teachers and two specialists. Use distinct subjects if SCED groups several courses together.
 - Each school reserves explicit teaching assignments first. A teacher can cover several groups by explicit assignment. Additional teachers cover sections beyond `maxClassesPerTeacher`. Fixed assignments above that limit cause a diagnostic unless you select `overload`.
 
+For rotating classes, set `teacherWorkload` on the school or in district defaults. For example, a specialist teaching four Art sections each weekday can use the following limits with five instructional bells per day.
+
+```json
+{
+  "maxClassesPerTeacher": 20,
+  "teacherWorkload": {
+    "maxPeriodsPerDay": 4,
+    "maxPeriodsPerCycle": 20,
+    "minPlanningPeriodsPerDay": 1,
+    "maxPreparations": 1
+  }
+}
+```
+
+Use five Art offerings with four sections each and set each offering’s `meeting.weekdays` to one of `[1]` through `[5]`. Preparations count distinct catalog IDs or local course titles. A cycle follows the school’s rotation or a Monday-based week when no rotation is defined. The planner checks the assigned teachers on actual meeting dates. If a limit fails, change the responsibilities, staffing or meeting patterns. Set `overrides.teachers[].unavailable` to an array of meeting patterns such as `[{"weekdays":[1],"period":1}]` to exclude those bells from teaching and planning. Breaks never count as planning periods.
+
+Shared teachers work at one school each day by default. Set `sameDayTravelMinutes` on a `sharedTeachers` entry to allow same-day sharing with that minimum gap. Each participating school’s limits apply to the combined workload. The planner reports `unchecked_travel` or `unchecked_workload` warnings when it lacks timing detail. Include those codes in `strictWarnings` to require verification.
+
 ### 2. Choose a capacity policy for explicit staffing
 
 Set `teacherCapacityPolicy` alongside `maxClassesPerTeacher`. Each setting inherits independently. For example, a school can raise its limit and keep the district’s policy.

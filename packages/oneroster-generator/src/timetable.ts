@@ -1,3 +1,4 @@
+import { unavailable } from "./workload.js";
 import { groupAssignments } from "./responsibilities.js";
 import { usesRequirements } from "./requirements.js";
 import { planBells } from "./bells.js";
@@ -69,6 +70,20 @@ export function planSchedule(
   const result = school.bellSchedule || courses.some(c => c.meeting) ? planBells(school, calendar, schoolIndex) : undefined;
   if (result && !result.valid) return result;
   const bells = result?.data;
+  const calendarDays = new Map(school.instructionalDays?.map(d => [d.date, d]));
+  const restricted = new Set<number>();
+  for (const [i, teacher] of (school.overrides?.teachers ?? []).entries()) {
+    if (!teacher.unavailable?.length) continue;
+    restricted.add(teacher.index);
+    if (!bells || teacher.unavailable.some(rule =>
+      (rule.period !== undefined && !bells.labels.includes(String(rule.period))) ||
+      rule.cycleDays?.some(day => !school.bellSchedule?.cycle?.includes(day)) ||
+      rule.weekdays?.some(day => !(school.bellSchedule?.weekdays ?? [1, 2, 3, 4, 5]).includes(day)))) {
+      return { valid: false, diagnostics: [{ severity: "error", code: "invalid_calendar",
+        path: `schools[${schoolIndex}].overrides.teachers[${i}].unavailable`,
+        message: "Choose unavailable times from a defined bell schedule." }] };
+    }
+  }
   const requested = school.scheduleConflictPolicy ?? "add-periods";
   const policy = bells && requested === "add-periods" ? "error" : requested;
   const limit = bells?.labels.length ?? school.periodsPerDay ?? 8;
@@ -137,7 +152,14 @@ export function planSchedule(
       const groups = original[c]!;
       const slots = periods[c]!;
       const blocked = (s: number, period: number) => {
-        return instructors[c]![s]!.some(t => teaching.get(t)?.has(period));
+        return instructors[c]![s]!.some(t => {
+          if (teaching.get(t)?.has(period)) return true;
+          if (!restricted.has(t)) return false;
+          const team = teams[c]!.get(s);
+          return courses[c]!.meetingDates!.some(date =>
+            (!team || team.some(a => a.teacherIndex === t && (!a.beginDate || a.beginDate <= date) && (!a.endDate || date < a.endDate))) &&
+            unavailable(school, t, calendarDays.get(date)!, bells!.labels[period - 1]!));
+        });
       };
       const reserveTeacher = (s: number, period: number) => {
         for (const teacher of instructors[c]![s]!) reserve(teaching, teacher, period);
