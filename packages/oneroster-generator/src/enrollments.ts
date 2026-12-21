@@ -19,7 +19,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   const limit = maxClassSize ?? Infinity;
   const overrides = school.overrides?.students ?? [];
   const byStudent = new Map(overrides.map(o => [o.index, o]));
-  const grade = (i: number) => byStudent.get(i)?.grade ?? grades[i % grades.length]!;
+  const grade = (i: number) => school.population?.studentGrades[i] ?? byStudent.get(i)?.grade ?? grades[i % grades.length]!;
   const pools = new Map(grades.map(g => [g, courses.flatMap((c, i) =>
     c.sections && (!c.grades || c.grades.includes(g)) ? [i] : [])]));
   const eligible = (i: number) => pools.get(grade(i))!;
