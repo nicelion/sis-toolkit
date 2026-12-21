@@ -3,6 +3,7 @@
 	import Staffing from './Staffing.svelte';
 	import CourseGrouping from './CourseGrouping.svelte';
 	import type { PlanningDraft } from './district-profile';
+	import ConfigurationFiles from './ConfigurationFiles.svelte';
 	import { enhance } from '$app/forms';
 	import { tick, untrack } from 'svelte';
 	import { listScedCourses, resolveConfig, previewGeneration } from '@nicelion/oneroster-generator';
@@ -21,8 +22,15 @@
 		district,
 		index,
 		locked,
+		templates,
 		error
-	}: { district: DistrictProfile; index: number; locked: boolean; error?: string } = $props();
+	}: {
+		templates: { name: string; settings: string }[];
+		district: DistrictProfile;
+		index: number;
+		locked: boolean;
+		error?: string;
+	} = $props();
 	const school = untrack(() => district.schools[index]);
 	const base = untrack(() => schoolConfig(school, index, false));
 	const template = untrack(() => expandTemplate(school, index));
@@ -166,6 +174,19 @@
 	}
 </script>
 
+{#if !locked}<ConfigurationFiles
+		{templates}
+		{draft}
+		{district}
+		{index}
+		{plan}
+		{catalog}
+		replace={(courses: Offering[]) => {
+			plan.courses = courses;
+			detail = undefined;
+			filter = '';
+		}}
+	/>{/if}
 <form method="POST" action="?/offerings" use:enhance class="mt-6 space-y-4 text-sm">
 	<input type="hidden" name="planning" value={JSON.stringify(draft)} />
 	<input type="hidden" name="plan" value={JSON.stringify(plan)} />

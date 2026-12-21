@@ -149,6 +149,7 @@
 {#if school.setup?.mode === 'course'}
 	{#key school.id}
 		<CourseList
+			templates={data.templates}
 			district={data.district}
 			index={data.schoolIndex}
 			locked={data.hasBaseline}
