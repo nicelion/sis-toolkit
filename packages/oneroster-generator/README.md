@@ -68,6 +68,22 @@ Give each entry in `courseCatalog` a unique numeric `settingsId` and a title. Re
 
 Inspect `resolveConfig` to see grade eligibility restricted to the school's grades. The offering can override `grades`, `title`, `subjects`, `scedCode` and `instructionalCategory`. Catalog offerings and local courses with grades or a category use case-insensitive SCED title matches to fill missing codes and subjects. Algebra I supplies `02052` and Mathematics. The category stays in the plan.
 
+### Model student programs
+
+Set `studentPrograms` on a school. Each program has its own seeded participation probability per student, independent of personal traits. Use zero-based `studentIndexes` to guarantee participation. Omit the rate for explicit placements only. For example, if course 10 is grade-level Math and 11 is advanced Math, this pathway accelerates some ninth graders and specifies a separate step for tenth graders. The second program models interest in course 20.
+
+```ts
+studentPrograms: [
+  { settingsId: 1, participationRate: 0.15, studentIndexes: [0], rules: [
+    { grade: "09", require: [11], exclude: [10] },
+    { grade: "10", require: [12], exclude: [11] }
+  ] },
+  { settingsId: 2, participationRate: 0.4, rules: [{ grade: "09", prefer: [20] }] }
+]
+```
+
+Use course settings IDs throughout. A required course grants eligibility and counts toward matching choice groups. Exclude a usual requirement to replace it, for example with reading intervention. Preferences guide eligible choices within capacity. Fixed student schedules must satisfy the resulting requirements. The planner applies only the current grade’s step and reports capacity conflicts instead of skipping placements when programs are enabled.
+
 ## 1. Set up a Node project
 
 This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.

@@ -47,3 +47,4 @@ export { familyReport, type FamilyReport } from "./family-report.js";
 export { generateFileSetWithFamilyReports } from "./generate.js";
 export type { FamilyChange } from "./family-changes.js";
 export * from "./school-templates.js";
+export { generateExchange, type ExchangeProfile, type ExchangeTrace, type Exchange } from "./exchange.js";

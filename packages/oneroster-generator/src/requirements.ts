@@ -1,3 +1,4 @@
+import type { Programs } from "./programs.js";
 import { SeatFlow } from "./seat-flow.js";
 import { z } from "zod";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
@@ -15,7 +16,7 @@ export const enrollmentRequirements = z.array(z.union([
 
 type School = ResolvedDistrictConfig["schools"][number];
 export function usesRequirements(school: School) {
-  return !!school.courseLoads || !!school.enrollmentRequirements || school.courses.some(c => c.countsTowardLoad === false || c.gradeAllocations || c.gradeWeights || c.classSize);
+  return !!school.studentPrograms?.length || !!school.courseLoads || !!school.enrollmentRequirements || school.courses.some(c => c.countsTowardLoad === false || c.gradeAllocations || c.gradeWeights || c.classSize);
 }
 
 function preference(course: School["courses"][number], grades: string[], grade: string, seats: number) {
@@ -26,7 +27,7 @@ function preference(course: School["courses"][number], grades: string[], grade: 
 }
 
 export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: number) => string,
-  members: Set<number>[], shuffle: (students: number[]) => number[], relaxCapacity = false): Result<void> {
+  members: Set<number>[], shuffle: (students: number[]) => number[], programs?: Programs, relaxCapacity = false): Result<void> {
   const { courses, grades, enrollmentRequirements: rules = [] } = school;
   function fail(message: string): Result<never> {
     return { valid: false, diagnostics: [{ severity: "error", code: "invalid_requirement",
@@ -69,13 +70,30 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
   }
 
   const placements: (() => void)[] = [];
-  for (const [grade, students] of byGrade) {
+  // Students following different rules still draw from the same grade quotas.
+  const partitions = [...byGrade].flatMap(([grade, all]) => {
+    const groups = programs?.groups.get(grade);
+    const targets = courses.map((course, c) => {
+      const node = limits[c]!.node;
+      if (!groups || !course.gradeAllocations) return node;
+      const quota = flow.node();
+      flow.connect(quota, node, course.gradeAllocations[grade] ?? 0);
+      return quota;
+    });
+    const defaults = { students: all, prefer: new Set<number>(), require: new Set<number>(), exclude: new Set<number>() };
+    return (groups?.length ? groups : [defaults]).map((policy, position) => ({ grade, targets, policy, position }));
+  });
+  for (const { grade, targets, policy, position } of partitions) {
+    const { students, require, exclude } = policy;
     const pool = students.filter(i => !explicit.has(i));
     const fixed = students.filter(i => explicit.has(i));
-    const attending = [...fixed, ...visitors.filter(i => gradeOf(i) === grade)];
+    const attending = [...fixed, ...visitors.filter(i => position === 0 && gradeOf(i) === grade)];
     const reserved = courses.map((_, c) => attending.filter(i => explicit.get(i)!.some(e => e.courseIndex === c)).length);
+    if (programs) reserved.forEach((n,c) => {
+      if (n) flow.connect(root, targets[c]!, n);
+    });
     const available = new Set(courses.flatMap((c,i) =>
-      c.sections && (!c.grades || c.grades.includes(grade)) ? [i] : []));
+      c.sections && !exclude.has(c.settingsId!) && (require.has(c.settingsId!) || !c.grades || c.grades.includes(grade)) ? [i] : []));
 
     // Each grade's students are interchangeable within a disjoint choice
     // group. Route counts first, then deal consecutive seats around a shuffled
@@ -85,15 +103,18 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
       const total = (count ?? 0) * pool.length;
       if (count === undefined) flow.connect(root, node, 0, max * pool.length);
       else flow.demand(root, node, min * pool.length, total, max * pool.length);
+      const preferred = (c: number) => policy.prefer.has(courses[c]!.settingsId!);
+      const interested = choices.some(preferred);
+      if (interested) choices.sort((a,b) => Number(preferred(b)) - Number(preferred(a)));
       const seats = choices.map(c => {
         const course = courses[c]!;
         const limit = limits[c]!;
         const pinned = reserved[c]!;
-        flow.connect(root, limit.node, pinned);
-        const quota = course.gradeAllocations && (course.gradeAllocations[grade] ?? 0) - pinned;
+        if (!programs) flow.connect(root, targets[c]!, pinned);
+        const quota = !programs && course.gradeAllocations ? (course.gradeAllocations[grade] ?? 0) - pinned : undefined;
         const desired = limit.requested || (count === undefined ? pool.length : Math.ceil(total / choices.length));
-        return flow.connect(node, limit.node, quota ?? 0, Math.min(pool.length, quota ?? pool.length),
-          preference(course, grades, grade, desired) - pinned);
+        return flow.connect(node, targets[c]!, quota ?? 0, Math.min(pool.length, quota ?? pool.length),
+          interested ? (preferred(c) ? pool.length : 0) : preference(course, grades, grade, desired) - pinned);
       });
       placements.push(() => {
         const order = shuffle([...pool]);
@@ -110,7 +131,15 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
     const load = bounds?.target ?? school.coursesPerStudent;
     const remaining: number[] = [];
     let required = 0;
-    for (const rule of rules.filter(r => r.grade === grade)) {
+    const gradeRules = rules.filter(r => r.grade === grade).map(rule => ({
+      ...rule,
+      chosen: rule.courseSettingsIds.filter(id => require.has(id)).length,
+      courseSettingsIds: rule.courseSettingsIds.filter(id => !require.has(id) && !exclude.has(id))
+    }));
+    const overrides = [...require];
+    if (overrides.some(id => exclude.has(id))) return fail(`Student ${students[0]} has conflicting program requirements.`);
+    if (overrides.length) gradeRules.unshift({ grade, chosen: 0, kind: "required", courseSettingsIds: overrides });
+    for (const rule of gradeRules) {
       const choices = rule.courseSettingsIds.map(id => courses.findIndex(c => c.settingsId === id));
       for (const c of choices) {
         if (!available.delete(c)) return fail(`Choose distinct eligible courses for grade ${grade}.`);
@@ -119,7 +148,8 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
         remaining.push(...choices);
         continue;
       }
-      const count = rule.kind === "choose-several" ? rule.count : rule.kind === "required" ? choices.length : 1;
+      const count = rule.kind === "required" ? choices.length : (rule.kind === "choose-several" ? rule.count : 1) - rule.chosen;
+      if (count < 0) return fail(`Too many fixed choices for grade ${grade}.`);
       if (count > choices.length || fixed.some(i => explicit.get(i)!.filter(e => choices.includes(e.courseIndex)).length !== count)) {
         return fail(`Grade ${grade} requires ${count} distinct courses from ${rule.courseSettingsIds.join(", ")}.`);
       }
@@ -157,7 +187,7 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
     // Retry before placing students, so the section planner can quantify the
     // shortfall without relaxing eligibility, exact sizes or grade allocations.
     if (!relaxCapacity && school.maxClassSize) {
-      return assignCourses(school, schoolIndex, gradeOf, members, shuffle, true);
+      return assignCourses(school, schoolIndex, gradeOf, members, shuffle, programs, true);
     }
     if (school.courseLoads) return fail("Cannot fit grade course loads. Adjust load bounds, grade allocations or section capacities.");
     return fail("Reconcile required courses, grade allocations and section capacities.");
