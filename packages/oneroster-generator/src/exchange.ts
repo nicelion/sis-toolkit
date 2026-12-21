@@ -5,7 +5,7 @@ import { z } from "zod";
 import { invalidConfig, type Result } from "./config.js";
 import { validateSnapshot, type Snapshot } from "./snapshot.js";
 
-const profileSchema = z.strictObject({
+export const profileSchema = z.strictObject({
   periods: z.union([z.literal(false), z.record(z.string(), z.string().min(1))]).optional(),
   roles: z.record(z.string(), z.string().min(1)).optional(),
   enrollmentRoles: z.record(z.string(), z.string().min(1)).optional(),

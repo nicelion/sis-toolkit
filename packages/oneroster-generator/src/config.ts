@@ -225,7 +225,7 @@ const school = identity.extend({
   ...settings.shape,
   idFormats: idFormats.optional(),
 });
-const district = z.strictObject({
+export const district = z.strictObject({
   /** Explicit scheduling uses a fixed day unless a conflict policy is selected. */
   scheduling: z.strictObject({
     level: z.enum(["roster-only", "periods", "master"]),

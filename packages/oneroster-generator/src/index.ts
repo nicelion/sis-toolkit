@@ -53,3 +53,4 @@ export { materializePlan } from "./snapshot.js";
 export type { SchoolSchedule } from "./timetable.js";
 export type { EnrollmentPlan } from "./enrollments.js";
 export type { TeachingPlan } from "./teaching.js";
+export { createGenerationRecipe, replayGenerationRecipe, type GenerationRecipe } from "./recipe.js";
