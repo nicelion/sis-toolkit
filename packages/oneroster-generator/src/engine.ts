@@ -83,9 +83,9 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
 
   // Keep names independent of school naming and the number of family contacts.
   const streams = { studentNames: 10, staffNames: 11, parentNames: 12, grouping: 13, surnames: 14, composition: 20, overlap: 21, staff: 22 };
-  function nameStream(stream: number) {
+  function nameStream(stream: number, ...scope: number[]) {
     const source = new Faker({ locale: [en] });
-    source.seed([seed, stream]);
+    source.seed([seed, stream, ...scope]);
     return source;
   }
   const studentNames = nameStream(streams.studentNames);
@@ -178,13 +178,17 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     const roleId = (userId: string) => allocate("role", `${prefixes.role}-${userId}`, schoolIndex);
 
     const { overrides, grades, counts, courses: plannedCourses } = plan.schools[schoolIndex]!;
+    const scope = plan.nameScope === "school" ? plan.schools[schoolIndex]!.settingsId ?? schoolIndex : undefined;
+    const studentsSource = scope === undefined ? studentNames : nameStream(streams.studentNames, scope);
+    const staffSource = scope === undefined ? staffNames : nameStream(streams.staffNames, scope);
+    const parentsSource = scope === undefined ? parentNames : nameStream(streams.parentNames, scope);
     const indexed = (items?: Override[]) => new Map(items?.map(item => [item.index, item]));
     const students = indexed(overrides?.students);
     const parents = indexed(overrides?.parents);
     const teachers = indexed(overrides?.teachers);
     const admins = indexed(overrides?.admins);
     function add(id: string, role: RoleRow["role"], override?: Override, agentSourcedIds: string[] = [], grade = "", row = nextRow++) {
-      const names = role === "student" ? studentNames : role === "parent" ? parentNames : staffNames;
+      const names = role === "student" ? studentsSource : role === "parent" ? parentsSource : staffSource;
       if (role !== "student" || override?.familyName) reservedNames.add(id);
       const user = createUser(names, {
         pendingAddresses: role === "student" && plan.families?.mode === "realistic" ? pendingAddresses : undefined,

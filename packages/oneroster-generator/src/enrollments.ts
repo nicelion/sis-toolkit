@@ -57,7 +57,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
 
   const load = (c: number) => members[c]!.size + fixed[c]!;
   const random = generateMersenne32Randomizer();
-  random.seed([seed, schoolIndex, 1]);
+  random.seed([seed, school.settingsId ?? schoolIndex, 1]);
   const next = () => random.next();
 
   function optionsFor(student: number, visited: Set<number>) {
@@ -114,7 +114,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
       return;
     }
     // A full section skips only the excess requests. Prefer explicit schedules.
-    random.seed([seed, schoolIndex, 3, c]);
+    random.seed([seed, school.settingsId ?? schoolIndex, 3, courses[c]!.settingsId ?? c]);
     const candidates = shuffle([...members[c]!], next);
     candidates.sort((a, b) => Number(!!byStudent.get(b)?.enrollments) - Number(!!byStudent.get(a)?.enrollments));
     members[c] = new Set(candidates.slice(0, course.sections * limit - fixed[c]!));
@@ -154,7 +154,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
     while (groups.length < course.sections) groups.push([]);
     if (!members[c]!.size) continue;
     // Fill the least occupied sections in rounds, respecting pinned seats.
-    random.seed([seed, schoolIndex, 2, c]);
+    random.seed([seed, school.settingsId ?? schoolIndex, 2, course.settingsId ?? c]);
     const students = shuffle([...members[c]!], next);
     const ordered = [...groups].sort((a, b) => a.length - b.length);
     let cursor = 0;

@@ -6,6 +6,8 @@ import type { SchoolConfig } from "./config.js";
 
 /** A planned course at a school after inheritance and section allocation. */
 export interface ResolvedCourse {
+  /** Persistent identity within the school. */
+  settingsId?: number;
   /** Supplied title or deterministic fallback. */
   title: string;
   /** Subject names copied to the course and all its classes. */
@@ -105,6 +107,7 @@ export function planCourses(counts: { classes: number; courses: number }, course
     const eligible = selected && grades?.filter(g => selected.eligible.includes(gradeKey(g)));
     const title = selected?.title ?? supplied ?? "Course " + (index + 1);
     return {
+      ...(course?.settingsId !== undefined && { settingsId: course.settingsId }),
       title,
       ...(selected && { scedCode: selected.code }),
       ...(eligible && { grades: !eligible.length && course?.scedCode && course.allowGradeMismatch ? grades : eligible }),

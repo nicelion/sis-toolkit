@@ -10,6 +10,7 @@
  
 */
 
+import { orderSettings } from "./settings-identity.js";
 import { reserveFamilies } from "./explicit.js";
 import { familySettings, resolveFamilies, type FamilySettings } from "./families.js";
 import { planTeaching } from "./teaching.js";
@@ -72,6 +73,7 @@ const identity = z.strictObject({
 });
 const terms = z.array(text).min(1).optional();
 const course = z.strictObject({
+  settingsId: count.optional(),
   allowGradeMismatch: z.boolean().optional(),
   scedCode: z.string().regex(/^\d{5}$/).optional(),
   terms,
@@ -114,6 +116,7 @@ const overrides = z
     students: z.array(studentOverride.extend({
       enrollments: z.array(z.strictObject({
         courseIndex: count,
+        courseSettingsId: count.optional(),
         sectionIndex: count.optional(),
       })).optional(),
     })),
@@ -122,6 +125,7 @@ const overrides = z
       subjects: z.array(text).optional(),
       assignments: z.array(z.strictObject({
         courseIndex: count,
+        courseSettingsId: count.optional(),
         sectionIndex: count.optional(),
       })).optional(),
     })),
@@ -129,6 +133,7 @@ const overrides = z
   })
   .partial();
 const school = identity.extend({
+  settingsId: count.optional(),
   overrides: overrides.optional(),
   ...settings.shape,
   idFormats: idFormats.optional(),
@@ -136,6 +141,7 @@ const school = identity.extend({
 const district = z.strictObject({
   families: familySettings.optional(),
   seed: count.optional(),
+  nameScope: z.enum(["school", "district"]).optional(),
   calendar: calendar.optional(),
   idFormats: idFormats.optional(),
   idPrefixes: z
@@ -157,7 +163,7 @@ export const generationSettings = district.pick({
 }).extend({
   families: familySettings.omit({ explicit: true }).partial().optional(),
   district: identity.pick({ abbreviation: true }).optional(),
-  schools: z.record(text, school.omit({ name: true, sourcedId: true, overrides: true })).optional()
+  schools: z.record(text, school.omit({ settingsId: true, name: true, sourcedId: true, overrides: true })).optional()
 });
 
 /** Future generation conventions, with school overrides keyed by saved sourced ID. */
@@ -167,7 +173,7 @@ export type GenerationSettings = Pick<DistrictConfig, "seed" | "calendar" | "idF
   /** District abbreviation for generated usernames, addresses, and IDs. */
   district?: Pick<NonNullable<DistrictConfig["district"]>, "abbreviation">;
   /** Overrides indexed by exact school sourced ID. */
-  schools?: Record<string, Omit<SchoolConfig, "name" | "sourcedId" | "overrides">>;
+  schools?: Record<string, Omit<SchoolConfig, "settingsId" | "name" | "sourcedId" | "overrides">>;
 };
 
 /** Seed, district identity, defaults, and either a school list or count. */
@@ -302,22 +308,9 @@ export function resolveConfig(
 
 // Keep transient section membership out of the public preview and persisted settings.
 export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): Result<ResolvedDistrictConfig> {
-  const parsed = district.safeParse(input);
-  if (!parsed.success) return invalidConfig(parsed.error);
-  const { schoolCount, schools, defaults, ...config } = parsed.data;
-  if (schoolCount !== undefined && schools !== undefined) {
-    return {
-      valid: false,
-      diagnostics: [
-        {
-          severity: "error",
-          code: "conflicting_input",
-          path: "schoolCount",
-          message: "Choose either schools or schoolCount.",
-        },
-      ],
-    };
-  }
+  const parsed = prepareSettings(input, false);
+  if (!parsed.valid) return parsed;
+  const { schools, defaults, ...config } = parsed.data;
   const diagnostics: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
   checkCalendar(year, diagnostics);
@@ -396,8 +389,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     defaults,
   );
   if (families.mode === "none") resolved.counts.parentsPerStudent = 0;
-  const plans: SchoolConfig[] =
-    schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
+  const plans = schools!;
   reserveFamilies(families, plans, resolved, diagnostics);
   const seed = config.seed ?? 42;
   const effectiveSchools = plans.map((plan, index) => {
@@ -431,7 +423,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
           "Add at least one course to generate classes or set the class target to zero.",
       });
     }
-    const courses = planCourses(counts, effective.courses, terms, seed, index, effective.grades);
+    const courses = planCourses(counts, effective.courses, terms, seed, plan.settingsId ?? index, effective.grades);
     courses.forEach((course, i) => {
       const input = effective.courses?.[i];
       if (!input?.scedCode) return;
@@ -568,4 +560,33 @@ export function invalidConfig(error: z.ZodError): Result<never> {
     }
   }
   return { valid: false, diagnostics };
+}
+
+/** Give a copy of a legacy district persistent settings identities before editing it. */
+export function identifySettings(input: DistrictConfig): Result<DistrictConfig> {
+  return prepareSettings(input, true);
+}
+
+function prepareSettings(input: unknown, migrate: boolean): Result<DistrictConfig> {
+  const parsed = district.safeParse(input);
+  if (!parsed.success) return invalidConfig(parsed.error);
+  const { schoolCount, schools, ...rest } = parsed.data;
+  if (schoolCount !== undefined && schools !== undefined) {
+    return {
+      valid: false,
+      diagnostics: [
+        {
+          severity: "error",
+          code: "conflicting_input",
+          path: "schoolCount",
+          message: "Choose either schools or schoolCount.",
+        },
+      ],
+    };
+  }
+  const plans: SchoolConfig[] = schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
+  const data = { ...rest, schools: plans };
+  const diagnostics: GeneratorDiagnostic[] = [];
+  orderSettings(data, migrate, diagnostics);
+  return diagnostics.length ? { valid: false, diagnostics } : { valid: true, diagnostics, data };
 }

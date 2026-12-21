@@ -7,7 +7,7 @@ import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicel
 import { z } from "zod";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
-import { resolveConfig, type DistrictConfig, type ResolvedDistrictConfig, type Result } from "./config.js";
+import { identifySettings, resolveConfig, type DistrictConfig, type ResolvedDistrictConfig, type Result } from "./config.js";
 import { generateRoster } from "./generate.js";
 import { identitySpaces, type IdReservations } from "./identity.js";
 
@@ -116,7 +116,9 @@ export function generateBaseline(input: DistrictConfig = {}): Result<Snapshot> {
   const generated = generateRoster(input);
   if (!generated.valid) return generated;
   const { roster, families } = generated.data;
-  const { schoolCount, schools, ...options } = input;
+  const identified = identifySettings(input);
+  if (!identified.valid) return identified;
+  const { schools, ...options } = identified.data;
   const orgs = roster.files["orgs.csv"]!.rows;
   const config = {
     ...options,

@@ -78,7 +78,7 @@ export function reserveFamilies(settings: FamilySettings, schools: SchoolConfig[
         fail(field + ".relationship", "Map the relationship in relationshipRoles or supply an explicit role.", "invalid_relationship");
       }
     });
-    family.students.forEach(({ schoolIndex, ...student }, j) => {
+    family.students.forEach(({ schoolIndex, schoolSettingsId: _identity, ...student }, j) => {
       const field = path + `.students[${j}]`;
       if (users.has(student.sourcedId)) fail(field + ".sourcedId", "Choose a unique student ID.");
       users.add(student.sourcedId);

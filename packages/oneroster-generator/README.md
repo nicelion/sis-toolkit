@@ -12,6 +12,14 @@ Check `valid` before reading `data` at each step. Inspect `diagnostics` for erro
 
 To see how a roster changes over time, [export the same simulation in bulk and delta modes](#replay-a-transfer-and-arrival).
 
+### Keep assignments stable while editing
+
+Call `identifySettings(config)` once **before** editing a legacy district. Save the successful result’s `data`. New baselines also save these identities in `snapshot.config`. Each school and each listed course has a numeric `settingsId`, unique in its list. Keep it when renaming or moving an item. Assign a fresh ID when replacing an item. The generator processes each list in settings ID order, independently of exported `sourcedId` values.
+
+Migration binds student and teacher course indexes and explicit family school indexes to their original targets. The resulting `courseSettingsId` and `schoolSettingsId` take precedence over indexes. Update those references when changing a target. Missing targets produce diagnostics.
+
+For school-specific student, staff and fixed parent name streams, set `nameScope: "school"`. The default district stream preserves existing seeded names. Realistic families and shared surnames remain district-wide. Changing population counts can change family groupings and generated sequential IDs.
+
 ## 1. Set up a Node project
 
 This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.

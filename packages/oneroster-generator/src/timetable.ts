@@ -127,7 +127,7 @@ export function planSchedule(
       // Prefer a rotating period that keeps the original balanced section intact.
       // Among imperfect choices, keep fixed seats and minimize student moves.
       for (const [s, members] of groups.entries()) {
-        const preferred = extra[c]!.get(s) ?? (c + s) % limit + 1;
+        const preferred = extra[c]!.get(s) ?? ((courses[c]!.settingsId ?? c) + s) % limit + 1;
         let best = 0;
         let fewest = Infinity;
         for (let i = 0; i < limit; i++) {

@@ -4,7 +4,7 @@ export { restoreRevision, type SavedTransition } from "./restore.js";
 export { compareRosters } from "./changes.js";
 export type { GeneratedDataFile } from "./engine.js";
 export {
-  resolveConfig, type DistrictConfig, type SchoolConfig, type ResolvedDistrictConfig,
+  identifySettings, resolveConfig, type DistrictConfig, type SchoolConfig, type ResolvedDistrictConfig,
   type GenerationSettings, type Result, type GeneratorDiagnostic
 } from "./config.js";
 export type { SettingsChange } from "./settings.js";

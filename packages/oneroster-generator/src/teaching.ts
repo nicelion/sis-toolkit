@@ -31,7 +31,7 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
     return { valid: true, data: assignments, diagnostics: [] };
   }
   const random = generateMersenne32Randomizer();
-  random.seed([seed, schoolIndex, 4]);
+  random.seed([seed, school.settingsId ?? schoolIndex, 4]);
   const staff = Array.from({ length: counts.teachers }, (_, index) => ({
     index, rank: random.next(), load: 0, slots: 0, courses: new Set<number>(), subjects: new Set<string>()
   }));
