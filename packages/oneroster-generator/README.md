@@ -274,7 +274,13 @@ The generator staffs each school after student enrollment determines the final s
 
 Set `counts.teachers` to the starting staff size. Set `maxClassesPerTeacher` to a positive number of sections across the school year. Omit the maximum for unlimited classes. Both settings and the capacity policy can be set in district `defaults` or on an individual school.
 
-### 2. Choose a capacity policy
+Set `staffing: "derived"` in district defaults or on a school to calculate `counts.teachers` from the final sections. A school can override this default with its own teacher count or `staffing: "explicit"`. Choose only one of derived staffing and a teacher count at the same level.
+
+- Courses with `keepCohorts: true` and an omitted or `classroom-core` instructional category share a teacher per classroom across subjects.
+- Other courses share teachers within the same instructional category and first subject. For example, four classrooms taking four core courses and two `related-arts` courses with subjects Art and PE need four classroom teachers and two specialists. Use distinct subjects if SCED groups several courses together.
+- Each school reserves explicit teaching assignments first. A teacher can cover several groups by explicit assignment. Additional teachers cover sections beyond `maxClassesPerTeacher`. Fixed assignments above that limit cause a diagnostic unless you select `overload`.
+
+### 2. Choose a capacity policy for explicit staffing
 
 Set `teacherCapacityPolicy` alongside `maxClassesPerTeacher`. Each setting inherits independently. For example, a school can raise its limit and keep the district’s policy.
 
