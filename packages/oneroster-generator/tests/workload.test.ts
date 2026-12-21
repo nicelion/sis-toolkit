@@ -69,3 +69,31 @@ it("reserves unavailable bells before assigning sections and excludes them from 
   expect(resolveConfig({ schools: [{ ...school, overrides: { teachers: [{ index: 0, unavailable: [{ weekdays: [1] }] }] } }] }))
     .toMatchObject({ valid: false, diagnostics: [{ code: "schedule_conflict" }] });
 });
+
+it("combines shared support duties across campuses within each actual rotation", () => {
+  const campuses = schools.map((school, i) => ({
+    ...school, counts: { ...counts, teachers: 2 },
+    bellSchedule: { ...school.bellSchedule, cycle: ["A", "B"] },
+    courses: [{ ...school.courses[0]!, meeting: { cycleDays: [i ? "B" : "A"] } }],
+    overrides: { teachers: [{ index: 0, assignments: [{ courseIndex: 0, responsibility: "support" as const }] }] }
+  }));
+  const config = { schools: campuses, sharedTeachers: [shared] };
+  expect(resolveConfig({ ...config, defaults: { teacherWorkload: { maxPeriodsPerCycle: 2 } } }).diagnostics).toEqual([]);
+  expect(resolveConfig({ ...config, defaults: { teacherWorkload: { maxPeriodsPerCycle: 1 } } }))
+    .toMatchObject({ valid: false, diagnostics: [{ code: "teacher_workload", path: "sharedTeachers[0]" }] });
+  expect(resolveConfig({ ...config, defaults: { maxClassesPerTeacher: 1 } }))
+    .toMatchObject({ valid: false, diagnostics: [{ code: "teacher_workload" }] });
+});
+
+it("allows shared planning only in free periods reachable between campuses", () => {
+  const sharedTeachers = [{ ...shared, sameDayTravelMinutes: 20 }];
+  const defaults = { teacherWorkload: { minPlanningPeriodsPerDay: 1 } };
+  function plan(end: string) {
+    const first = schools[0]!;
+    const home = { ...first, courses: [{ title: "Art", sections: 1, meeting: { weekdays: [1], period: 1 } }],
+      bellSchedule: { bells: [...first.bellSchedule.bells, { period: 2, start: "09:00", end }] } };
+    return resolveConfig({ schools: [home, campus(20, 1, "10:00", "11:00")], sharedTeachers, defaults });
+  }
+  expect(plan("09:40").valid).toBe(true);
+  expect(plan("09:41").valid).toBe(false);
+});

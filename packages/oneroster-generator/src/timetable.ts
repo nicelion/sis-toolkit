@@ -1,3 +1,5 @@
+import { unavailable } from "./workload.js";
+import { groupAssignments } from "./responsibilities.js";
 import { usesRequirements } from "./requirements.js";
 import { planBells } from "./bells.js";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
@@ -68,6 +70,20 @@ export function planSchedule(
   const result = school.bellSchedule || courses.some(c => c.meeting) ? planBells(school, calendar, schoolIndex) : undefined;
   if (result && !result.valid) return result;
   const bells = result?.data;
+  const calendarDays = new Map(school.instructionalDays?.map(d => [d.date, d]));
+  const restricted = new Set<number>();
+  for (const [i, teacher] of (school.overrides?.teachers ?? []).entries()) {
+    if (!teacher.unavailable?.length) continue;
+    restricted.add(teacher.index);
+    if (!bells || teacher.unavailable.some(rule =>
+      (rule.period !== undefined && !bells.labels.includes(String(rule.period))) ||
+      rule.cycleDays?.some(day => !school.bellSchedule?.cycle?.includes(day)) ||
+      rule.weekdays?.some(day => !(school.bellSchedule?.weekdays ?? [1, 2, 3, 4, 5]).includes(day)))) {
+      return { valid: false, diagnostics: [{ severity: "error", code: "invalid_calendar",
+        path: `schools[${schoolIndex}].overrides.teachers[${i}].unavailable`,
+        message: "Choose unavailable times from a defined bell schedule." }] };
+    }
+  }
   const requested = school.scheduleConflictPolicy ?? "add-periods";
   const policy = bells && requested === "add-periods" ? "error" : requested;
   const limit = bells?.labels.length ?? school.periodsPerDay ?? 8;
@@ -102,9 +118,14 @@ export function planSchedule(
   // so the new section respects teacher limits, fixed assignments and generated IDs.
   const extra = courses.map(() => new Map<number, number>());
   retry: for (;;) {
-    const staffing = planTeaching(school, seed, schoolIndex, false);
+    const staffing = planTeaching(school, seed, schoolIndex, false, calendar);
     if (!staffing.valid) return staffing;
     const teachers = staffing.data;
+    const teams = groupAssignments(school);
+    const instructors = teachers.map((sections, c) => sections.map((lead, s) => {
+      const team = teams[c]!.get(s);
+      return team ? [...new Set(team.map(a => a.teacherIndex))] : lead === undefined ? [] : [lead];
+    }));
     const students: EnrollmentPlan = courses.map(() => []);
     const periods: number[][] = courses.map(() => []);
     const scheduled: number[] = [];
@@ -124,20 +145,24 @@ export function planSchedule(
       for (const other of scheduled) {
         if (!overlaps(c, other)) continue;
         for (const [s, period] of periods[other]!.entries()) {
-          const teacher = teachers[other]![s];
-          if (teacher !== undefined) reserve(teaching, teacher, period);
+          for (const teacher of instructors[other]![s]!) reserve(teaching, teacher, period);
           for (const student of students[other]![s]!) reserve(busy, student, period);
         }
       }
       const groups = original[c]!;
       const slots = periods[c]!;
       const blocked = (s: number, period: number) => {
-        const teacher = teachers[c]![s];
-        return teacher !== undefined && teaching.get(teacher)?.has(period);
+        return instructors[c]![s]!.some(t => {
+          if (teaching.get(t)?.has(period)) return true;
+          if (!restricted.has(t)) return false;
+          const team = teams[c]!.get(s);
+          return courses[c]!.meetingDates!.some(date =>
+            (!team || team.some(a => a.teacherIndex === t && (!a.beginDate || a.beginDate <= date) && (!a.endDate || date < a.endDate))) &&
+            unavailable(school, t, calendarDays.get(date)!, bells!.labels[period - 1]!));
+        });
       };
       const reserveTeacher = (s: number, period: number) => {
-        const teacher = teachers[c]![s];
-        if (teacher !== undefined) reserve(teaching, teacher, period);
+        for (const teacher of instructors[c]![s]!) reserve(teaching, teacher, period);
       };
       // Prefer a rotating period that keeps the original balanced section intact.
       // Among imperfect choices, keep fixed seats and minimize student moves.
@@ -173,8 +198,7 @@ export function planSchedule(
       } else {
         // Compare alternatives against earlier courses only.
         for (const [s, period] of slots.entries()) {
-          const teacher = teachers[c]![s];
-          if (teacher !== undefined) teaching.get(teacher)!.delete(period);
+          for (const teacher of instructors[c]![s]!) teaching.get(teacher)!.delete(period);
         }
         const size = courses[c]!.classSize;
         const seats = size && !("target" in size) ? Math.min(capacity, "exact" in size ? size.exact : size.max) : capacity;
@@ -191,11 +215,12 @@ export function planSchedule(
           const reserved = new Set<string>();
           const available = candidate.every((period, s) => {
             if (!allowed(period)) return false;
-            const teacher = teachers[c]![s];
-            if (teacher === undefined) return true;
-            const key = teacher + "/" + period;
-            if (reserved.has(key) || blocked(s, period)) return false;
-            reserved.add(key);
+            if (blocked(s, period)) return false;
+            for (const teacher of instructors[c]![s]!) {
+              const key = teacher + "/" + period;
+              if (reserved.has(key)) return false;
+              reserved.add(key);
+            }
             return true;
           });
           if (!available) continue;
@@ -243,6 +268,6 @@ export function planSchedule(
     if (bells) courses.forEach((course, i) => {
       course.sectionPeriods = periods[i]!.map(slot => bells.labels[slot - 1]!);
     });
-    return { valid: true, data: { students, teachers, periods }, diagnostics: [] };
+    return { valid: true, data: { students, teachers, periods }, diagnostics: staffing.diagnostics };
   }
 }
