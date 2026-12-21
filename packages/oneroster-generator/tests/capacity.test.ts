@@ -1,6 +1,6 @@
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
-import { generateBaseline, resolveConfig, type SchoolConfig } from "../src/index.js";
+import { previewGeneration, generateBaseline, resolveConfig, type SchoolConfig } from "../src/index.js";
 
 const school: SchoolConfig = {
   name: "Central", grades: ["09"], counts: { students: 125 },
@@ -11,7 +11,7 @@ const school: SchoolConfig = {
 
 it("explains Biology's five missing seats before committing a baseline", () => {
   const input = { schools: [school] };
-  for (const result of [resolveConfig(input), generateBaseline(input)]) {
+  for (const result of [previewGeneration(input), resolveConfig(input), generateBaseline(input)]) {
     expect(result).toMatchObject({ valid: false, diagnostics: [{
       severity: "error", code: "class_capacity", path: "schools[0].courses[0].sections",
       expected: 125, actual: 120, missingSeats: 5, courseSettingsId: 7,
@@ -56,7 +56,7 @@ it("blocks only warnings selected by diagnostic code", () => {
   const schools = [{ ...school, classSizePolicy: "skip" as const }];
   expect(resolveConfig({ schools, strictWarnings: ["another_warning"] }).valid).toBe(true);
   const input = { schools, strictWarnings: ["class_capacity"] };
-  for (const result of [resolveConfig(input), generateBaseline(input)]) {
+  for (const result of [previewGeneration(input), resolveConfig(input), generateBaseline(input)]) {
     expect(result).toMatchObject({ valid: false, diagnostics: [{
       severity: "error", code: "class_capacity", missingSeats: 5
     }] });

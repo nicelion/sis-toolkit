@@ -1,21 +1,9 @@
-import { createOneRoster } from "@nicelion/oneroster";
+import { reviewDistrict } from "./review-district.js";
 import { expect, it } from "vitest";
-import { generateBaseline, openDistrict, resolveConfig, type Result, type SchoolConfig } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { resolveConfig, type SchoolConfig } from "../src/index.js";
 
 function read(school: SchoolConfig) {
-  const config = { seed: 96, schools: [school] };
-  unwrap(resolveConfig(config));
-  const baseline = unwrap(generateBaseline(config));
-  expect(unwrap(openDistrict(JSON.parse(JSON.stringify(baseline)))).current).toEqual(baseline);
-  const binding = createOneRoster({ version: "1.2" });
-  const parsed = unwrap(binding.parse(unwrap(binding.write(baseline.roster, "zip"))));
-  expect(binding.validate(parsed).valid).toBe(true);
-  const { files } = parsed;
+  const { files } = reviewDistrict({ seed: 96, schools: [school] });
   const users = files["users.csv"]!.rows;
   return (title: string) => {
     const course = files["courses.csv"]!.rows.find(c => c.title === title)!;

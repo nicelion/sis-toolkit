@@ -1,19 +1,9 @@
-import { createOneRoster } from "@nicelion/oneroster";
+import { reviewDistrict } from "./review-district.js";
 import { expect, it } from "vitest";
-import { generateBaseline, openDistrict, resolveConfig, type SchoolConfig, type Result } from "../src/index.js";
-
-function unwrap<T>(result: Result<T>) {
-  if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
-  return result.data;
-}
+import { generateBaseline, resolveConfig, type SchoolConfig } from "../src/index.js";
 
 function read(school: SchoolConfig) {
-  const baseline = unwrap(generateBaseline({ seed: 42, schools: [school] }));
-  expect(unwrap(openDistrict(JSON.parse(JSON.stringify(baseline)))).current).toEqual(baseline);
-  const binding = createOneRoster({ version: "1.2" });
-  const parsed = unwrap(binding.parse(unwrap(binding.write(baseline.roster, "zip"))));
-  expect(binding.validate(parsed).valid).toBe(true);
-  const files = parsed.files;
+  const { files } = reviewDistrict({ seed: 42, schools: [school] });
   const students = files["users.csv"]!.rows.filter(u => u.grades?.length);
   const classes = files["classes.csv"]!.rows;
   const placements = files["enrollments.csv"]!.rows.filter(e => e.role === "student");
@@ -25,20 +15,22 @@ function read(school: SchoolConfig) {
 }
 
 it("places each ninth grader in English I and a single math course, reserving 20 seats for older students", () => {
+  const older = ["10", "11", "12"];
   const readGrade = read({
-    grades: ["09", "10"],
-    populationSources: [{ grade: "09", courseSettingsIds: [1, 2] }, { grade: "10", courseSettingsIds: [4] }],
+    grades: ["09", ...older],
+    populationSources: [{ grade: "09", courseSettingsIds: [1, 2] }, ...older.map(grade => ({ grade, courseSettingsIds: [4] }))],
     courses: [
       { settingsId: 1, title: "Algebra", grades: ["09"], sections: 6, classSize: { exact: 25 } },
       { settingsId: 2, title: "Geometry", grades: ["09"], sections: 2, classSize: { exact: 25 } },
-      { settingsId: 3, title: "English I", grades: ["09","10"], sections: 10,
-        classSize: { exact: 22 }, gradeAllocations: { "09": 200, "10": 20 } },
-      { settingsId: 4, title: "History", grades: ["10"], sections: 2, classSize: { exact: 25 } }
+      { settingsId: 3, title: "English I", grades: ["09", ...older], sections: 10,
+        classSize: { exact: 22 }, gradeAllocations: { "09": 200, "10": 10, "11": 6, "12": 4 } },
+      { settingsId: 4, title: "History", grades: older, sections: 3, classSize: { exact: 25 },
+        gradeAllocations: { "10": 25, "11": 25, "12": 25 } }
     ],
     enrollmentRequirements: [
       { grade: "09", kind: "choose-one", courseSettingsIds: [1, 2] },
       { grade: "09", kind: "required", courseSettingsIds: [3] },
-      { grade: "10", kind: "optional", courseSettingsIds: [3] }
+      ...older.map(grade => ({ grade, kind: "optional" as const, courseSettingsIds: [3] }))
     ]
   });
   const ninth = readGrade("09");
@@ -46,7 +38,8 @@ it("places each ninth grader in English I and a single math course, reserving 20
   expect(ninth.every(row => row.length === 2 && row.includes("English I"))).toBe(true);
   expect(ninth.filter(row => row.includes("Algebra"))).toHaveLength(150);
   expect(ninth.filter(row => row.includes("Geometry"))).toHaveLength(50);
-  expect(readGrade("10").filter(row => row.includes("English I"))).toHaveLength(20);
+  expect(older.map(grade => readGrade(grade).filter(row => row.includes("History")).length)).toEqual([25,25,25]);
+  expect(older.map(grade => readGrade(grade).filter(row => row.includes("English I")).length)).toEqual([10,6,4]);
 });
 
 it("keeps math grade-specific and assigns two distinct electives to every seventh grader", () => {

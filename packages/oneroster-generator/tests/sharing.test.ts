@@ -1,3 +1,4 @@
+import { reviewDistrict } from "./review-district.js";
 import sarah from "../examples/sarah.json" with { type: "json" };
 import type { DistrictConfig } from "../src/index.js";
 import { createOneRoster } from "@nicelion/oneroster";
@@ -85,4 +86,31 @@ it("preserves an existing teacher's parent and guardian responsibilities at both
   })).roster;
   expect(files["roles.csv"]!.rows.filter(r => r.userSourcedId === "sarah").map(r => r.role).sort())
     .toEqual(["guardian", "parent", "parent", "teacher", "teacher"]);
+});
+
+it("reserves the visiting student's seat with one specialist teaching on separate days", () => {
+  const { files } = reviewDistrict({
+    scheduling: { level: "master" },
+    schools: schools.map((school, index) => ({
+      ...school,
+      bellSchedule: { bells: [{ period: 1 }, { period: 2 }] },
+      courses: school.courses.map((course, period) => ({
+        ...course,
+        meeting: { period: period + 1, weekdays: [index + 1] },
+        classSize: { exact: !index && period ? 3 : 2 }
+      }))
+    })),
+    sharedTeachers: [shared],
+    visitingStudents: [{ schoolSettingsId: 20, index: 1, hostSchoolSettingsId: 10,
+      enrollments: [{ courseSettingsId: 2, sectionIndex: 0 }] }]
+  }, { students: 4, teachers: 3, studentEnrollments: 9 });
+  const staff = files["roles.csv"]!.rows.filter(r => r.role === "teacher");
+  expect(staff).toHaveLength(4);
+  const music = files["classes.csv"]!.rows.filter(c => c.title.startsWith("Music"));
+  const members = files["enrollments.csv"]!.rows.filter(e => music.some(c => c.sourcedId === e.classSourcedId));
+  const teachers = members.filter(e => e.role === "teacher");
+  expect(teachers).toHaveLength(2);
+  expect(new Set(teachers.map(e => e.userSourcedId)).size).toBe(1);
+  expect(staff.filter(r => r.userSourcedId === teachers[0]!.userSourcedId)).toHaveLength(2);
+  expect(members.filter(e => e.userSourcedId === "student-4")).toHaveLength(2);
 });

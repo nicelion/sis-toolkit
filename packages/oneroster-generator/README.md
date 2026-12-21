@@ -1,6 +1,7 @@
 # @nicelion/oneroster-generator
 
 Use `@nicelion/oneroster-generator` to create synthetic OneRoster 1.2 records for integration tests. This walkthrough builds **cedar.zip** for two schools, then reads it back to check the users and enrollments.
+See the [reference schools and measured capacity](BENCHMARKS.md) for a reproducible plan, CLI replay and scale fixtures.
 
 ## How it works
 

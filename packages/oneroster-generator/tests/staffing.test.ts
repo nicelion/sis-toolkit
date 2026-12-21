@@ -1,6 +1,6 @@
-import { createOneRoster } from "@nicelion/oneroster";
+import { reviewDistrict } from "./review-district.js";
 import { expect, it } from "vitest";
-import { generateBaseline, openDistrict, resolveConfig, type Result } from "../src/index.js";
+import { generateBaseline, resolveConfig, type Result } from "../src/index.js";
 
 function unwrap<T>(result: Result<T>) {
   if (!result.valid) throw Error(JSON.stringify(result.diagnostics));
@@ -20,13 +20,9 @@ const elementary = {
 it("keeps four classroom teachers with their cohorts and rotates two specialists in the bulk ZIP", () => {
   const config = { seed: 100, schools: [elementary] };
   expect(unwrap(resolveConfig(config)).schools[0]!.counts).toMatchObject({ students: 100, teachers: 6, classes: 24 });
-  const baseline = unwrap(generateBaseline(config));
-  expect(unwrap(openDistrict(JSON.parse(JSON.stringify(baseline)))).current).toEqual(baseline);
-  const binding = createOneRoster({ version: "1.2" });
-  const parsed = unwrap(binding.parse(unwrap(binding.write(baseline.roster, "zip"))));
-  expect(binding.validate(parsed).valid).toBe(true);
-  const classes = parsed.files["classes.csv"]!.rows;
-  const seats = parsed.files["enrollments.csv"]!.rows;
+  const { files } = reviewDistrict(config, { students: 100, teachers: 6, sections: 24, studentEnrollments: 600 });
+  const classes = files["classes.csv"]!.rows;
+  const seats = files["enrollments.csv"]!.rows;
   const students = seats.filter(e => e.role === "student");
   const staff = seats.filter(e => e.role === "teacher");
   expect(classes).toHaveLength(24);
@@ -34,7 +30,7 @@ it("keeps four classroom teachers with their cohorts and rotates two specialists
   expect(new Set(students.map(e => e.userSourcedId)).size).toBe(100);
   expect(staff).toHaveLength(24);
   expect(new Set(staff.map(e => e.userSourcedId)).size).toBe(6);
-  const byCourse = parsed.files["courses.csv"]!.rows.map(course => classes
+  const byCourse = files["courses.csv"]!.rows.map(course => classes
     .filter(c => c.courseSourcedId === course.sourcedId)
     .map(c => staff.find(e => e.classSourcedId === c.sourcedId)!.userSourcedId));
   expect(new Set(byCourse[0]).size).toBe(4);

@@ -1,3 +1,5 @@
+import { reviewDistrict } from "./review-district.js";
+import cedar from "../examples/two-schools.json" with { type: "json" };
 import { expect, it } from "vitest";
 import { generateBaseline, rerollPlan, materializePlan, openDistrict, previewGeneration, type DistrictConfig, type Result } from "../src/index.js";
 
@@ -114,4 +116,8 @@ it("rejects a contradictory schedule even when excess requests could otherwise b
   expect(previewGeneration({ schools: [{ ...school, overrides: {
     students: [{ index: 0, enrollments: [{ courseIndex: 0, sectionIndex: 1 }] }]
   } }] })).toMatchObject({ valid: false, diagnostics: [{ code: "invalid_lock" }] });
+});
+
+it("keeps the existing Cedar student-driven district through planning and bulk exchange", () => {
+  reviewDistrict(cedar, { students: 3, teachers: 2, sections: 4 });
 });
