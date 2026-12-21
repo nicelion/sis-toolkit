@@ -583,12 +583,15 @@ export function invalidConfig(error: z.ZodError): Result<never> {
   return { valid: false, diagnostics };
 }
 
+/** A district with persistent settings identities or diagnostics for invalid input. */
+export type SettingsIdentityResult = Result<DistrictConfig>;
+
 /** Give a copy of a legacy district persistent settings identities before editing it. */
-export function identifySettings(input: DistrictConfig): Result<DistrictConfig> {
+export function identifySettings(input: DistrictConfig): SettingsIdentityResult {
   return prepareSettings(input, true);
 }
 
-function prepareSettings(input: unknown, migrate: boolean): Result<DistrictConfig> {
+function prepareSettings(input: unknown, migrate: boolean): SettingsIdentityResult {
   const parsed = district.safeParse(input);
   if (!parsed.success) return invalidConfig(parsed.error);
   const { schoolCount, schools, ...rest } = parsed.data;
