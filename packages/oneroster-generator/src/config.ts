@@ -109,6 +109,7 @@ const settings = z.strictObject({
   periodsPerDay: z.int().positive().optional(),
   scheduleConflictPolicy: z.enum(["add-periods", "add-sections", "skip", "allow-conflicts", "error"]).optional(),
   maxClassesPerTeacher: z.int().positive().optional(),
+  staffing: z.enum(["explicit", "derived"]).optional(),
   teacherCapacityPolicy: z.enum(["overload", "add-teachers", "skip", "error"]).optional(),
   classSizePolicy: z.enum(["overfill", "add-sections", "skip", "error"]).optional(),
   maxClassSize: z.int().positive().optional(),
@@ -213,6 +214,7 @@ type ResolvedSettings = {
   periodsPerDay?: number;
   scheduleConflictPolicy?: SchoolConfig["scheduleConflictPolicy"];
   maxClassesPerTeacher?: number;
+  staffing?: SchoolConfig["staffing"];
   teacherCapacityPolicy?: SchoolConfig["teacherCapacityPolicy"];
   classSizePolicy?: SchoolConfig["classSizePolicy"];
   maxClassSize?: number;
@@ -301,6 +303,8 @@ function inherit(
     periodsPerDay: input.periodsPerDay ?? parent.periodsPerDay,
     scheduleConflictPolicy: input.scheduleConflictPolicy ?? parent.scheduleConflictPolicy,
     maxClassesPerTeacher: input.maxClassesPerTeacher ?? parent.maxClassesPerTeacher,
+    staffing: input.staffing ?? (parent.staffing === "derived" && input.counts?.teachers !== undefined
+      ? "explicit" : parent.staffing),
     teacherCapacityPolicy: input.teacherCapacityPolicy ?? parent.teacherCapacityPolicy,
     classSizePolicy: input.classSizePolicy ?? parent.classSizePolicy,
     maxClassSize: input.maxClassSize ?? parent.maxClassSize,
@@ -372,6 +376,10 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   }
   const catalog = new Map(config.courseCatalog?.map(entry => [entry.settingsId, entry]));
   function checkCourses(plan: z.infer<typeof settings>, path: string) {
+    if (plan.staffing === "derived" && plan.counts?.teachers !== undefined) {
+      diagnostics.push({ severity: "error", code: "conflicting_input", path: path + ".counts.teachers",
+        message: "Choose either a fixed teacher count or derived staffing." });
+    }
     // Expand on the parsed copy, retaining separate offering and catalog identities.
     plan.courses = plan.courses?.map(offering => {
       if (offering.catalogId === undefined) return offering;
@@ -459,6 +467,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       "teachers",
       "admins",
     ] as const) {
+      if (group === "teachers" && effective.staffing === "derived") continue;
       const count =
         group === "parents"
           ? (families.mode === "fixed" ? counts.students * counts.parentsPerStudent : 0)
@@ -545,6 +554,10 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     } else if (!diagnostics.length) {
       const result = planTeaching(school, seed, index, true);
       if (!result.valid) diagnostics.push(...result.diagnostics);
+    }
+    if (!diagnostics.length && school.staffing === "derived") {
+      checkOverrides(plan.overrides?.teachers, counts.teachers, effective.grades,
+        `schools[${index}].overrides.teachers`, diagnostics);
     }
     return school;
   });
