@@ -76,6 +76,14 @@ Exact seats by cohort ID for each section, in section order.
 
 ***
 
+### countsTowardLoad?
+
+> `optional` **countsTowardLoad?**: `boolean`
+
+Count this offering toward the academic load unless false.
+
+***
+
 ### gradeAllocations?
 
 > `optional` **gradeAllocations?**: `Record`\<`string`, `number`\>
@@ -97,6 +105,14 @@ Eligible school grades. Omission allows all school grades.
 > `optional` **gradeWeights?**: `Record`\<`string`, `number`\>
 
 Relative grade preferences among eligible students. Omitted weights default to one.
+
+***
+
+### includeInExport?
+
+> `optional` **includeInExport?**: `boolean`
+
+Include the offering in generated file sets unless false.
 
 ***
 
@@ -150,11 +166,27 @@ Instructional dates when bells are configured.
 
 ***
 
+### requiresTeacher?
+
+> `optional` **requiresTeacher?**: `boolean`
+
+Include sections in staffing demand unless false.
+
+***
+
 ### scedCode?
 
 > `optional` **scedCode?**: `string`
 
 Five-digit SCED course code when a catalog course was selected.
+
+***
+
+### scheduled?
+
+> `optional` **scheduled?**: `boolean`
+
+Reserve time for each section unless false.
 
 ***
 
