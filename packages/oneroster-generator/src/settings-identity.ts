@@ -43,15 +43,16 @@ export function orderSettings(config: DistrictConfig, migrate: boolean, diagnost
     const course = school.courses ? order(school.courses, path + ".courses") : defaults;
     function bind(requests: { courseIndex: number; courseSettingsId?: number }[] | undefined, field: string) {
       requests?.forEach((request, j) => {
-        const ref = course(request.courseIndex, request.courseSettingsId, path + ".overrides." + field + "[" + j + "].courseSettingsId");
+        const ref = course(request.courseIndex, request.courseSettingsId, path + "." + field + "[" + j + "].courseSettingsId");
         if (ref) {
           request.courseSettingsId = ref.target;
           request.courseIndex = ref.position;
         }
       });
     }
-    school.overrides?.students?.forEach((s, j) => bind(s.enrollments, "students[" + j + "].enrollments"));
-    school.overrides?.teachers?.forEach((t, j) => bind(t.assignments, "teachers[" + j + "].assignments"));
+    school.placementLocks?.forEach((s, j) => bind(s.enrollments, "placementLocks[" + j + "].enrollments"));
+    school.overrides?.students?.forEach((s, j) => bind(s.enrollments, "overrides.students[" + j + "].enrollments"));
+    school.overrides?.teachers?.forEach((t, j) => bind(t.assignments, "overrides.teachers[" + j + "].assignments"));
   });
   const school = order(config.schools, "schools");
   config.families?.explicit?.forEach((family, i) => family.students.forEach((student, j) => {

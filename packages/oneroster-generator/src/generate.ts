@@ -67,7 +67,6 @@ export function generateFileSetWithFamilyReports(input: FileSetConfig = {}, opti
 }
 
 export function generateRoster(input: FileSetConfig, options?: GenerationOptions, reports?: ReturnType<typeof familyReport>[]): Result<{ roster: AuthoredFileSet; families: Family[] }> {
-  const families: Family[] = [];
   const selection = output.safeParse(options === undefined ? {} : options);
   if (!selection.success) return invalidConfig(selection.error);
   const selected = options?.files?.map(file => file.endsWith(".csv") ? file : file + ".csv");
@@ -98,6 +97,14 @@ export function generateRoster(input: FileSetConfig, options?: GenerationOptions
     }
     plans.push(result.data);
   }
+  return emitRosters(plans, memberships, publisher, warnings, multi, options, selected, reports);
+}
+
+export function emitRosters(plans: ResolvedDistrictConfig[], memberships: SchoolSchedule[][],
+  publisher: Pick<DistrictConfig, "systemName" | "systemCode">, warnings: GeneratorDiagnostic[],
+  multi: boolean, options?: GenerationOptions, selected?: string[], reports?: ReturnType<typeof familyReport>[]
+): Result<{ roster: AuthoredFileSet; families: Family[] }> {
+  const families: Family[] = [];
   const roster: AuthoredFileSet = {
     manifest: { "source.systemName": publisher.systemName, "source.systemCode": publisher.systemCode },
     files: {}

@@ -1,3 +1,4 @@
+import { applyPlacementLocks } from "./placement-locks.js";
 import { searchPeriods, type PeriodChoices } from "./search.js";
 import { studentPrograms } from "./programs.js";
 import { checkWorkloads, teacherWorkload } from "./workload.js";
@@ -97,6 +98,9 @@ export type Result<T> =
     };
 
 const count = z.int().nonnegative();
+export const generationSeeds = z.strictObject({
+  names: count.optional(), placements: count.optional(), staffing: count.optional()
+});
 const text = z.string().refine((value) => value.trim().length > 0);
 const counts = z.strictObject({
   students: count,
@@ -203,6 +207,12 @@ export const overrides = z
   })
   .partial();
 const school = identity.extend({
+  placementLocks: z.array(z.strictObject({
+    index: count,
+    enrollments: z.array(z.strictObject({
+      courseIndex: count, courseSettingsId: count.optional(), sectionIndex: count
+    }))
+  })).optional(),
   /** Grade-specific requirements and alternatives by offering identity. */
   enrollmentRequirements: enrollmentRequirements.optional(),
   studentPrograms: studentPrograms.optional(),
@@ -231,6 +241,7 @@ const district = z.strictObject({
   /** Promote selected planning warning codes to generation errors. */
   strictWarnings: z.array(text).optional(),
   seed: count.optional(),
+  seeds: generationSeeds.optional(),
   nameScope: z.enum(["school", "district"]).optional(),
   calendar: calendar.optional(),
   idFormats: idFormats.optional(),
@@ -536,6 +547,7 @@ function resolveAttempt(input: DistrictConfig, schedules?: SchoolSchedule[], cho
     return { plan, effective, courses, population };
   });
   reserveFamilies(families, plans, resolved, diagnostics, prepared.map(p => p.population?.studentGrades));
+  applyPlacementLocks(plans, diagnostics);
   const visits = visitorSeats(config, prepared.map(({ plan, effective, courses, population }) =>
     ({ ...plan, ...effective, courses, population })), diagnostics);
   const effectiveSchools = prepared.map(({ plan, effective, courses, population }, index) => {
@@ -602,7 +614,7 @@ function resolveAttempt(input: DistrictConfig, schedules?: SchoolSchedule[], cho
     let students: SchoolSchedule["students"] = [];
     if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts || c.cohortSeats) || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
-      const result = planEnrollments(school, seed, index);
+      const result = planEnrollments(school, config.seeds?.placements ?? seed, index);
       if (result.valid) {
         warnings.push(...result.diagnostics);
         students = result.data;
@@ -633,14 +645,14 @@ function resolveAttempt(input: DistrictConfig, schedules?: SchoolSchedule[], cho
       }
     }
     if (!diagnostics.length && timetable) {
-      const result = planSchedule(school, students, year, seed, index, config.scheduling, choices);
+      const result = planSchedule(school, students, year, config.seeds?.staffing ?? seed, index, config.scheduling, choices);
       if (result.valid) {
         warnings.push(...result.diagnostics);
         schedules?.push(result.data);
       }
       else diagnostics.push(...result.diagnostics);
     } else if (!diagnostics.length) {
-      const result = planTeaching(school, seed, index, true, year);
+      const result = planTeaching(school, config.seeds?.staffing ?? seed, index, true, year);
       if (result.valid) warnings.push(...result.diagnostics);
       else diagnostics.push(...result.diagnostics);
     }

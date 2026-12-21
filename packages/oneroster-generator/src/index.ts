@@ -48,3 +48,8 @@ export { generateFileSetWithFamilyReports } from "./generate.js";
 export type { FamilyChange } from "./family-changes.js";
 export * from "./school-templates.js";
 export { generateExchange, type ExchangeProfile, type ExchangeTrace, type Exchange } from "./exchange.js";
+export { previewGeneration, rerollPlan, type RerollOptions, type GenerationPlan } from "./plan.js";
+export { materializePlan } from "./snapshot.js";
+export type { SchoolSchedule } from "./timetable.js";
+export type { EnrollmentPlan } from "./enrollments.js";
+export type { TeachingPlan } from "./teaching.js";

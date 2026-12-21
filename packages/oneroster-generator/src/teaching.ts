@@ -4,6 +4,7 @@ import { deriveStaffing } from "./staffing.js";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
 
 type School = ResolvedDistrictConfig["schools"][number];
+/** Lead teacher indexes by course and section. */
 export type TeachingPlan = (number | undefined)[][];
 
 function subjectKey(subject: string) {

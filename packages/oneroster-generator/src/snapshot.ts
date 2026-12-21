@@ -1,3 +1,5 @@
+import { freeze, canonicalJson } from "./canonical.js";
+export { canonicalJson } from "./canonical.js";
 import { matchesFamilyMetadata } from "./family-exchange.js";
 import { family, validMembership, type Family } from "./families.js";
 import { planCourses } from "./courses.js";
@@ -7,8 +9,9 @@ import { createOneRoster, type AuthoredFileSet, type DataFilename } from "@nicel
 import { z } from "zod";
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
-import { identifySettings, resolveConfig, type DistrictConfig, type ResolvedDistrictConfig, type Result } from "./config.js";
-import { generateRoster } from "./generate.js";
+import { resolveConfig, type DistrictConfig, type ResolvedDistrictConfig, type Result } from "./config.js";
+import { checkReview, previewGeneration, type GenerationPlan } from "./plan.js";
+import { emitRosters } from "./generate.js";
 import { identitySpaces, type IdReservations } from "./identity.js";
 
 /** A deeply frozen, JSON-serializable revision of one district. */
@@ -50,21 +53,6 @@ export function observedIds(roster: AuthoredFileSet): IdReservations {
     if (part) ids[file] = part.rows.map(row => row.sourcedId);
   }
   return ids;
-}
-
-function freeze<T>(value: T): T {
-  if (value && typeof value === "object") {
-    for (const item of Object.values(value)) freeze(item);
-    Object.freeze(value);
-  }
-  return value;
-}
-
-export function canonicalJson(input: unknown): string {
-  return JSON.stringify(input, (_, value) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
-  });
 }
 
 // Older snapshots include the former course defaults in their hashed settings.
@@ -113,22 +101,30 @@ export function childSnapshot(previous: Snapshot, draft: Snapshot,
 
 /** Generate and retain one complete district, ready for storage or independent sessions. */
 export function generateBaseline(input: DistrictConfig = {}): Result<Snapshot> {
-  const generated = generateRoster(input);
+  const plan = previewGeneration(input);
+  return plan.valid ? materializePlan(plan.data) : plan;
+}
+
+/** Create the complete baseline from a reviewed district plan. */
+export function materializePlan(plan: GenerationPlan, current?: DistrictConfig): Result<Snapshot> {
+  const review = checkReview(plan, current);
+  if (!review.valid) return review;
+  const generated = emitRosters([plan.settings], [plan.schedules], plan.settings, plan.diagnostics, false);
   if (!generated.valid) return generated;
   const { roster, families } = generated.data;
-  const identified = identifySettings(input);
-  if (!identified.valid) return identified;
-  const { schools, ...options } = identified.data;
+  const { schools, ...options } = plan.config;
   const orgs = roster.files["orgs.csv"]!.rows;
   const config = {
     ...options,
-    district: { ...input.district, sourcedId: orgs[0]!.sourcedId },
+    district: { ...options.district, sourcedId: orgs[0]!.sourcedId },
     schools: orgs.slice(1).map((org, index) => ({ ...schools?.[index], sourcedId: org.sourcedId }))
   };
-  const resolved = resolveConfig(config);
-  if (!resolved.valid) return resolved;
+  const settings = {
+    ...plan.settings, district: config.district,
+    schools: plan.settings.schools.map((school, index) => ({ ...school, sourcedId: config.schools[index]!.sourcedId }))
+  };
   const data = sealSnapshot({
-    families, roster, config, settings: resolved.data, reservations: observedIds(roster),
+    families, roster, config, settings, reservations: observedIds(roster),
     revision: 0, parentId: null, ancestors: []
   });
   return { valid: true, data, diagnostics: generated.diagnostics };

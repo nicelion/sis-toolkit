@@ -10,9 +10,13 @@ import { planTeaching, type TeachingPlan } from "./teaching.js";
 type School = ResolvedDistrictConfig["schools"][number];
 type Calendar = ResolvedDistrictConfig["calendar"];
 
+/** Scheduled sections at one school, indexed by course and section. */
 export interface SchoolSchedule {
+  /** Primary student indexes followed by visitors in district visit order. */
   students: EnrollmentPlan;
+  /** Lead teachers by school position. See teachingAssignments for detailed teams. */
   teachers: TeachingPlan;
+  /** One-based slots. Empty per course in roster-only mode. */
   periods: number[][];
 }
 

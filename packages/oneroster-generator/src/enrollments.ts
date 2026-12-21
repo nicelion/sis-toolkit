@@ -19,6 +19,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   const { courses, counts, grades, coursesPerStudent, maxClassSize } = school;
   const policy = school.classSizePolicy ?? "error";
   const limit = maxClassSize ?? Infinity;
+  const locked = new Set(school.placementLocks?.map(lock => lock.index));
   const overrides = school.overrides?.students ?? [];
   const byStudent = new Map(overrides.map(o => [o.index, o]));
   const grade = (i: number) => school.population?.studentGrades[i] ?? byStudent.get(i)?.grade ?? grades[i % grades.length]!;
@@ -56,7 +57,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
           return fail("class_capacity", path + ".sectionIndex", "These assignments exceed the section's class size.");
         }
         if (section.length >= limit && policy !== "overfill") {
-          if (policy === "skip" && index < counts.students && !usesRequirements(school)) continue;
+          if (!locked.has(index) && policy === "skip" && index < counts.students && !usesRequirements(school)) continue;
           return fail("class_capacity", path + ".sectionIndex",
             "The requested section is full. Omit the section index to allow another section.");
         }

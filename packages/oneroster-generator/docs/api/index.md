@@ -30,6 +30,7 @@ sidebar_position: 10
 | [ExchangeTrace](interfaces/ExchangeTrace.md) | Correspondence between a saved row and its representations in the same file. |
 | [FamilyReport](interfaces/FamilyReport.md) | Population observed at a revision compared with its generation preferences. |
 | [GenerationOptions](interfaces/GenerationOptions.md) | Optional output controls independent of generation settings. |
+| [GenerationPlan](interfaces/GenerationPlan.md) | Decisions made before generating people or allocating exported IDs. |
 | [GeneratorDiagnostic](interfaces/GeneratorDiagnostic.md) | A configuration or roster diagnostic. |
 | [GradeAdvancement](interfaces/GradeAdvancement.md) | Advance selected active students by one grade. |
 | [Graduation](interfaces/Graduation.md) | Explicitly graduate students in the terminal district grade. |
@@ -45,6 +46,7 @@ sidebar_position: 10
 | [ResolvedCourse](interfaces/ResolvedCourse.md) | A planned course at a school after inheritance and section allocation. |
 | [SavedTransition](interfaces/SavedTransition.md) | Provenance of a complete saved revision in a trusted linear archive. |
 | [Scenario](interfaces/Scenario.md) | An ordered, atomic batch against one district revision. |
+| [SchoolSchedule](interfaces/SchoolSchedule.md) | Scheduled sections at one school, indexed by course and section. |
 | [SchoolTransfer](interfaces/SchoolTransfer.md) | Move a student between schools without replacing the user. |
 | [SettingsChange](interfaces/SettingsChange.md) | Edit future generation without rewriting records or releasing any IDs. |
 | [Simulation](interfaces/Simulation.md) | JSON format for a portable simulation. |
@@ -71,6 +73,7 @@ sidebar_position: 10
 | [CreatedRecords](type-aliases/CreatedRecords.md) | Updated roster and all IDs reserved after creation. |
 | [CreationOperation](type-aliases/CreationOperation.md) | Serializable request for new people and their assignments. |
 | [DistrictConfig](type-aliases/DistrictConfig.md) | Seed, district identity, defaults, and either a school list or count. |
+| [EnrollmentPlan](type-aliases/EnrollmentPlan.md) | Zero-based student indexes grouped by course, then section. |
 | [EntityFields](type-aliases/EntityFields.md) | Authored fields for one bulk row. Supply references from the current roster. Omit sourcedId for allocation. |
 | [EntityKind](type-aliases/EntityKind.md) | Entity kinds created from individual CSV fields. Use arrivals for users and linked roles. |
 | [EntityOperation](type-aliases/EntityOperation.md) | Serializable request to add one record. |
@@ -89,6 +92,7 @@ sidebar_position: 10
 | [InvalidExportResult](type-aliases/InvalidExportResult.md) | Outcome of fixture setup. Only a successful setup returns an artifact. |
 | [Operation](type-aliases/Operation.md) | A serializable step within a roster scenario. |
 | [ParentArrival](type-aliases/ParentArrival.md) | Serializable parent request. |
+| [RerollOptions](type-aliases/RerollOptions.md) | Independent seed changes and optional full schedules to pin before recomputing. |
 | [ResolvedDistrictConfig](type-aliases/ResolvedDistrictConfig.md) | The effective settings for every school in generation order. |
 | [ResolvedSelection](type-aliases/ResolvedSelection.md) | Reviewable criteria and exact ordered user IDs. |
 | [Result](type-aliases/Result.md) | A successful value or failure diagnostics without a partial value. |
@@ -99,6 +103,7 @@ sidebar_position: 10
 | [SettingsIdentityResult](type-aliases/SettingsIdentityResult.md) | A district with persistent settings identities or diagnostics for invalid input. |
 | [StaffArrival](type-aliases/StaffArrival.md) | Serializable staff request. |
 | [StudentArrival](type-aliases/StudentArrival.md) | Serializable student request. |
+| [TeachingPlan](type-aliases/TeachingPlan.md) | Lead teacher indexes by course and section. |
 | [UserSelection](type-aliases/UserSelection.md) | Select explicit people in order or take a deterministic sample. |
 
 ## Variables
@@ -143,10 +148,13 @@ sidebar_position: 10
 | [importBaseline](functions/importBaseline.md) | Start a district from complete bulk records and explicit conventions for future generation. |
 | [listScedCourses](functions/listScedCourses.md) | SCED definitions with OneRoster-safe subject names, optionally limited to offered grades. |
 | [listSchoolTemplates](functions/listSchoolTemplates.md) | Available presets with their editable grade spans. |
+| [materializePlan](functions/materializePlan.md) | Create the complete baseline from a reviewed district plan. |
 | [nextGrades](functions/nextGrades.md) | Preview advancement in the supplied grade order. Missing, unknown or final grades cannot advance. |
 | [openDistrict](functions/openDistrict.md) | Resume saved records or branch from a snapshot without regenerating the district. |
 | [previewEmail](functions/previewEmail.md) | Render an email with the same normalization and primary role as generation. |
+| [previewGeneration](functions/previewGeneration.md) | Resolve the full district including enrollment and scheduling checks. |
 | [previewUsername](functions/previewUsername.md) | Render a username with the same settings and reservations as generation. |
+| [rerollPlan](functions/rerollPlan.md) | Preserve existing overrides and convert selected students' reviewed schedules into explicit placements. |
 | [resolveConfig](functions/resolveConfig.md) | Preview effective generation settings without generating any roster records. |
 | [resolveFamilyRole](functions/resolveFamilyRole.md) | Resolve a link before projection. Unmapped custom labels need an explicit role. |
 | [resolveSchoolTemplate](functions/resolveSchoolTemplate.md) | Expand editable defaults into ordinary generator inputs. Individual overrides stay separate from the reusable rules and are checked by resolveConfig. |

@@ -87,7 +87,9 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
   const streams = { studentNames: 10, staffNames: 11, parentNames: 12, grouping: 13, surnames: 14, composition: 20, overlap: 21, staff: 22 };
   function nameStream(stream: number, ...scope: number[]) {
     const source = new Faker({ locale: [en] });
-    source.seed([seed, stream, ...scope]);
+    const names = stream === streams.studentNames || stream === streams.staffNames ||
+      stream === streams.parentNames || stream === streams.surnames;
+    source.seed([names ? plan.seeds?.names ?? seed : seed, stream, ...scope]);
     return source;
   }
   const studentNames = nameStream(streams.studentNames);
