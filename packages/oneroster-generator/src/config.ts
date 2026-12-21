@@ -1,3 +1,4 @@
+import { sharedTeachers, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
 import { enrollmentRequirements, usesRequirements } from "./requirements.js";
 /**
  config.ts
@@ -203,6 +204,8 @@ const school = identity.extend({
   idFormats: idFormats.optional(),
 });
 const district = z.strictObject({
+  sharedTeachers: sharedTeachers.optional(),
+  visitingStudents: visitingStudents.optional(),
   courseCatalog: z.array(catalogEntry).optional(),
   families: familySettings.optional(),
   /** Promote selected planning warning codes to generation errors. */
@@ -396,6 +399,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   const parsed = prepareSettings(input, false);
   if (!parsed.valid) return parsed;
   const { schools, defaults, ...config } = parsed.data;
+  if (config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
   const diagnostics: GeneratorDiagnostic[] = [];
   const warnings: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
@@ -497,6 +501,8 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     return { plan, effective, courses, population };
   });
   reserveFamilies(families, plans, resolved, diagnostics, prepared.map(p => p.population?.studentGrades));
+  const visits = visitorSeats(config, prepared.map(({ plan, effective, courses, population }) =>
+    ({ ...plan, ...effective, courses, population })), diagnostics);
   const effectiveSchools = prepared.map(({ plan, effective, courses, population }, index) => {
     const { counts, terms } = effective;
     if (families.mode === "none") counts.parentsPerStudent = 0;
@@ -553,6 +559,10 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       courses,
       idFormats: { ...config.idFormats, ...plan.idFormats },
     };
+    const visitors = visits[index]!;
+    if (visitors.length) school.overrides = {
+      ...plan.overrides, students: [...plan.overrides?.students ?? [], ...visitors]
+    };
     const timetable = !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
     if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts || c.cohortSeats) || effective.maxClassSize !== undefined ||
@@ -599,8 +609,10 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       checkOverrides(plan.overrides?.teachers, counts.teachers, effective.grades,
         `schools[${index}].overrides.teachers`, diagnostics);
     }
+    if (visitors.length) school.overrides = plan.overrides;
     return school;
   });
+  if (!diagnostics.length && config.sharedTeachers?.length) checkSharing(config, effectiveSchools, schedules!, diagnostics);
   function checkTemplates(
     school: ResolvedSettings,
     path: string,
