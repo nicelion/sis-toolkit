@@ -112,6 +112,12 @@
 {/if}
 
 {#if data.counts && data.revision !== undefined}
+	<a
+		class="secondary-button"
+		href={resolve(`/districts/[id]/exports/exchange?revision=${data.revision}`, { id: data.id })}
+	>
+		Exchange profiles
+	</a>
 	<div class="mt-7 flex flex-wrap items-end justify-between gap-4">
 		{#if data.revisions.length > 1}
 			<form method="GET" class="flex flex-wrap items-end gap-2">

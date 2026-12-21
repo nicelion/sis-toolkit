@@ -1102,6 +1102,7 @@ test('replays a two-school transfer and arrival through TypeScript and the CLI',
 	await page.getByRole('link', { name: 'Replay District 2 schools' }).click();
 	await page.getByRole('link', { name: 'Roster exports' }).click();
 	await page.getByRole('button', { name: 'Generate baseline' }).click();
+	await expect(page.getByLabel('Generation timing')).toBeVisible();
 	await page.getByRole('link', { name: 'District settings' }).click();
 	await page.getByRole('link', { name: 'Roster changes' }).click();
 

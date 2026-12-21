@@ -1,7 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { GenerationRecipe } from '@nicelion/oneroster-generator';
 import type { DistrictProfile } from '#lib/district-profile.js';
-import { generateDelta, type Snapshot } from '@nicelion/oneroster-generator';
+import {
+	generateExchange,
+	type ExchangeProfile,
+	type ExchangeTrace,
+	generateDelta,
+	type Snapshot
+} from '@nicelion/oneroster-generator';
 import { createOneRoster, type AuthoredFileSet } from '@nicelion/oneroster';
 import { randomUUID } from 'node:crypto';
 import { bulkFiles, rosterRows, type Roster } from '#lib/roster.js';
@@ -13,7 +19,7 @@ import {
 } from '#lib/export-selection.js';
 import { omissionUser, omitUser, type BulkOmission } from './bulk-omission';
 import { readDistrictProfile, withDatabase } from './district-profiles';
-import { binding, RosterInputError, validationMessage } from './district-roster';
+import { requireResult, binding, RosterInputError, validationMessage } from './district-roster';
 import { getRosterSnapshot } from './roster-snapshots';
 
 export function saveBaseline(
@@ -180,11 +186,29 @@ export function saveBulkOmission(districtId: string, revision: number, userId: s
 	return saveExportArchive(districtId, revision, dataset, { omission: details, roster });
 }
 
+export function saveProjection(
+	districtId: string,
+	revision: number,
+	name: string,
+	profile: ExchangeProfile
+) {
+	const source = getExportSource(districtId, revision);
+	const { roster, trace } = requireResult(generateExchange(source.snapshot, profile));
+	return saveExportArchive(districtId, revision, source.dataset, {
+		roster,
+		projection: { name, profile, trace }
+	});
+}
+
 function saveExportArchive(
 	districtId: string,
 	revision: number,
 	dataset: Roster,
 	test:
+		| {
+				projection: { name: string; profile: ExchangeProfile; trace: ExchangeTrace[] };
+				roster: AuthoredFileSet;
+		  }
 		| { omission: BulkOmission; roster: AuthoredFileSet }
 		| { customFiles?: true; roster: AuthoredFileSet }
 		| { previousRevision: number; receiver: Snapshot; exchange: AuthoredFileSet }
@@ -213,9 +237,11 @@ function saveExportArchive(
 		? 'delta'
 		: omission
 			? 'bulk-omission'
-			: 'customFiles' in test
-				? 'bulk-custom-files'
-				: 'bulk';
+			: 'projection' in test
+				? 'bulk-exchange'
+				: 'customFiles' in test
+					? 'bulk-custom-files'
+					: 'bulk';
 	const filename = `${districtSlug}-${kind}-${id.slice(0, 8)}.zip`;
 	withDatabase((db) => {
 		db.exec('BEGIN');
@@ -224,6 +250,12 @@ function saveExportArchive(
 				`INSERT INTO roster_exports (id, district_id, source_revision, created_at, filename, zip)
 				 VALUES (?, ?, ?, ?, ?, ?)`
 			).run(id, districtId, revision, createdAt, filename, zip);
+			if ('projection' in test) {
+				const { name, profile, trace } = test.projection;
+				db.prepare(
+					'INSERT INTO exchange_exports (export_id,name,profile,trace) VALUES (?,?,?,?)'
+				).run(id, name, JSON.stringify(profile), JSON.stringify(trace));
+			}
 			if (delta)
 				db.prepare(
 					'INSERT INTO delta_exports (export_id,district_id,previous_revision) VALUES (?,?,?)'

@@ -172,6 +172,21 @@
 					/>
 				</label>
 			</div>
+			{@const person =
+				browser.student?.user.sourcedId ??
+				browser.staff?.user.sourcedId ??
+				browser.connections?.person.id}
+			{#if person || browser.section}
+				{@const target = person
+					? 'person=' + encodeURIComponent(person)
+					: 'section=' + encodeURIComponent(browser.section!.row.sourcedId)}
+				<a
+					class="secondary-button justify-self-start"
+					href={resolve(`/districts/[id]/exports/exchange?revision=${revision}&${target}`, { id })}
+				>
+					Inspect exchange
+				</a>
+			{/if}
 			{#if browser.raw}
 				<div role="tablist" aria-label="Record view" class="flex border-b border-slate-200">
 					{#each ['Details', 'Raw data'] as label, index (label)}
