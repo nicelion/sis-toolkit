@@ -32,6 +32,10 @@ The saved setup for a simulated district, including its schools and **Generation
 
 The rules and values used to create a **Baseline roster** and new records during later **Roster scenarios**. District settings override defaults, school settings override district settings, and explicit values for an individual record take precedence.
 
+**School template**
+
+A reusable set of **Generation settings** for a school, independent of any particular school’s people and roster records.
+
 **Baseline roster**
 
 The first **Roster snapshot** for a district, generated from its **District profile** or established from an existing roster.
@@ -55,6 +59,10 @@ A reproducible sequence of **Roster scenarios** starting from a **Baseline roste
 **Effective date**
 
 The date on which the changes in a **Roster scenario** take effect in the simulated district.
+
+**Simulation clock**
+
+The current date in a **Roster simulation**. Advancing it brings scheduled **Roster scenarios** due in order.
 
 **Family**
 
@@ -80,13 +88,125 @@ Whether an adult is a guardian of a particular student. A **Family relationship*
 
 A person’s dated role at a school as a student, staff member, parent, guardian, or relative. A person can have multiple roles at multiple schools, with or without **Class enrollments**.
 
+**Primary school**
+
+The school whose student population includes a student for headcount purposes.
+
+**Visiting student**
+
+A student with a concurrent **School membership** outside their **Primary school**. A visiting student occupies a seat in each **Section** they attend there.
+
 **Course**
 
 A subject of study, such as Algebra I, that a school can offer in multiple **Sections**.
 
+**Course catalog entry**
+
+A reusable district definition of a **Course**, including its subject and default **Grade eligibility**.
+
+**Academic session**
+
+A dated part of a school calendar, such as a school year, semester or grading period. An academic session can contain shorter sessions.
+
+**Course offering**
+
+A school’s plan to teach a **Course** in an **Academic session**, including its **Sections** and enrollment rules. It can draw on a **Course catalog entry** or define a local course.
+
+**Instructional category**
+
+The purpose a **Course** serves at a school, such as classroom core, departmental core, related arts or intervention. Courses in the same subject can serve different purposes.
+
 **Section**
 
-A particular offering of a **Course** at a school. Each section corresponds to one OneRoster class and has its own roster of students and teachers.
+One class within a **Course offering**, with its own roster of students and teachers.
+
+**Homeroom**
+
+A **Section** that groups students for attendance or other administrative purposes. A **Cohort** can stay together for instruction whether or not it has a homeroom.
+
+**Cohort**
+
+A group of students from one or more grades who stay together across designated **Sections**. A cohort retains its identity when teachers or courses change.
+
+**Student-driven generation**
+
+Generation in which a school's student count determines the population available for **Class enrollments**.
+
+**Course-driven generation**
+
+Generation in which each grade at a school has one **Population source**. Other **Courses** draw from the resulting student population.
+
+**Population source**
+
+The **Cohorts**, single **Course**, or group of **Courses** that establishes a grade’s distinct student count. Only students in that grade count toward its population.
+
+**Class size**
+
+The number of students in a **Section**, excluding teachers. A class size can be specified as an exact count, a target average across **Sections**, or an allowed range.
+
+**Grade eligibility**
+
+The set of grades whose students may enroll in a **Course**.
+
+**Grade weights**
+
+Relative preferences for how students from eligible grades are represented in a **Course**.
+
+**Enrollment requirement**
+
+A rule for a grade that makes a **Course** required or optional, or specifies how many **Courses** each student must take from a group.
+
+**Course load**
+
+The number of **Courses** that count toward a student’s academic program. A scheduled **Section** such as homeroom can be excluded from this count.
+
+**Student program**
+
+A set of participation and enrollment rules that can change the usual grade-level schedule for participating students, such as reading intervention or accelerated mathematics.
+
+**Meeting pattern**
+
+The days and periods when a **Section** meets during its term, including any repeating rotation.
+
+**Bell schedule**
+
+The periods and breaks in a school day, with times when specified. A school can follow different schedules on different days of a rotation.
+
+**Teaching assignment**
+
+A responsibility to teach particular **Sections** over a given time. A teacher can hold several assignments and several teachers can share a section.
+
+**Teaching workload**
+
+The demands of a teacher’s combined **Teaching assignments**, measured in sections, instructional periods and distinct courses to prepare.
+
+**Shared teacher**
+
+One teacher with concurrent **Teaching assignments** at more than one school in the district.
+
+**Teaching scope**
+
+The school or set of schools where a teacher may hold **Teaching assignments**. It places no restriction on the teacher’s other roles.
+
+**Teaching qualifications**
+
+The subjects a teacher is qualified to teach, independent of their current **Teaching assignments**.
+
+**Generation plan**
+
+The resolved student population, staffing, **Sections**, student placements and scheduling details for a proposed **Baseline roster**.
+
+**Generation recipe**
+
+The portable instructions for reproducing a **Generation plan** and its **Baseline roster**, including versions, seeds, **Generation settings**, overrides and locked assignments.
+
+**Locked assignment**
+
+A placement or teaching responsibility that must stay fixed when other parts of a **Generation plan** are recalculated.
+
+**Academic pathway**
+
+A sequence of **Courses** that guides a student’s course selection across school years.
 
 **Class enrollment**
 
@@ -104,6 +224,18 @@ A staff member’s dated role at a school or district, such as teacher or site a
 
 A student’s move to the next grade level while retaining their user identity.
 
+**Feeder school**
+
+A school from which students normally progress to one or more destination schools as they advance grades.
+
+**School-year rollover**
+
+The transition to a new academic year, including student progression, staffing, new admissions and placement in new **Sections**.
+
+**Temporary leave**
+
+A period when a staff member steps away from duties while retaining their employment relationship. **Teaching assignments** and access can change independently during leave.
+
 **District departure**
 
 The end of a student’s or staff member’s membership in the district. Their roles and **Class enrollments** end, and their user access is disabled.
@@ -119,6 +251,10 @@ A user whose record remains in the roster with access curtailed.
 **Access-only change**
 
 Enabling or disabling a user while preserving their roles and **Class enrollments**.
+
+**Exchange profile**
+
+The rules for representing a **Roster snapshot** for a receiver, including course ownership and identity, class selection, dates, period labels and optional metadata.
 
 **Bulk export**
 
