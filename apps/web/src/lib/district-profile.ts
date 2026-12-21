@@ -230,9 +230,14 @@ export function defaultSetup(): SchoolSetup {
 	return { mode: 'student', template: 'custom', sources: {} };
 }
 
-export function expandTemplate(profile: SchoolProfile<number | string>, index: number) {
+export function expandTemplate(
+	profile: SchoolProfile<number | string>,
+	index: number,
+	variation?: SchoolTemplateInput['variation']
+) {
 	const { template, classrooms, classSize, core, specials } = profile.setup ?? defaultSetup();
 	return resolveSchoolTemplate({
+		variation,
 		template,
 		settingsId: profile.settingsId ?? index,
 		grades: profile.grades,

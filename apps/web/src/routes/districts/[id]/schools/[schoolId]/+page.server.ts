@@ -1,3 +1,5 @@
+import { library } from '#lib/server/template-library.js';
+import { parseTemplate, applyTemplate } from '#lib/school-template.js';
 import { resolveConfig } from '@nicelion/oneroster-generator';
 import { districtConfig } from '#lib/server/district-roster.js';
 import { error, fail, redirect } from '@sveltejs/kit';
@@ -28,6 +30,7 @@ export const load: PageServerLoad = ({ params }) => {
 	return {
 		district,
 		districtId: params.id,
+		templates: hasBaseline ? [] : library(),
 		districtName: district.name,
 		schoolName: school.name,
 		calendar: district.calendar,
@@ -53,6 +56,35 @@ export const load: PageServerLoad = ({ params }) => {
 };
 
 export const actions: Actions = {
+	template: async ({ params, request }) => {
+		const fields = await request.formData();
+		const { district, school } = readSchool(params.id, params.schoolId);
+		if (getBaselineCounts(params.id) || school.setup?.mode !== 'course')
+			return fail(409, { values: undefined, error: 'This school is no longer editable.' });
+		try {
+			const json = fields.get('template');
+			const title = fields.get('name');
+			if (typeof json !== 'string') throw Error('Missing template.');
+			const template = parseTemplate(json);
+			const name = typeof title === 'string' ? title.trim() : '';
+			if (name) {
+				applyTemplate(district, template, [params.schoolId]);
+				library({ name, template });
+				return { values: undefined, error: undefined };
+			}
+			const percent = Number(fields.get('percent'));
+			const { profile } = applyTemplate(
+				district,
+				template,
+				fields.getAll('targets').map(String),
+				percent ? { seed: Number(fields.get('seed')), percent } : undefined
+			);
+			if (!updateDistrictProfile(params.id, profile)) throw Error('District no longer exists.');
+		} catch (e) {
+			return fail(400, { values: undefined, error: (e as Error).message });
+		}
+		redirect(303, resolve('/districts/[id]?settings', { id: params.id }));
+	},
 	offerings: async ({ params, request }) => {
 		const { district, school } = readSchool(params.id, params.schoolId);
 		if (getBaselineCounts(params.id) || school.setup?.mode !== 'course')
