@@ -122,7 +122,12 @@ export function generateExchange(source: Snapshot, profile: ExchangeProfile = {}
         classrooms.add(span);
         addCourse(true);
       }
-      if (classroom && profile.elementary === "homeroom") omissions.push("subjects");
+      if (classroom && profile.elementary === "homeroom") {
+        if (!targets.length) omissions.push("subjects");
+        else for (const key of ["courseCode", "subjects", "subjectCodes"] as const) {
+          if (course[key]?.length) omissions.push(key);
+        }
+      }
       else addCourse(false);
     }
     courseIds.set(sourcedId, targets);
@@ -190,7 +195,9 @@ export function generateExchange(source: Snapshot, profile: ExchangeProfile = {}
       return row;
     });
     const omissions = rows.length ? [] : ["course"];
-    if (section.periods?.length && !rows.some(r => r.periods?.length)) omissions.push("periods");
+    for (const key of ["classCode", "subjects", "subjectCodes", "periods"] as const) {
+      if (rows.length && section[key]?.length && !rows.some(r => r[key]?.length)) omissions.push(key);
+    }
     record("classes.csv", sourcedId, targets.map(t => t.id), omissions);
     return rows;
   });

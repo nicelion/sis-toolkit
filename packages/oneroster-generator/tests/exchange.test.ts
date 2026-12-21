@@ -52,6 +52,15 @@ it("exports four third grade homerooms independently of core subjects and specia
   const classes = home.files["classes.csv"]!.rows;
   expect(classes).toHaveLength(4);
   expect(classes.every(c => c.classType === "homeroom")).toBe(true);
+  for (const file of ["courses.csv", "classes.csv"] as const) {
+    const source = snapshot.roster.files[file]!.rows[0]!;
+    const fields = file === "courses.csv" ? ["courseCode", "subjects", "subjectCodes"] : ["classCode", "subjects", "subjectCodes", "periods"];
+    for (const exchange of [home, inspect(snapshot)]) {
+      const trace = exchange.trace.find(t => t.file === file && t.exportedIds.length)!;
+      const rows = exchange.files[file]!.rows.filter(r => trace.exportedIds.includes(r.sourcedId));
+      expect(trace.omissions).toEqual(fields.filter(field => Reflect.get(source, field)?.length && rows.every(row => !Reflect.get(row, field)?.length)));
+    }
+  }
   const students = home.files["enrollments.csv"]!.rows.filter(e => e.role === "student");
   expect(new Set(students.map(e => e.userSourcedId)).size).toBe(100);
   expect(home.trace.filter(t => t.file === "classes.csv" && !t.exportedIds.length)).toHaveLength(20);
