@@ -38,7 +38,7 @@
 
 <form
 	method="POST"
-	action="?/save"
+	action="?/save&settings"
 	class="mt-7 space-y-5"
 	use:enhance={() => {
 		saving = true;

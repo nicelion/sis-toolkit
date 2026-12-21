@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+
+test('follows a school course to its saved sections and back', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('link', { name: 'New district' }).click();
+	await page.getByLabel('District name').fill('Lake District');
+	await page.getByLabel('School name').fill('Valley');
+	await page.getByLabel('Students', { exact: true }).fill('80');
+	await page.getByRole('button', { name: 'Save district' }).click();
+	await page.getByRole('link', { name: /Lake District/ }).click();
+	await page.waitForURL('**/districts/*');
+	const district = page.url();
+	await page.getByRole('link', { name: 'Generate baseline' }).click();
+	await page.getByRole('button', { name: 'Generate baseline' }).click();
+	await expect(page.getByText('Roster revision 1 (baseline)')).toBeVisible();
+	await page.goto(district);
+	await page.getByRole('link', { name: 'Valley' }).click();
+	await expect(page.getByRole('heading', { name: 'Valley' })).toBeVisible();
+	await page.getByLabel('As of').fill('2026-09-05');
+	await page.waitForURL(/asOf=2026-09-05/);
+	await page.getByRole('link', { name: 'Courses (6)' }).click();
+	const course = page.getByRole('row').nth(1).getByRole('link').first();
+	const title = await course.innerText();
+	await course.click();
+	await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+	await page.getByRole('list', { name: 'Course sections' }).getByRole('link').first().click();
+	await expect(page.getByText(/^Room · Room [0-9]+/)).toBeVisible();
+	await expect(page.getByLabel('As of')).toHaveValue('2026-09-05');
+	await expect(page.getByLabel('Switch school')).toHaveValue(/.+/);
+	await page.getByRole('link', { name: title, exact: true }).click();
+	await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'Sections', exact: true }).click();
+	await page.getByLabel('Search sections').fill(title);
+	await page.getByRole('combobox', { name: 'Term' }).selectOption({ index: 1 });
+	await page.getByRole('button', { name: 'Apply' }).click();
+	await page.waitForURL(/term=.+/);
+	await expect(page.getByRole('row').nth(1)).toContainText(title);
+});

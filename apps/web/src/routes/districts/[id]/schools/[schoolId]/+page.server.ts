@@ -122,6 +122,6 @@ export const actions: Actions = {
 		if (!preview.valid)
 			return fail(400, { values, error: preview.diagnostics.map((d) => d.message).join(' ') });
 		if (!updateDistrictProfile(params.id, district)) error(404, 'District profile not found.');
-		redirect(303, resolve('/districts/[id]', { id: params.id }));
+		redirect(303, resolve('/districts/[id]?settings', { id: params.id }));
 	}
 };

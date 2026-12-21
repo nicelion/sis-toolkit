@@ -3,9 +3,7 @@ import { parseRoster } from '../../tests/parse-roster';
 import { expect, test } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import fixture from '../../../../packages/oneroster-generator/examples/sarah.json' with { type: 'json' };
-import { defaultCalendar } from '../lib/district-profile';
-
+import { saveLeeDistrict } from '../../tests/lee-district';
 test('reopens dated family changes and their exports', async ({ page }, info) => {
 	const base = 'http://127.0.0.1:4182';
 	async function start() {
@@ -39,34 +37,9 @@ test('reopens dated family changes and their exports', async ({ page }, info) =>
 	}
 	let stop = await start();
 	try {
-		const fields = new URLSearchParams({
-			name: 'Lee District',
-			seed: '58',
-			familyMode: 'realistic',
-			familyPreset: 'realistic',
-			familyOverrides: JSON.stringify({ explicit: fixture.families.explicit })
-		});
-		const { terms, ...year } = defaultCalendar;
-		for (const [key, value] of Object.entries(year)) fields.set('calendar.' + key, value);
-		fields.set('calendar.termTitle', terms[0].title);
-		fields.set('calendar.termStartDate', terms[0].startDate);
-		fields.set('calendar.termEndDate', terms[0].endDate);
-		for (const [index, school] of fixture.schools.entries()) {
-			fields.append('school', String(index));
-			const prefix = 'school.' + index + '.';
-			fields.set(prefix + 'name', school.name);
-			fields.set(prefix + 'grade', '03');
-			fields.set(prefix + 'studentsPerSchool', String(school.counts.students));
-			fields.set(prefix + 'teachersPerSchool', '1');
-			fields.set(prefix + 'adminsPerSchool', '0');
-			fields.set(prefix + 'parentsPerStudent', '2');
-			if (school.overrides) fields.set(prefix + 'overrides', JSON.stringify(school.overrides));
-		}
-		const saved = await page.request.post(base + '/districts/new?/save', {
-			headers: { origin: base, 'content-type': 'application/x-www-form-urlencoded' },
-			data: fields.toString()
-		});
-		await expect(saved).toBeOK();
+		await page.goto(base);
+		await expect(page.getByRole('heading', { name: 'No districts yet' })).toBeVisible();
+		await saveLeeDistrict(page, base, 'Lee District');
 		await page.goto(base);
 		await page.getByRole('link', { name: /Lee District/ }).click();
 		await page.waitForURL('**/districts/*');
