@@ -24,7 +24,7 @@ async function start(page: import('@playwright/test').Page, district: string) {
 	return open;
 }
 test('reviews CSV edits before saving and reports invalid rows', async ({ page }) => {
-	const open = await start(page, 'CSV District');
+	const open = await start(page, 'Course Imports');
 	const download = page.waitForEvent('download');
 	await page.getByText('Export offerings CSV').click();
 	const csv = await (
@@ -113,4 +113,22 @@ test('duplicates a saved school template and applies edited JSON to two schools'
 		await button('Save offerings');
 		await expect(page.getByRole('button', { name: 'Schools', exact: true })).toBeVisible();
 	}
+});
+
+test('setup steps become actionable once navigation is ready', async ({ page }) => {
+	let resume!: () => void;
+	const ready = new Promise<void>((resolve) => (resume = resolve));
+	await page.route('**/*.js', async (route) => {
+		await ready;
+		await route.continue();
+	});
+	await page.goto('/districts/new', { waitUntil: 'commit' });
+	const schools = page.getByRole('button', { name: 'Schools', exact: true });
+	try {
+		await expect(schools).toBeDisabled();
+	} finally {
+		resume();
+	}
+	await schools.click();
+	await expect(page.getByLabel('School name')).toBeVisible();
 });

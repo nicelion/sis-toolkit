@@ -39,12 +39,13 @@
 	type Step = (typeof steps)[number];
 	let step = $state<Step>('District');
 	let current = $derived(steps.indexOf(step));
-	let navigation: HTMLElement;
+	let navigation = $state<HTMLElement>();
 	let name = $state(untrack(() => initial.name));
 	let year = $state(untrack(() => ({ ...initial.calendar })));
 	let preset = $state(untrack(() => initial.familyOptions?.preset ?? 'realistic'));
 	let districtId = $state(untrack(() => initial.sourcedId ?? ''));
 	function navigate(next: Step) {
+		if (!navigation) return;
 		step = next;
 		navigation.querySelectorAll('button')[steps.indexOf(next)].focus({ preventScroll: true });
 		navigation.scrollIntoView({ block: 'start' });
@@ -125,6 +126,7 @@
 		<button
 			type="button"
 			aria-current={step === label ? 'step' : undefined}
+			disabled={!navigation}
 			onclick={() => navigate(label)}
 			class="flex flex-col items-center justify-center gap-2 border-b-2 border-transparent py-3 text-xs font-semibold text-slate-500 hover:bg-teal-50 aria-[current=step]:border-teal-700 aria-[current=step]:text-teal-800 sm:flex-row sm:text-sm"
 		>
@@ -537,6 +539,7 @@
 			{#if current > 0}<button
 					type="button"
 					class="secondary-button"
+					disabled={!navigation}
 					onclick={() => navigate(steps[current - 1])}
 				>
 					Back
@@ -553,6 +556,7 @@
 			{#if current < steps.length - 1}<button
 					class="primary-button"
 					type="button"
+					disabled={!navigation}
 					onclick={() => navigate(steps[current + 1])}
 				>
 					Next <span aria-hidden="true">→</span>
