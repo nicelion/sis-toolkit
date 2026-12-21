@@ -75,16 +75,16 @@ export function generateRoster(input: FileSetConfig, options?: GenerationOptions
   const parsed = multiple.safeParse(multi ? input : { districts: [input] });
   if (!parsed.success) return invalidConfig(parsed.error);
   const publisher: Pick<DistrictConfig, "systemCode" | "systemName"> = {};
+  const warnings: GeneratorDiagnostic[] = [];
   const plans: ResolvedDistrictConfig[] = [];
   const memberships: SchoolSchedule[][] = [];
   for (const [index, config] of parsed.data.districts.entries()) {
     const schedules: SchoolSchedule[] = [];
     const result = resolveDistrict(config, schedules);
     memberships.push(schedules);
-    if (!result.valid) {
-      if (multi) for (const d of result.diagnostics) d.path = `districts[${index}].${d.path}`;
-      return result;
-    }
+    if (multi) for (const d of result.diagnostics) d.path = `districts[${index}].${d.path}`;
+    if (!result.valid) return result;
+    warnings.push(...result.diagnostics);
     for (const key of ["systemName", "systemCode"] as const) {
       const value = result.data[key];
       if (value === undefined) continue;
@@ -150,7 +150,7 @@ export function generateRoster(input: FileSetConfig, options?: GenerationOptions
     throw error;
   }
   const { valid, diagnostics } = createOneRoster({ version: "1.2" }).validate(roster);
-  return valid ? { valid, data: { roster, families }, diagnostics } : { valid, diagnostics };
+  return valid ? { valid, data: { roster, families }, diagnostics: [...warnings, ...diagnostics] } : { valid, diagnostics };
 }
 
 // The baseline retains all offerings. Apply the selection only to file sets,

@@ -1,3 +1,4 @@
+import type { TeachingAssignment } from "./responsibilities.js";
 import { enrollmentRequirements, usesRequirements } from "./requirements.js";
 /**
  config.ts
@@ -114,6 +115,7 @@ const settings = z.strictObject({
   periodsPerDay: z.int().positive().optional(),
   scheduleConflictPolicy: z.enum(["add-periods", "add-sections", "skip", "allow-conflicts", "error"]).optional(),
   maxClassesPerTeacher: z.int().positive().optional(),
+  qualificationPolicy: z.enum(["strict", "preferred", "unrestricted"]).optional(),
   staffing: z.enum(["explicit", "derived"]).optional(),
   teacherCapacityPolicy: z.enum(["overload", "add-teachers", "skip", "error"]).optional(),
   classSizePolicy: z.enum(["overfill", "add-sections", "skip", "error"]).optional(),
@@ -149,8 +151,12 @@ const overrides = z
     })),
     parents: z.array(person),
     teachers: z.array(person.extend({
+      qualifications: z.array(text).optional(),
       subjects: z.array(text).optional(),
       assignments: z.array(z.strictObject({
+        responsibility: z.enum(["lead", "co-teacher", "support"]).optional(),
+        beginDate: z.iso.date().optional(),
+        endDate: z.iso.date().optional(),
         courseIndex: count,
         courseSettingsId: count.optional(),
         sectionIndex: count.optional(),
@@ -219,6 +225,7 @@ type ResolvedSettings = {
   periodsPerDay?: number;
   scheduleConflictPolicy?: SchoolConfig["scheduleConflictPolicy"];
   maxClassesPerTeacher?: number;
+  qualificationPolicy?: SchoolConfig["qualificationPolicy"];
   staffing?: SchoolConfig["staffing"];
   teacherCapacityPolicy?: SchoolConfig["teacherCapacityPolicy"];
   classSizePolicy?: SchoolConfig["classSizePolicy"];
@@ -246,6 +253,8 @@ export type ResolvedDistrictConfig = Omit<
   defaults: ResolvedSettings;
   /** Schools after inheritance and overrides. Each counts.classes is the actual total. */
   schools: (Omit<SchoolConfig & ResolvedSettings, "courses"> & {
+    /** Dated instructional responsibilities when planning teams or matching qualifications. */
+    teachingAssignments?: TeachingAssignment[];
     /** Local school days in chronological order, with applicable bell times and breaks. */
     instructionalDays?: {
       /** ISO date within the school year. */
@@ -308,6 +317,7 @@ function inherit(
     periodsPerDay: input.periodsPerDay ?? parent.periodsPerDay,
     scheduleConflictPolicy: input.scheduleConflictPolicy ?? parent.scheduleConflictPolicy,
     maxClassesPerTeacher: input.maxClassesPerTeacher ?? parent.maxClassesPerTeacher,
+    qualificationPolicy: input.qualificationPolicy ?? parent.qualificationPolicy,
     staffing: input.staffing ?? (parent.staffing === "derived" && input.counts?.teachers !== undefined
       ? "explicit" : parent.staffing),
     teacherCapacityPolicy: input.teacherCapacityPolicy ?? parent.teacherCapacityPolicy,
@@ -364,6 +374,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   if (!parsed.valid) return parsed;
   const { schools, defaults, ...config } = parsed.data;
   const diagnostics: GeneratorDiagnostic[] = [];
+  const warnings: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
   checkCalendar(year, diagnostics);
   const termNames = new Set(year.terms.map((term) => term.title));
@@ -554,11 +565,15 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     }
     if (!diagnostics.length && timetable) {
       const result = planSchedule(school, students, year, seed, index);
-      if (result.valid) schedules?.push(result.data);
+      if (result.valid) {
+        warnings.push(...result.diagnostics);
+        schedules?.push(result.data);
+      }
       else diagnostics.push(...result.diagnostics);
     } else if (!diagnostics.length) {
-      const result = planTeaching(school, seed, index, true);
-      if (!result.valid) diagnostics.push(...result.diagnostics);
+      const result = planTeaching(school, seed, index, true, year);
+      if (result.valid) warnings.push(...result.diagnostics);
+      else diagnostics.push(...result.diagnostics);
     }
     if (!diagnostics.length && school.staffing === "derived") {
       checkOverrides(plan.overrides?.teachers, counts.teachers, effective.grades,
@@ -603,7 +618,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   if (diagnostics.length) return { valid: false, diagnostics };
   return {
     valid: true,
-    diagnostics: [],
+    diagnostics: warnings,
     data: {
       ...config,
       families,

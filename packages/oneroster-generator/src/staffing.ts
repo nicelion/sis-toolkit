@@ -7,9 +7,9 @@ export function deriveStaffing(
   school: School,
   fixed: (course: number, section: number) => number | undefined,
   fail: (code: string, path: string, message: string) => Result<never>,
+  loads: Map<number, number>,
 ): Result<TeachingPlan> {
   const limit = school.teacherCapacityPolicy === "overload" ? Infinity : school.maxClassesPerTeacher ?? Infinity;
-  const loads = new Map<number, number>();
   const groups = new Map<string, { teachers: Set<number>; open: [number, number][] }>();
   const assignments: TeachingPlan = school.courses.map(course => Array(course.sections).fill(undefined));
   function assign(index: number, c: number, s: number) {

@@ -102,7 +102,7 @@ export function planSchedule(
   // so the new section respects teacher limits, fixed assignments and generated IDs.
   const extra = courses.map(() => new Map<number, number>());
   retry: for (;;) {
-    const staffing = planTeaching(school, seed, schoolIndex, false);
+    const staffing = planTeaching(school, seed, schoolIndex, false, calendar);
     if (!staffing.valid) return staffing;
     const teachers = staffing.data;
     const students: EnrollmentPlan = courses.map(() => []);
@@ -243,6 +243,6 @@ export function planSchedule(
     if (bells) courses.forEach((course, i) => {
       course.sectionPeriods = periods[i]!.map(slot => bells.labels[slot - 1]!);
     });
-    return { valid: true, data: { students, teachers, periods }, diagnostics: [] };
+    return { valid: true, data: { students, teachers, periods }, diagnostics: staffing.diagnostics };
   }
 }
