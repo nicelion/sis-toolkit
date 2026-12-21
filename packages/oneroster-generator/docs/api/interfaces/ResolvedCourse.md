@@ -68,6 +68,14 @@ Average students per section with seeded variation.
 
 ***
 
+### cohortSeats?
+
+> `optional` **cohortSeats?**: `Record`\<`string`, `number`\>[]
+
+Exact seats by cohort ID for each section, in section order.
+
+***
+
 ### gradeAllocations?
 
 > `optional` **gradeAllocations?**: `Record`\<`string`, `number`\>
