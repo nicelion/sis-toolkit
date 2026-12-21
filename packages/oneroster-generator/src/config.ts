@@ -1,3 +1,4 @@
+import { studentPrograms } from "./programs.js";
 import { checkWorkloads, teacherWorkload } from "./workload.js";
 import type { TeachingAssignment } from "./responsibilities.js";
 import { sharedTeachers, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
@@ -203,6 +204,7 @@ export const overrides = z
 const school = identity.extend({
   /** Grade-specific requirements and alternatives by offering identity. */
   enrollmentRequirements: enrollmentRequirements.optional(),
+  studentPrograms: studentPrograms.optional(),
   /** Academic courses by grade. Omit to derive from enrollment requirements. */
   courseLoads: z.record(text, z.strictObject({ min: count, target: count, max: count })).optional(),
   /** One source per grade. Omit for student-driven generation. */
