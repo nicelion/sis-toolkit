@@ -1,3 +1,4 @@
+import { planPrograms } from "./programs.js";
 import { assignCourses, usesRequirements } from "./requirements.js";
 import { generateMersenne32Randomizer } from "@faker-js/faker";
 import type { GeneratorDiagnostic, ResolvedDistrictConfig, Result } from "./config.js";
@@ -21,6 +22,8 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   const overrides = school.overrides?.students ?? [];
   const byStudent = new Map(overrides.map(o => [o.index, o]));
   const grade = (i: number) => school.population?.studentGrades[i] ?? byStudent.get(i)?.grade ?? grades[i % grades.length]!;
+  const programs = school.studentPrograms?.length ? planPrograms(school, schoolIndex, seed, grade) : undefined;
+  if (programs && !programs.valid) return programs;
   const pools = new Map(grades.map(g => [g, courses.flatMap((c, i) =>
     c.sections && (!c.grades || c.grades.includes(g)) ? [i] : [])]));
   const eligible = (i: number) => pools.get(grade(i))!;
@@ -37,7 +40,10 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
     const seen = new Set<number>();
     for (const [j, { courseIndex: c, sectionIndex: s }] of enrollments.entries()) {
       const path = `overrides.students[${i}].enrollments[${j}]`;
-      if (!eligible(index).includes(c)) return fail("invalid_course", path + ".courseIndex",
+      const policyForStudent = programs?.data.students.get(index);
+      const id = courses[c]?.settingsId;
+      const permitted = id !== undefined && policyForStudent?.require.has(id);
+      if ((!eligible(index).includes(c) && !permitted) || (id !== undefined && policyForStudent?.exclude.has(id))) return fail("invalid_course", path + ".courseIndex",
         "Choose a scheduled course offered for the student's grade.");
       if (seen.has(c)) return fail("duplicate_course", path + ".courseIndex", "Choose only one section per course.");
       seen.add(c);
@@ -97,7 +103,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
 
   const flexible: number[] = [];
   if (usesRequirements(school)) {
-    const result = assignCourses(school, schoolIndex, grade, members, items => shuffle(items, next));
+    const result = assignCourses(school, schoolIndex, grade, members, items => shuffle(items, next), programs?.data);
     if (!result.valid) return result;
   } else for (let student = 0; student < counts.students; student++) {
     if (byStudent.get(student)?.enrollments) continue;
@@ -129,7 +135,9 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
         { policy: "skip", unplaced: missingSeats }
       ]
     };
-    if (policy === "error") return { valid: false, diagnostics: [diagnostic] };
+    if (policy === "error" || (programs && policy === "skip")) {
+      return { valid: false, diagnostics: [{ ...diagnostic, severity: "error" }] };
+    }
     warnings.push({ ...diagnostic, appliedPolicy: policy });
     if (policy === "overfill") return;
     if (policy === "add-sections") {
