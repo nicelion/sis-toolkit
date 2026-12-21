@@ -423,6 +423,24 @@ the resolved school for school-local IDs and zero-based student positions.
 Each course with `keepCohorts` needs one section per eligible classroom and
 must include every member. Other courses can group students independently.
 
+To combine or split classrooms, use `cohortSeats` instead of `keepCohorts`.
+Each entry assigns exact seats to one section by cohort ID. For example,
+give each of grades 03 and 04 two classrooms of six students. Then use these
+offerings to combine grades for Science and split grade 03 for PE.
+
+```ts
+const courses = [
+  { title: "Science", grades: ["03", "04"], sections: 2,
+    cohortSeats: [{ "03:0": 6, "04:0": 6 }, { "03:1": 6, "04:1": 6 }] },
+  { title: "PE", grades: ["03"], sections: 3,
+    cohortSeats: [{ "03:0": 4 }, { "03:0": 2, "03:1": 2 }, { "03:1": 4 }] }
+];
+```
+
+Include every eligible classroom member exactly once. Pinned students take
+their seats first, then remaining students fill sections in classroom order.
+Omit both settings for independent seeded grouping by course.
+
 ## Set enrollment requirements by grade
 
 Use each offering's `settingsId` to identify the courses in a rule. These
@@ -455,6 +473,20 @@ Use `kind: "choose-several"` with `count: 2` to require two distinct
 courses from a group. A course can appear in one rule per grade.
 Optional courses fill requested seats or a student's remaining course load.
 An explicit student schedule must satisfy that grade's requirements.
+
+By default the grade's load follows its requirements and requested seats.
+Set school `courseLoads: { "09": { min: 6, target: 7, max: 8 } }` to aim
+for seven academic courses while allowing six or eight to accommodate
+seat limits. This overrides `coursesPerStudent` for ninth graders.
+The bounds apply to explicit schedules too. Alternatives in one choice
+group must count equally when a load is specified.
+
+Each offering has four independent switches, all enabled by default.
+For a scheduled advisory outside the academic load, add it to the required
+courses and set `countsTowardLoad: false`. Set `scheduled: false` to reserve
+no time, or `requiresTeacher: false` to assign no teacher.
+With `includeInExport: false`, the baseline retains the offering while
+`generateFileSet` omits its course, classes and enrollments.
 
 On an offering, `grades` controls eligibility and `gradeAllocations` fixes
 seat counts. Use `gradeWeights: { "09": 3, "10": 1 }` to prefer a 3-to-1

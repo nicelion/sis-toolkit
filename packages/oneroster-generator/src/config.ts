@@ -85,6 +85,10 @@ const courseDefinition = z.strictObject({
 });
 const catalogEntry = courseDefinition.extend({ settingsId: count, title: text });
 const course = courseDefinition.extend({
+  scheduled: z.boolean().optional(),
+  requiresTeacher: z.boolean().optional(),
+  includeInExport: z.boolean().optional(),
+  countsTowardLoad: z.boolean().optional(),
   meeting: meeting.optional(),
   catalogId: count.optional(),
   settingsId: count.optional(),
@@ -92,6 +96,8 @@ const course = courseDefinition.extend({
   terms,
   title: z.string().optional(),
   sections: count.optional(),
+  /** Exact seats by cohort ID for each section, in section order. */
+  cohortSeats: z.array(z.record(text, z.int().positive())).min(1).optional(),
   /** Keep each eligible classroom together in its own section. */
   keepCohorts: z.boolean().optional(),
   /** Section sizes used to establish a course-driven population. */
@@ -157,6 +163,8 @@ const overrides = z
 const school = identity.extend({
   /** Grade-specific requirements and alternatives by offering identity. */
   enrollmentRequirements: enrollmentRequirements.optional(),
+  /** Academic courses by grade. Omit to derive from enrollment requirements. */
+  courseLoads: z.record(text, z.strictObject({ min: count, target: count, max: count })).optional(),
   /** One source per grade. Omit for student-driven generation. */
   populationSources: populationSources.optional(),
   settingsId: count.optional(),
@@ -523,7 +531,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     };
     const timetable = !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
-    if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts) || effective.maxClassSize !== undefined ||
+    if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts || c.cohortSeats) || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
       const result = planEnrollments(school, seed, index);
       if (result.valid) {

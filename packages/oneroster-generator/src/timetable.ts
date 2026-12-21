@@ -86,7 +86,7 @@ export function planSchedule(
     }
   }
   for (const [c, course] of courses.entries()) {
-    if (course.keepCohorts) pinned[c] = new Set(original[c]!.flat());
+    if (course.keepCohorts || course.cohortSeats) pinned[c] = new Set(original[c]!.flat());
   }
   const order = courses.map((_, c) => c).filter(c => courses[c]!.sections > 0)
     .sort((a, b) => (bells ? bells.available[a]!.length - bells.available[b]!.length : 0) ||
@@ -110,6 +110,10 @@ export function planSchedule(
     const scheduled: number[] = [];
 
     for (const c of order) {
+      if (courses[c]!.scheduled === false) {
+        students[c] = original[c]!;
+        continue;
+      }
       const allowed = (period: number) => !bells || bells.available[c]!.includes(period);
       const busy = new Map<number, Set<number>>();
       const teaching = new Map<number, Set<number>>();
@@ -218,7 +222,7 @@ export function planSchedule(
           students[c] = groups;
         } else {
           for (const id of missing) {
-            if (policy === "skip" && !explicit.has(id) && !usesRequirements(school) && !courses[c]!.keepCohorts) continue;
+            if (policy === "skip" && !explicit.has(id) && !usesRequirements(school) && !courses[c]!.keepCohorts && !courses[c]!.cohortSeats) continue;
             if (policy === "add-sections" && !size && !pinned[c]!.has(id)) {
               for (let p = 1; p <= limit; p++) {
                 if (!allowed(p) || busy.get(id)?.has(p) || [...extra[c]!.values()].includes(p)) continue;

@@ -6,6 +6,14 @@ import type { SchoolConfig } from "./config.js";
 
 /** A planned course at a school after inheritance and section allocation. */
 export interface ResolvedCourse {
+  /** Reserve time for each section unless false. */
+  scheduled?: boolean;
+  /** Include sections in staffing demand unless false. */
+  requiresTeacher?: boolean;
+  /** Include the offering in generated file sets unless false. */
+  includeInExport?: boolean;
+  /** Count this offering toward the academic load unless false. */
+  countsTowardLoad?: boolean;
   /** Optional offering-wide recurrence and fixed period. */
   meeting?: NonNullable<SchoolConfig["courses"]>[number]["meeting"];
   /** Instructional dates when bells are configured. */
@@ -34,6 +42,8 @@ export interface ResolvedCourse {
   gradeWeights?: Record<string, number>;
   /** Number of seats assigned to each grade in a mixed-grade offering. */
   gradeAllocations?: Record<string, number>;
+  /** Exact seats by cohort ID for each section, in section order. */
+  cohortSeats?: Record<string, number>[];
   /** Keep each eligible classroom together in its own section. */
   keepCohorts?: boolean;
   /** Section sizes used to establish a course-driven population. */
@@ -137,6 +147,10 @@ export function planCourses(counts: { classes: number; courses: number }, course
     const title = (offering && supplied) || (selected?.title ?? supplied ?? "Course " + (index + 1));
     const subjects = selected && !(offering && course?.subjects) ? [selected.subject] : course?.subjects;
     return {
+      ...(course?.scheduled !== undefined && { scheduled: course.scheduled }),
+      ...(course?.requiresTeacher !== undefined && { requiresTeacher: course.requiresTeacher }),
+      ...(course?.includeInExport !== undefined && { includeInExport: course.includeInExport }),
+      ...(course?.countsTowardLoad !== undefined && { countsTowardLoad: course.countsTowardLoad }),
       ...(course?.meeting && { meeting: course.meeting }),
       ...(course?.settingsId !== undefined && { settingsId: course.settingsId }),
       ...(course?.catalogId !== undefined && { catalogId: course.catalogId }),
@@ -148,6 +162,7 @@ export function planCourses(counts: { classes: number; courses: number }, course
       terms: course?.terms ?? terms,
       ...(course?.gradeWeights && { gradeWeights: course.gradeWeights }),
       ...(course?.gradeAllocations && { gradeAllocations: course.gradeAllocations }),
+      ...(course?.cohortSeats && { cohortSeats: course.cohortSeats }),
       ...(course?.keepCohorts && { keepCohorts: true }),
       ...(course?.classSize && { classSize: course.classSize }),
       sections: course?.sections ?? allocatedSections(counts.classes, counts.courses, index)
