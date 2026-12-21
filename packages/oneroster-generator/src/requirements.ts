@@ -37,6 +37,7 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
   const byGrade = new Map(grades.map(g => [g, [] as number[]]));
   const explicit = new Map(school.overrides?.students?.filter(o => o.enrollments).map(o => [o.index, o.enrollments!]));
   for (let i = 0; i < school.counts.students; i++) byGrade.get(gradeOf(i))!.push(i);
+  const visitors = [...explicit.keys()].filter(i => i >= school.counts.students);
   if (rules.some(rule => !byGrade.has(rule.grade))) return fail("Choose a grade offered at this school.");
 
   const limits = courses.map(course => {
@@ -50,7 +51,7 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
     const requested = exact ?? allocated ?? target ?? min;
     const node = flow.node();
     flow.connect(node, root, Math.max(min, exact ?? allocated ?? target ?? 0),
-      Math.min(max, capacity, exact ?? school.counts.students));
+      Math.min(max, capacity, exact ?? school.counts.students + visitors.length));
     return { node, requested };
   });
   for (const course of courses) {
@@ -63,7 +64,8 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
   for (const [grade, students] of byGrade) {
     const pool = students.filter(i => !explicit.has(i));
     const fixed = students.filter(i => explicit.has(i));
-    const reserved = courses.map((_, c) => fixed.filter(i => explicit.get(i)!.some(e => e.courseIndex === c)).length);
+    const attending = [...fixed, ...visitors.filter(i => gradeOf(i) === grade)];
+    const reserved = courses.map((_, c) => attending.filter(i => explicit.get(i)!.some(e => e.courseIndex === c)).length);
     const available = new Set(courses.flatMap((c,i) =>
       c.sections && (!c.grades || c.grades.includes(grade)) ? [i] : []));
 

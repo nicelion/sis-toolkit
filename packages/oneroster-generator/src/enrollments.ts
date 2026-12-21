@@ -50,7 +50,7 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
           return fail("class_capacity", path + ".sectionIndex", "These assignments exceed the section's class size.");
         }
         if (section.length >= limit && policy !== "overfill") {
-          if (policy === "skip" && !usesRequirements(school)) continue;
+          if (policy === "skip" && index < counts.students && !usesRequirements(school)) continue;
           return fail("class_capacity", path + ".sectionIndex",
             "The requested section is full. Omit the section index to allow another section.");
         }
