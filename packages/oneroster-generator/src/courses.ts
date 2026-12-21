@@ -42,6 +42,8 @@ export interface ResolvedCourse {
   gradeWeights?: Record<string, number>;
   /** Number of seats assigned to each grade in a mixed-grade offering. */
   gradeAllocations?: Record<string, number>;
+  /** Exact seats by cohort ID for each section, in section order. */
+  cohortSeats?: Record<string, number>[];
   /** Keep each eligible classroom together in its own section. */
   keepCohorts?: boolean;
   /** Section sizes used to establish a course-driven population. */
@@ -160,6 +162,7 @@ export function planCourses(counts: { classes: number; courses: number }, course
       terms: course?.terms ?? terms,
       ...(course?.gradeWeights && { gradeWeights: course.gradeWeights }),
       ...(course?.gradeAllocations && { gradeAllocations: course.gradeAllocations }),
+      ...(course?.cohortSeats && { cohortSeats: course.cohortSeats }),
       ...(course?.keepCohorts && { keepCohorts: true }),
       ...(course?.classSize && { classSize: course.classSize }),
       sections: course?.sections ?? allocatedSections(counts.classes, counts.courses, index)

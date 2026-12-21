@@ -423,6 +423,24 @@ the resolved school for school-local IDs and zero-based student positions.
 Each course with `keepCohorts` needs one section per eligible classroom and
 must include every member. Other courses can group students independently.
 
+To combine or split classrooms, use `cohortSeats` instead of `keepCohorts`.
+Each entry assigns exact seats to one section by cohort ID. For example,
+give each of grades 03 and 04 two classrooms of six students. Then use these
+offerings to combine grades for Science and split grade 03 for PE.
+
+```ts
+const courses = [
+  { title: "Science", grades: ["03", "04"], sections: 2,
+    cohortSeats: [{ "03:0": 6, "04:0": 6 }, { "03:1": 6, "04:1": 6 }] },
+  { title: "PE", grades: ["03"], sections: 3,
+    cohortSeats: [{ "03:0": 4 }, { "03:0": 2, "03:1": 2 }, { "03:1": 4 }] }
+];
+```
+
+Include every eligible classroom member exactly once. Pinned students take
+their seats first, then remaining students fill sections in classroom order.
+Omit both settings for independent seeded grouping by course.
+
 ## Set enrollment requirements by grade
 
 Use each offering's `settingsId` to identify the courses in a rule. These
