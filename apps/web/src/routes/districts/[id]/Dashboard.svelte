@@ -321,6 +321,9 @@
 				<p class="mt-2 mb-5 text-sm text-slate-600">
 					Generate a baseline from district settings to browse the saved schools.
 				</p>
+				<a class="secondary-button mr-2 mb-2" href={resolve('/districts/[id]/preview', { id })}>
+					Preview roster
+				</a>
 				<a class="primary-button" href={resolve('/districts/[id]/exports', { id })}>
 					Generate baseline
 				</a>

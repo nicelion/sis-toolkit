@@ -1,4 +1,13 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
+	afterNavigate(({ to }) => {
+		const hash = to?.url.hash.slice(1);
+		if (!hash) return;
+		const field = document.getElementById(hash);
+		const details = field?.closest('details');
+		if (details) details.open = true;
+		field?.focus();
+	});
 	import CourseList from '#lib/CourseList.svelte';
 	import { listScedCourses } from '@nicelion/oneroster-generator';
 	import { enhance } from '$app/forms';
@@ -196,6 +205,7 @@
 					<input
 						class="form-input"
 						type="number"
+						id="coursesPerStudent"
 						name="coursesPerStudent"
 						min="0"
 						step="1"
@@ -210,6 +220,7 @@
 					<input
 						class="form-input"
 						type="number"
+						id="maxClassSize"
 						name="maxClassSize"
 						min="1"
 						step="1"
@@ -250,6 +261,7 @@
 						class="form-input"
 						type="number"
 						min="1"
+						id="maxClassesPerTeacher"
 						name="maxClassesPerTeacher"
 						value={maxClassesPerTeacher}
 						readonly={data.hasBaseline}
@@ -260,6 +272,7 @@
 					When teachers reach capacity
 					<select
 						class="form-input"
+						id="teacherCapacityPolicy"
 						name="teacherCapacityPolicy"
 						bind:value={teacherCapacityPolicy}
 						disabled={data.hasBaseline}
@@ -288,6 +301,7 @@
 					<input
 						class="form-input"
 						type="number"
+						id="periodsPerDay"
 						name="periodsPerDay"
 						min="1"
 						placeholder="8"
@@ -300,6 +314,7 @@
 					When student schedules conflict
 					<select
 						class="form-input"
+						id="scheduleConflictPolicy"
 						name="scheduleConflictPolicy"
 						bind:value={scheduleConflictPolicy}
 						disabled={data.hasBaseline}
@@ -342,6 +357,7 @@
 							Course title {index + 1}
 							<input
 								class="form-input"
+								id={'title-' + index}
 								name="title"
 								required={course.custom}
 								pattern={course.custom ? '.*\\S.*' : undefined}
@@ -397,6 +413,7 @@
 							aria-label="Classes for course {index + 1}"
 							class="form-input tabular-nums"
 							type="number"
+							id={'sections-' + index}
 							name="sections"
 							value={course.sections}
 							min="0"

@@ -57,6 +57,7 @@
 			</label>{/if}
 		<label>
 			Scheduling level · whole district<select
+				id="scheduling"
 				class="form-input"
 				value={draft.scheduling?.level ?? ''}
 				onchange={(e) =>
@@ -76,6 +77,7 @@
 		</label>
 		<label>
 			Periods per day<input
+				id="periodsPerDay"
 				type="number"
 				min="1"
 				class="form-input"
@@ -123,6 +125,7 @@
 		</label>
 		<label>
 			Maximum class size<input
+				id="maxClassSize"
 				class="form-input"
 				min="1"
 				type="number"
@@ -153,6 +156,7 @@
 			{@const field = key as keyof typeof workload}
 			<label>
 				{title}<input
+					id={field}
 					class="form-input"
 					min="0"
 					type="number"
@@ -203,6 +207,7 @@
 			{/each}
 			<label>
 				Teaching scope<select
+					id={'sharedTeachers-' + i}
 					class="form-input"
 					value={link.scope === 'district' ? 'district' : 'schools'}
 					onchange={(e) =>

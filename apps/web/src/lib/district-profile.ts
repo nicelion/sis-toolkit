@@ -183,6 +183,7 @@ export type SchoolProfile<Value extends number | string = number> = {
 };
 
 export type DistrictProfile<Value extends number | string = number> = DistrictPlanning & {
+	seeds?: DistrictConfig['seeds'];
 	courseCatalog?: CourseCatalog;
 	name: string;
 	abbreviation?: string;
@@ -297,6 +298,7 @@ export function schoolConfig(
 	} = profile;
 	const common = {
 		settingsId: profile.settingsId,
+		placementLocks: profile.planning?.placementLocks,
 		...(!preview && {
 			name,
 			sourcedId: sourcedId || undefined,
@@ -376,6 +378,7 @@ export function blankSchool(): SchoolProfile<string> {
 export function districtConfig(profile: DistrictProfile): DistrictConfig {
 	return {
 		seed: profile.seed,
+		seeds: profile.seeds,
 		scheduling: profile.scheduling,
 		sharedTeachers: profile.sharedTeachers,
 		courseCatalog: profile.courseCatalog,

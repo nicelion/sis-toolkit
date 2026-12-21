@@ -56,6 +56,7 @@ export function readDistrictProfileForm(
 	const familyMode = read('familyMode');
 	const values: DistrictProfile<string> = {
 		courseCatalog,
+		seeds: saved?.seeds,
 		scheduling: saved?.scheduling,
 		sharedTeachers: saved?.sharedTeachers,
 		familyMode: familyMode === 'none' || familyMode === 'realistic' ? familyMode : 'fixed',

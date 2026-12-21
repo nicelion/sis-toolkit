@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CapacityFix from './CapacityFix.svelte';
 	import StudentPrograms from './StudentPrograms.svelte';
 	import Staffing from './Staffing.svelte';
 	import CourseGrouping from './CourseGrouping.svelte';
@@ -6,7 +7,12 @@
 	import ConfigurationFiles from './ConfigurationFiles.svelte';
 	import { enhance } from '$app/forms';
 	import { tick, untrack } from 'svelte';
-	import { listScedCourses, resolveConfig, previewGeneration } from '@nicelion/oneroster-generator';
+	import {
+		type GeneratorDiagnostic,
+		listScedCourses,
+		resolveConfig,
+		previewGeneration
+	} from '@nicelion/oneroster-generator';
 	import {
 		schoolConfig,
 		districtConfig,
@@ -224,10 +230,30 @@
 				<button
 					type="button"
 					class="block text-left text-amber-100 underline"
-					onclick={() => focus(id, d.path?.endsWith('gradeAllocations') ? 'allocation' : 'title')}
+					onclick={() =>
+						focus(
+							id,
+							d.path?.endsWith('gradeAllocations')
+								? 'allocation'
+								: d.path?.endsWith('sections')
+									? 'sections'
+									: 'title'
+						)}
 				>
-					{d.message} →
+					Error · {d.message} →
 				</button>
+				{#if !locked && d.proposedChanges && d.path?.startsWith('schools[' + index + '].')}
+					<CapacityFix
+						{config}
+						{index}
+						diagnostic={d}
+						apply={(change: NonNullable<GeneratorDiagnostic['proposedChanges']>[number]) => {
+							const course = plan.courses.find((c) => c.settingsId === d.courseSettingsId);
+							if (change.policy === 'add-sections' && course) course.sections = change.sections;
+							else draft.school.classSizePolicy = change.policy;
+						}}
+					/>
+				{/if}
 			{/each}
 		{/if}
 		<p class="mt-2 text-teal-100">
@@ -399,6 +425,7 @@
 					</label>
 					<label>
 						Sections<input
+							id={'sections-' + id}
 							class="form-input"
 							required
 							min="1"
