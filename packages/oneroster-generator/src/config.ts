@@ -3,7 +3,7 @@ import { searchPeriods, type PeriodChoices } from "./search.js";
 import { studentPrograms } from "./programs.js";
 import { checkWorkloads, teacherWorkload } from "./workload.js";
 import type { TeachingAssignment } from "./responsibilities.js";
-import { sharedTeachers, checkVisits, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
+import { shareQualifications, sharedTeachers, checkVisits, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
 import { enrollmentRequirements, usesRequirements } from "./requirements.js";
 /**
  config.ts
@@ -537,6 +537,7 @@ function resolveAttempt(input: DistrictConfig, schedules?: SchoolSchedule[], cho
   );
   if (families.mode === "none") resolved.counts.parentsPerStudent = 0;
   const plans = schools!;
+  shareQualifications(config, plans, diagnostics);
   const seed = config.seed ?? 42;
   const prepared = plans.map((plan, index) => {
     const effective = inherit(resolved, plan);
@@ -664,7 +665,7 @@ function resolveAttempt(input: DistrictConfig, schedules?: SchoolSchedule[], cho
     return school;
   });
   if (!diagnostics.length && config.sharedTeachers?.length) checkSharing(config, effectiveSchools, schedules!, diagnostics);
-  if (!diagnostics.length && choices && config.visitingStudents?.length)
+  if (!diagnostics.length && config.scheduling?.level !== "roster-only" && config.visitingStudents?.length)
     checkVisits(config, effectiveSchools, schedules!, year, diagnostics, warnings);
   if (!diagnostics.length && schedules) checkWorkloads(config, effectiveSchools, schedules, diagnostics, warnings);
   function checkTemplates(

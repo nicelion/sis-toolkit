@@ -137,3 +137,32 @@ export function checkVisits(config: DistrictConfig, schools: School[], schedules
     seen.set(key, prior.concat(added));
   }
 }
+
+// Qualifications describe the person, while assignments belong to each position.
+export function shareQualifications(config: DistrictConfig, schools: NonNullable<DistrictConfig["schools"]>,
+  diagnostics: GeneratorDiagnostic[]) {
+  const byId = new Map(schools.map(s => [s.settingsId, s]));
+  config.sharedTeachers?.forEach(({ home, hosts }, i) => {
+    const positions = [home, ...hosts].map(({ schoolSettingsId, index }) => {
+      const school = byId.get(schoolSettingsId);
+      const teacher = school?.overrides?.teachers?.find(t => t.index === index);
+      return { school, teacher, index };
+    });
+    const qualifications = positions.find(p => p.teacher?.qualifications)?.teacher?.qualifications;
+    if (!qualifications) return;
+    const key = (subjects: string[]) => JSON.stringify(subjects.map(s => s.trim().toLowerCase()).sort());
+    for (const { school, teacher, index } of positions) {
+      if (!school) continue;
+      if (teacher?.qualifications && key(teacher.qualifications) !== key(qualifications)) {
+        diagnostics.push({ severity: "error", code: "invalid_sharing", path: `sharedTeachers[${i}]`,
+          message: "Choose the same qualifications for all positions held by this teacher." });
+        return;
+      }
+      if (teacher) teacher.qualifications = qualifications;
+      else {
+        school.overrides ??= {};
+        (school.overrides.teachers ??= []).push({ index, qualifications });
+      }
+    }
+  });
+}

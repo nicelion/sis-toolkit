@@ -114,3 +114,27 @@ it("reserves the visiting student's seat with one specialist teaching on separat
   expect(staff.filter(r => r.userSourcedId === teachers[0]!.userSourcedId)).toHaveLength(2);
   expect(members.filter(e => e.userSourcedId === "student-4")).toHaveLength(2);
 });
+
+it("checks fixed visitor meetings even without a period search", () => {
+  const config = {
+    schools: schools.map(({ settingsId }) => ({ settingsId, grades: ["03"], counts: { students: 1 },
+      bellSchedule: { bells: [{ period: 1 }] },
+      courses: [{ settingsId: 2, title: "Music", sections: 1, meeting: { period: 1 } }] })),
+    visitingStudents: [{ schoolSettingsId: 20, index: 0, hostSchoolSettingsId: 10,
+      enrollments: [{ courseSettingsId: 2, sectionIndex: 0 }] }]
+  };
+  expect(generateBaseline(config).diagnostics).toContainEqual(expect.objectContaining({ code: "schedule_conflict" }));
+  expect(generateBaseline({ ...config, scheduling: { level: "roster-only" } }).valid).toBe(true);
+});
+
+it("uses the home teacher's qualifications for strict host assignments", () => {
+  const campuses = ["Music", "Art"].map((title, i) => ({
+    settingsId: schools[i]!.settingsId, counts: { teachers: 1, students: 1 }, qualificationPolicy: "strict" as const,
+    courses: [{ title, subjects: [title], sections: 1, meeting: { period: 1, weekdays: [i+1] } }],
+    bellSchedule: { bells: [{ period: 1 }] },
+    overrides: i ? { teachers: [{ index: 0, qualifications: ["Art"] }] } : undefined
+  }));
+  const result = generateBaseline({ schools: campuses, scheduling: { level: "master" },
+    sharedTeachers: [{ home: { schoolSettingsId: 20, index: 0 }, hosts: [{ schoolSettingsId: 10, index: 0 }], scope: "district" }] });
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: "unqualified_teacher", severity: "error" }));
+});
