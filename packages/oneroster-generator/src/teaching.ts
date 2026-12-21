@@ -1,4 +1,5 @@
 import { generateMersenne32Randomizer } from "@faker-js/faker";
+import { deriveStaffing } from "./staffing.js";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
 
 type School = ResolvedDistrictConfig["schools"][number];
@@ -16,6 +17,28 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
   const required = counts.classes ? Math.max(1, Math.ceil(counts.classes / limit)) : 0;
   function fail(code: string, path: string, message: string): Result<never> {
     return { valid: false, diagnostics: [{ severity: "error", code, path: `schools[${schoolIndex}].${path}`, message }] };
+  }
+  // A specific section takes precedence over a whole-course assignment, regardless of input order.
+  const owners = new Map<number, number>();
+  const pins = courses.map(() => new Map<number, number>());
+  for (const [i, override] of (school.overrides?.teachers ?? []).entries()) {
+    const { index } = override;
+    for (const [j, request] of (override.assignments ?? []).entries()) {
+      const { courseIndex: c, sectionIndex: s } = request;
+      const path = `overrides.teachers[${i}].assignments[${j}]`;
+      if (!courses[c]?.sections) return fail("invalid_course", path + ".courseIndex", "Choose a scheduled course.");
+      if (s !== undefined && s >= courses[c]!.sections) {
+        return fail("invalid_section", path + ".sectionIndex", "Choose an existing section of this course.");
+      }
+      const claims = s === undefined ? owners : pins[c]!;
+      const key = s ?? c;
+      if (claims.has(key)) return fail("conflicting_assignment", path, "Choose one primary teacher for each course or section.");
+      claims.set(key, index);
+    }
+  }
+
+  if (school.staffing === "derived") {
+    return deriveStaffing(school, (c, s) => pins[c]!.get(s) ?? owners.get(c), fail);
   }
   if (policy === "add-teachers") counts.teachers = Math.max(counts.teachers, required);
   if ((policy === "error" || (policy === "overload" && !counts.teachers)) && counts.teachers < required) {
@@ -36,32 +59,15 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
     index, rank: random.next(), load: 0, slots: 0, courses: new Set<number>(), subjects: new Set<string>()
   }));
   type Teacher = typeof staff[number];
+  for (const { index, subjects } of school.overrides?.teachers ?? []) {
+    for (const subject of subjects ?? []) staff[index]!.subjects.add(subjectKey(subject));
+  }
   const subjects = courses.map(c => c.subjects.map(subjectKey));
   function assign(teacher: Teacher, course: number, section: number) {
     assignments[course]![section] = teacher.index;
     teacher.load++;
     teacher.courses.add(course);
     for (const subject of subjects[course]!) teacher.subjects.add(subject);
-  }
-
-  // A specific section takes precedence over a whole-course assignment, regardless of input order.
-  const owners = new Map<number, number>();
-  const pins = courses.map(() => new Map<number, number>());
-  for (const [i, override] of (school.overrides?.teachers ?? []).entries()) {
-    const { index } = override;
-    for (const subject of override.subjects ?? []) staff[index]!.subjects.add(subjectKey(subject));
-    for (const [j, request] of (override.assignments ?? []).entries()) {
-      const { courseIndex: c, sectionIndex: s } = request;
-      const path = `overrides.teachers[${i}].assignments[${j}]`;
-      if (!courses[c]?.sections) return fail("invalid_course", path + ".courseIndex", "Choose a scheduled course.");
-      if (s !== undefined && s >= courses[c]!.sections) {
-        return fail("invalid_section", path + ".sectionIndex", "Choose an existing section of this course.");
-      }
-      const claims = s === undefined ? owners : pins[c]!;
-      const key = s ?? c;
-      if (claims.has(key)) return fail("conflicting_assignment", path, "Choose one primary teacher for each course or section.");
-      claims.set(key, index);
-    }
   }
 
   const open = courses.map(() => [] as number[]);
