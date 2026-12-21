@@ -19,6 +19,7 @@ export function deriveStaffing(
 
   // Reserve every explicit responsibility before filling a position's remaining sections.
   for (const [c, course] of school.courses.entries()) {
+    if (course.requiresTeacher === false) continue;
     const grades = course.grades ?? school.grades;
     const classrooms = course.keepCohorts && (course.instructionalCategory ?? "classroom-core") === "classroom-core"
       ? school.population?.cohorts?.filter(group => grades.includes(group.grade)) : undefined;

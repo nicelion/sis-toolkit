@@ -13,6 +13,7 @@ interface Node {
 export class SeatFlow {
   private nodes: Node[] = [];
   private relax: (() => void)[] = [];
+  private fallback: (() => void)[] = [];
   private possible = true;
 
   node(): Node {
@@ -33,6 +34,13 @@ export class SeatFlow {
     to.edges.push(reverse);
     if (first < max) this.relax.push(() => { forward.remaining += max - first; });
     return () => min + reverse.remaining;
+  }
+
+  // First try to meet every target, allowing spare seats above it. Only
+  // return unused demand to the root when no augmenting path remains.
+  demand(root: Node, node: Node, min: number, target: number, max: number) {
+    this.connect(root, node, target, max, target);
+    if (target > min) this.fallback.push(() => this.connect(node, root, 0, target - min));
   }
 
   solve() {
@@ -58,8 +66,8 @@ export class SeatFlow {
       }
       return 0;
     }
-    for (const strict of [true, false]) {
-      if (!strict) for (const relax of this.relax) relax();
+    for (const stage of [[], this.relax, this.fallback]) {
+      for (const relax of stage) relax();
       while (needed) {
         const used = augment(source, needed, new Set());
         if (!used) break;

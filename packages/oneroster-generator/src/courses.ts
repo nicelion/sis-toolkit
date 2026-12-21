@@ -6,6 +6,14 @@ import type { SchoolConfig } from "./config.js";
 
 /** A planned course at a school after inheritance and section allocation. */
 export interface ResolvedCourse {
+  /** Reserve time for each section unless false. */
+  scheduled?: boolean;
+  /** Include sections in staffing demand unless false. */
+  requiresTeacher?: boolean;
+  /** Include the offering in generated file sets unless false. */
+  includeInExport?: boolean;
+  /** Count this offering toward the academic load unless false. */
+  countsTowardLoad?: boolean;
   /** Optional offering-wide recurrence and fixed period. */
   meeting?: NonNullable<SchoolConfig["courses"]>[number]["meeting"];
   /** Instructional dates when bells are configured. */
@@ -139,6 +147,10 @@ export function planCourses(counts: { classes: number; courses: number }, course
     const title = (offering && supplied) || (selected?.title ?? supplied ?? "Course " + (index + 1));
     const subjects = selected && !(offering && course?.subjects) ? [selected.subject] : course?.subjects;
     return {
+      ...(course?.scheduled !== undefined && { scheduled: course.scheduled }),
+      ...(course?.requiresTeacher !== undefined && { requiresTeacher: course.requiresTeacher }),
+      ...(course?.includeInExport !== undefined && { includeInExport: course.includeInExport }),
+      ...(course?.countsTowardLoad !== undefined && { countsTowardLoad: course.countsTowardLoad }),
       ...(course?.meeting && { meeting: course.meeting }),
       ...(course?.settingsId !== undefined && { settingsId: course.settingsId }),
       ...(course?.catalogId !== undefined && { catalogId: course.catalogId }),

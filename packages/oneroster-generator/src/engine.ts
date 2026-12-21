@@ -274,7 +274,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
         termSourcedIds: [...termIds],
         subjects: course.subjects,
         subjectCodes: course.subjectCodes,
-        periods: [String(period)]
+        ...(period !== undefined && { periods: [String(period)] })
       };
       classes.push(classRow);
 

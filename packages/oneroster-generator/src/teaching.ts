@@ -14,7 +14,8 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
   const { courses, counts, maxClassesPerTeacher } = school;
   const policy = school.teacherCapacityPolicy ?? (maxClassesPerTeacher === undefined ? "skip" : "error");
   const limit = maxClassesPerTeacher ?? Infinity;
-  const required = counts.classes ? Math.max(1, Math.ceil(counts.classes / limit)) : 0;
+  const staffed = courses.reduce((n, c) => n + (c.requiresTeacher === false ? 0 : c.sections), 0);
+  const required = staffed ? Math.max(1, Math.ceil(staffed / limit)) : 0;
   function fail(code: string, path: string, message: string): Result<never> {
     return { valid: false, diagnostics: [{ severity: "error", code, path: `schools[${schoolIndex}].${path}`, message }] };
   }
@@ -27,6 +28,7 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
       const { courseIndex: c, sectionIndex: s } = request;
       const path = `overrides.teachers[${i}].assignments[${j}]`;
       if (!courses[c]?.sections) return fail("invalid_course", path + ".courseIndex", "Choose a scheduled course.");
+      if (courses[c]!.requiresTeacher === false) return fail("invalid_course", path, "Choose a course that requires a teacher.");
       if (s !== undefined && s >= courses[c]!.sections) {
         return fail("invalid_section", path + ".sectionIndex", "Choose an existing section of this course.");
       }
@@ -43,14 +45,14 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
   if (policy === "add-teachers") counts.teachers = Math.max(counts.teachers, required);
   if ((policy === "error" || (policy === "overload" && !counts.teachers)) && counts.teachers < required) {
     return fail("teacher_capacity", "counts.teachers",
-      `Staffing ${counts.classes} sections requires at least ${required} teachers. Increase staffing or change the capacity policy.`);
+      `Staffing ${staffed} sections requires at least ${required} teachers. Increase staffing or change the capacity policy.`);
   }
 
   const fixed = school.overrides?.teachers?.some(t => t.assignments?.length);
   if (previewOnly && !fixed) return { valid: true, data: [], diagnostics: [] };
 
   const assignments: TeachingPlan = courses.map(c => Array(c.sections).fill(undefined));
-  if (!counts.classes && !fixed) {
+  if (!staffed && !fixed) {
     return { valid: true, data: assignments, diagnostics: [] };
   }
   const random = generateMersenne32Randomizer();
@@ -74,6 +76,7 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
   // Reserve individual sections before spending the remaining capacity on entire courses.
   for (const specific of [true, false]) {
     for (const [c, course] of courses.entries()) {
+      if (course.requiresTeacher === false) continue;
       for (let s = 0; s < course.sections; s++) {
         if (pins[c]!.has(s) !== specific) continue;
         const index = pins[c]!.get(s) ?? owners.get(c);

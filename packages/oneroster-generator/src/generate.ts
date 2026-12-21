@@ -66,11 +66,11 @@ export function generateFileSetWithFamilyReports(input: FileSetConfig = {}, opti
   return result.valid ? { ...result, data: { roster: result.data.roster, reports } } : result;
 }
 
-export function generateRoster(input: FileSetConfig, options: GenerationOptions = {}, reports?: ReturnType<typeof familyReport>[]): Result<{ roster: AuthoredFileSet; families: Family[] }> {
+export function generateRoster(input: FileSetConfig, options?: GenerationOptions, reports?: ReturnType<typeof familyReport>[]): Result<{ roster: AuthoredFileSet; families: Family[] }> {
   const families: Family[] = [];
-  const selection = output.safeParse(options);
+  const selection = output.safeParse(options === undefined ? {} : options);
   if (!selection.success) return invalidConfig(selection.error);
-  const selected = options.files?.map(file => file.endsWith(".csv") ? file : file + ".csv");
+  const selected = options?.files?.map(file => file.endsWith(".csv") ? file : file + ".csv");
   const multi = input && typeof input === "object" && "districts" in input;
   const parsed = multiple.safeParse(multi ? input : { districts: [input] });
   if (!parsed.success) return invalidConfig(parsed.error);
@@ -126,11 +126,16 @@ export function generateRoster(input: FileSetConfig, options: GenerationOptions 
     }
     for (const [index, plan] of plans.entries()) {
       const firstFamily = families.length;
-      const district = buildRoster(plan, memberships[index]!, options, ids, location(index), userAddress(plan, location(index), addresses), families);
+      const district = buildRoster(plan, memberships[index]!, options ?? {}, ids, location(index), userAddress(plan, location(index), addresses), families);
       const members = families.slice(firstFamily);
       reports?.push(familyReport({ roster: district, families: members, settings: plan }));
       writeFamilyMetadata(district, members, plan.families?.metadata);
       if (addresses.diagnostics.length) return { valid: false, diagnostics: addresses.diagnostics };
+      if (options && plan.schools.some(s => s.courses.some(c => c.includeInExport === false))) {
+        const validation = createOneRoster({ version: "1.2" }).validate(district);
+        if (!validation.valid) return { valid: false, diagnostics: validation.diagnostics };
+        selectOfferings(district, plan);
+      }
       for (const [file, part] of Object.entries(district.files)) {
         if (selected && !selected.includes(file)) continue;
         const key = file as keyof typeof roster.files;
@@ -146,4 +151,24 @@ export function generateRoster(input: FileSetConfig, options: GenerationOptions 
   }
   const { valid, diagnostics } = createOneRoster({ version: "1.2" }).validate(roster);
   return valid ? { valid, data: { roster, families }, diagnostics: [...warnings, ...diagnostics] } : { valid, diagnostics };
+}
+
+// The baseline retains all offerings. Apply the selection only to file sets,
+// after allocating IDs and validating the full district.
+function selectOfferings({ files }: AuthoredFileSet, plan: ResolvedDistrictConfig) {
+  const offerings = plan.schools.flatMap(s => s.courses);
+  const courses = files["courses.csv"];
+  const classes = files["classes.csv"];
+  const enrollments = files["enrollments.csv"];
+  if (!courses) return;
+  const excluded = new Set(courses.rows.filter((_, i) => offerings[i]!.includeInExport === false).map(c => c.sourcedId));
+  courses.rows = courses.rows.filter(c => !excluded.has(c.sourcedId));
+  if (!courses.rows.length) delete files["courses.csv"];
+  if (!classes) return;
+  classes.rows = classes.rows.filter(c => !excluded.has(c.courseSourcedId));
+  if (!classes.rows.length) delete files["classes.csv"];
+  if (!enrollments) return;
+  const retained = new Set(classes.rows.map(c => c.sourcedId));
+  enrollments.rows = enrollments.rows.filter(e => retained.has(e.classSourcedId));
+  if (!enrollments.rows.length) delete files["enrollments.csv"];
 }

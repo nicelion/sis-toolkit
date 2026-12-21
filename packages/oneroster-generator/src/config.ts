@@ -41,9 +41,11 @@ export interface GeneratorDiagnostic {
   operationIndex?: number;
   /** Available candidates when a group selection exceeds eligibility. */
   eligibleCount?: number;
-  /** Required seats and available seats before applying a class size policy. */
+  /** Required seats. */
   expected?: number;
+  /** Available seats before applying a class size policy. */
   actual?: number;
+  /** Required seats beyond capacity. */
   missingSeats?: number;
   /** Explicit remedy used to resolve the shortfall. */
   appliedPolicy?: "add-sections" | "overfill" | "skip";
@@ -51,9 +53,24 @@ export interface GeneratorDiagnostic {
   courseSettingsId?: number;
   /** Alternatives for a section capacity conflict. */
   proposedChanges?: (
-    | { policy: "add-sections"; sections: number }
-    | { policy: "overfill"; largestClass: number }
-    | { policy: "skip"; unplaced: number }
+    | {
+        /** Class size policy to select. */
+        policy: "add-sections";
+        /** Total sections after expansion. */
+        sections: number;
+      }
+    | {
+        /** Class size policy to select. */
+        policy: "overfill";
+        /** Largest class with balanced placements. */
+        largestClass: number;
+      }
+    | {
+        /** Class size policy to select. */
+        policy: "skip";
+        /** Students missing this course. */
+        unplaced: number;
+      }
   )[];
 }
 
@@ -98,6 +115,10 @@ const courseDefinition = z.strictObject({
 });
 const catalogEntry = courseDefinition.extend({ settingsId: count, title: text });
 const course = courseDefinition.extend({
+  scheduled: z.boolean().optional(),
+  requiresTeacher: z.boolean().optional(),
+  includeInExport: z.boolean().optional(),
+  countsTowardLoad: z.boolean().optional(),
   meeting: meeting.optional(),
   catalogId: count.optional(),
   settingsId: count.optional(),
@@ -172,6 +193,8 @@ const overrides = z
 const school = identity.extend({
   /** Grade-specific requirements and alternatives by offering identity. */
   enrollmentRequirements: enrollmentRequirements.optional(),
+  /** Academic courses by grade. Omit to derive from enrollment requirements. */
+  courseLoads: z.record(text, z.strictObject({ min: count, target: count, max: count })).optional(),
   /** One source per grade. Omit for student-driven generation. */
   populationSources: populationSources.optional(),
   settingsId: count.optional(),
