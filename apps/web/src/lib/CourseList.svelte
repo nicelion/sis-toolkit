@@ -1,4 +1,8 @@
 <script lang="ts">
+	import StudentPrograms from './StudentPrograms.svelte';
+	import Staffing from './Staffing.svelte';
+	import CourseGrouping from './CourseGrouping.svelte';
+	import type { PlanningDraft } from './district-profile';
 	import { enhance } from '$app/forms';
 	import { tick, untrack } from 'svelte';
 	import { listScedCourses, resolveConfig, previewGeneration } from '@nicelion/oneroster-generator';
@@ -86,11 +90,34 @@
 				.includes(filter.trim().toLowerCase())
 		)
 	);
+	let draft = $state<PlanningDraft>(
+		untrack(() =>
+			structuredClone({
+				school: { staffing: base.staffing, periodsPerDay: base.periodsPerDay, ...school.planning },
+				teachers: school.counts.teachersPerSchool,
+				overrides: school.overrides,
+				scheduling: district.scheduling,
+				sharedTeachers: district.sharedTeachers
+			})
+		)
+	);
 	let config = $derived(
 		districtConfig({
 			...district,
+			scheduling: draft.scheduling,
+			sharedTeachers: draft.sharedTeachers,
 			courseCatalog: catalog,
-			schools: district.schools.map((s, i) => (i === index ? { ...s, offerings: plan } : s))
+			schools: district.schools.map((s, i) =>
+				i === index
+					? {
+							...s,
+							offerings: plan,
+							planning: draft.school,
+							overrides: draft.overrides,
+							counts: { ...s.counts, teachersPerSchool: draft.teachers }
+						}
+					: s
+			)
 		})
 	);
 	let preview = $derived(resolveConfig(config));
@@ -121,6 +148,7 @@
 		)
 			toggleSource(plan, id, grade, fallback);
 		setRequirement(plan, id, grade, '');
+		if (c.gradeWeights) delete c.gradeWeights[grade];
 		if (c.gradeAllocations) {
 			delete c.gradeAllocations[grade];
 			if (!Object.keys(c.gradeAllocations).length) delete c.gradeAllocations;
@@ -139,6 +167,7 @@
 </script>
 
 <form method="POST" action="?/offerings" use:enhance class="mt-6 space-y-4 text-sm">
+	<input type="hidden" name="planning" value={JSON.stringify(draft)} />
 	<input type="hidden" name="plan" value={JSON.stringify(plan)} />
 	<input type="hidden" name="catalog" value={JSON.stringify(catalog)} />
 	<div class="flex flex-wrap items-center justify-between gap-3">
@@ -186,6 +215,8 @@
 		</p>
 	</section>
 	<fieldset disabled={locked} class="min-w-0 space-y-3">
+		<StudentPrograms bind:school={draft.school} {grades} courses={plan.courses} {name} />
+		<Staffing {name} bind:draft {config} {index} />
 		<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
 			<h3 class="font-semibold">District catalog</h3>
 			<div class="grid items-end gap-3 sm:grid-cols-3">
@@ -506,6 +537,11 @@
 						{/if}
 					</div>
 				{/each}
+				<CourseGrouping
+					grades={eligible(course)}
+					bind:course={plan.courses[plan.courses.indexOf(course)]}
+					terms={district.calendar.terms.map((t) => t.title)}
+				/>
 				<button
 					type="button"
 					class="font-semibold text-teal-800"

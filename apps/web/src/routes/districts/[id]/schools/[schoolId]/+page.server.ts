@@ -4,6 +4,8 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import {
 	parseCourseSubjects,
+	planningFields,
+	type PlanningDraft,
 	type CourseDetails,
 	type CourseCatalog,
 	type OfferingPlan,
@@ -68,6 +70,14 @@ export const actions: Actions = {
 			) as OfferingPlan;
 			if (![courses, populationSources, enrollmentRequirements].every(Array.isArray)) throw Error();
 			school.offerings = { courses, populationSources, enrollmentRequirements };
+			const draft = JSON.parse(String(fields.get('planning'))) as PlanningDraft;
+			school.planning = Object.fromEntries(
+				planningFields.filter((k) => k in draft.school).map((k) => [k, draft.school[k]])
+			);
+			school.overrides = draft.overrides;
+			if (school.planning.staffing === 'explicit') school.counts.teachersPerSchool = draft.teachers;
+			district.scheduling = draft.scheduling;
+			district.sharedTeachers = draft.sharedTeachers;
 			district.courseCatalog = JSON.parse(catalog) as CourseCatalog;
 		} catch {
 			return fail(400, { values: undefined, error: 'Invalid course list.' });

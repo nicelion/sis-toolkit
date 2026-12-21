@@ -134,6 +134,28 @@ export function parseCourseSubjects(value: string): string[] {
 		.filter(Boolean);
 }
 
+export const planningFields = [
+	'staffing',
+	'qualificationPolicy',
+	'teacherWorkload',
+	'periodsPerDay',
+	'bellSchedule',
+	'maxClassesPerTeacher',
+	'teacherCapacityPolicy',
+	'maxClassSize',
+	'classSizePolicy',
+	'scheduleConflictPolicy',
+	'courseLoads',
+	'studentPrograms',
+	'placementLocks'
+] as const;
+export type SchoolPlanning = Pick<SchoolConfig, (typeof planningFields)[number]>;
+export type DistrictPlanning = Pick<DistrictConfig, 'scheduling' | 'sharedTeachers'>;
+export type PlanningDraft = DistrictPlanning & {
+	school: SchoolPlanning;
+	teachers: number;
+	overrides: SchoolConfig['overrides'];
+};
 export type OfferingPlan = Required<
 	Pick<SchoolConfig, 'courses' | 'populationSources' | 'enrollmentRequirements'>
 >;
@@ -149,6 +171,7 @@ export type SchoolProfile<Value extends number | string = number> = {
 	grades?: string[];
 	counts: Record<CountKey, Value>;
 	offerings?: OfferingPlan;
+	planning?: SchoolPlanning;
 	courseDetails?: CourseDetails[];
 	periodsPerDay?: number;
 	scheduleConflictPolicy?: SchoolConfig['scheduleConflictPolicy'];
@@ -159,7 +182,7 @@ export type SchoolProfile<Value extends number | string = number> = {
 	classSizePolicy?: SchoolConfig['classSizePolicy'];
 };
 
-export type DistrictProfile<Value extends number | string = number> = {
+export type DistrictProfile<Value extends number | string = number> = DistrictPlanning & {
 	courseCatalog?: CourseCatalog;
 	name: string;
 	abbreviation?: string;
@@ -312,10 +335,14 @@ export function schoolConfig(
 			...common,
 			...school,
 			...profile.offerings,
+			...profile.planning,
 			enrollmentRequirements: profile.offerings?.enrollmentRequirements.length
 				? profile.offerings.enrollmentRequirements
 				: school.enrollmentRequirements,
-			counts: people
+			counts:
+				profile.planning?.staffing === 'explicit'
+					? { ...people, teachers: Number(counts.teachersPerSchool) }
+					: people
 		};
 	}
 	return {
@@ -344,6 +371,8 @@ export function blankSchool(): SchoolProfile<string> {
 export function districtConfig(profile: DistrictProfile): DistrictConfig {
 	return {
 		seed: profile.seed,
+		scheduling: profile.scheduling,
+		sharedTeachers: profile.sharedTeachers,
 		courseCatalog: profile.courseCatalog,
 		families: profile.familyMode
 			? { ...profile.familyOptions, mode: profile.familyMode }

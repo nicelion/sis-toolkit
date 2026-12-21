@@ -34,7 +34,8 @@ export function toFormValues(profile: DistrictProfile): DistrictProfile<string> 
 export function readDistrictProfileForm(
 	formData: FormData,
 	savedSchools: SchoolProfile[] = [],
-	courseCatalog?: DistrictProfile['courseCatalog']
+	courseCatalog?: DistrictProfile['courseCatalog'],
+	saved?: DistrictProfile
 ) {
 	const text = (value: FormDataEntryValue | null | undefined) =>
 		typeof value === 'string' ? value.trim() : '';
@@ -55,6 +56,8 @@ export function readDistrictProfileForm(
 	const familyMode = read('familyMode');
 	const values: DistrictProfile<string> = {
 		courseCatalog,
+		scheduling: saved?.scheduling,
+		sharedTeachers: saved?.sharedTeachers,
 		familyMode: familyMode === 'none' || familyMode === 'realistic' ? familyMode : 'fixed',
 		name: read('name'),
 		abbreviation: read('abbreviation'),
@@ -74,6 +77,7 @@ export function readDistrictProfileForm(
 			const template = presets.find((p) => p.template === field('template'))?.template;
 			return {
 				...savedSchool,
+				planning: field('replaceOfferings') === 'yes' ? undefined : savedSchool?.planning,
 				offerings: field('replaceOfferings') === 'yes' ? undefined : savedSchool?.offerings,
 				overrides: undefined,
 				setup: template
