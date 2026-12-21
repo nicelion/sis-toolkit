@@ -84,6 +84,7 @@ const courseDefinition = z.strictObject({
 });
 const catalogEntry = courseDefinition.extend({ settingsId: count, title: text });
 const course = courseDefinition.extend({
+  countsTowardLoad: z.boolean().optional(),
   meeting: meeting.optional(),
   catalogId: count.optional(),
   settingsId: count.optional(),
@@ -155,6 +156,8 @@ const overrides = z
 const school = identity.extend({
   /** Grade-specific requirements and alternatives by offering identity. */
   enrollmentRequirements: enrollmentRequirements.optional(),
+  /** Academic courses by grade. Omit to derive from enrollment requirements. */
+  courseLoads: z.record(text, z.strictObject({ min: count, target: count, max: count })).optional(),
   /** One source per grade. Omit for student-driven generation. */
   populationSources: populationSources.optional(),
   settingsId: count.optional(),
