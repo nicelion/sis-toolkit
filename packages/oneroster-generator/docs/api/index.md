@@ -31,6 +31,7 @@ sidebar_position: 10
 | [FamilyReport](interfaces/FamilyReport.md) | Population observed at a revision compared with its generation preferences. |
 | [GenerationOptions](interfaces/GenerationOptions.md) | Optional output controls independent of generation settings. |
 | [GenerationPlan](interfaces/GenerationPlan.md) | Decisions made before generating people or allocating exported IDs. |
+| [GenerationRecipe](interfaces/GenerationRecipe.md) | Portable instructions for reproducing one reviewed district. |
 | [GeneratorDiagnostic](interfaces/GeneratorDiagnostic.md) | A configuration or roster diagnostic. |
 | [GradeAdvancement](interfaces/GradeAdvancement.md) | Advance selected active students by one grade. |
 | [Graduation](interfaces/Graduation.md) | Explicitly graduate students in the terminal district grade. |
@@ -127,6 +128,7 @@ sidebar_position: 10
 | [createCourse](functions/createCourse.md) | Build a course at an existing organization. |
 | [createDistrict](functions/createDistrict.md) | Start a new session from generated records. |
 | [createEnrollment](functions/createEnrollment.md) | Build an enrollment for an existing user and class. |
+| [createGenerationRecipe](functions/createGenerationRecipe.md) | Capture reviewed inputs without serializing a snapshot or connection settings. |
 | [createInvalidExport](functions/createInvalidExport.md) | Test only. Check serialized CSVs or ZIP bytes, change the parsed CSV cell preview, then check the new artifact with the same reference policy. Save the returned artifact separately for retries. A failed setup exposes no artifact. |
 | [createOrganization](functions/createOrganization.md) | Build a district organization. |
 | [createRecords](functions/createRecords.md) | Add records to a detached copy, validating all references against the complete resulting roster. |
@@ -154,6 +156,7 @@ sidebar_position: 10
 | [previewEmail](functions/previewEmail.md) | Render an email with the same normalization and primary role as generation. |
 | [previewGeneration](functions/previewGeneration.md) | Resolve the full district including enrollment and scheduling checks. |
 | [previewUsername](functions/previewUsername.md) | Render a username with the same settings and reservations as generation. |
+| [replayGenerationRecipe](functions/replayGenerationRecipe.md) | Recreate the plan, baseline and bulk exchange from a JSON document. |
 | [rerollPlan](functions/rerollPlan.md) | Preserve existing overrides and convert selected students' reviewed schedules into explicit placements. |
 | [resolveConfig](functions/resolveConfig.md) | Preview effective generation settings without generating any roster records. |
 | [resolveFamilyRole](functions/resolveFamilyRole.md) | Resolve a link before projection. Unmapped custom labels need an explicit role. |
