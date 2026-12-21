@@ -791,3 +791,25 @@ Choose `{ strategy: "new" }` to start a separate family for each student or
 first sibling's surname and individual links with known roles. A surname
 override takes precedence. An explicit `parentsPerStudent` count creates
 a separate family and cannot be combined with a strategy.
+
+### Shared teachers and visiting students
+
+Link existing school positions with district settings. Each school and host offering needs a numeric `settingsId`. Position and section indexes start at zero.
+
+```json
+{
+  "sharedTeachers": [{
+    "home": { "schoolSettingsId": 20, "index": 1 },
+    "hosts": [{ "schoolSettingsId": 10, "index": 1 }],
+    "scope": [10, 20]
+  }],
+  "visitingStudents": [{
+    "schoolSettingsId": 20, "index": 0, "hostSchoolSettingsId": 10,
+    "enrollments": [{ "courseSettingsId": 2, "sectionIndex": 0 }]
+  }]
+}
+```
+
+Use assignment overrides at each school to pin the teacher to Music. Set personal fields only at the home school. Each school counts its teaching positions, and the district emits one user with roles in both schools. Sharing requires an explicit list of permitted schools or `"scope": "district"`. A classroom or departmental core assignment blocks sharing unless the entry includes `"allowCore": true`.
+
+List one visit per student and host with all requested sections. The visitor counts toward class size at the host and toward student headcount only at the primary school.
