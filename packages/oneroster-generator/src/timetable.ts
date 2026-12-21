@@ -1,3 +1,4 @@
+import { groupAssignments } from "./responsibilities.js";
 import { usesRequirements } from "./requirements.js";
 import { planBells } from "./bells.js";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
@@ -105,6 +106,11 @@ export function planSchedule(
     const staffing = planTeaching(school, seed, schoolIndex, false, calendar);
     if (!staffing.valid) return staffing;
     const teachers = staffing.data;
+    const teams = groupAssignments(school);
+    const instructors = teachers.map((sections, c) => sections.map((lead, s) => {
+      const team = teams[c]!.get(s);
+      return team ? [...new Set(team.map(a => a.teacherIndex))] : lead === undefined ? [] : [lead];
+    }));
     const students: EnrollmentPlan = courses.map(() => []);
     const periods: number[][] = courses.map(() => []);
     const scheduled: number[] = [];
@@ -124,20 +130,17 @@ export function planSchedule(
       for (const other of scheduled) {
         if (!overlaps(c, other)) continue;
         for (const [s, period] of periods[other]!.entries()) {
-          const teacher = teachers[other]![s];
-          if (teacher !== undefined) reserve(teaching, teacher, period);
+          for (const teacher of instructors[other]![s]!) reserve(teaching, teacher, period);
           for (const student of students[other]![s]!) reserve(busy, student, period);
         }
       }
       const groups = original[c]!;
       const slots = periods[c]!;
       const blocked = (s: number, period: number) => {
-        const teacher = teachers[c]![s];
-        return teacher !== undefined && teaching.get(teacher)?.has(period);
+        return instructors[c]![s]!.some(t => teaching.get(t)?.has(period));
       };
       const reserveTeacher = (s: number, period: number) => {
-        const teacher = teachers[c]![s];
-        if (teacher !== undefined) reserve(teaching, teacher, period);
+        for (const teacher of instructors[c]![s]!) reserve(teaching, teacher, period);
       };
       // Prefer a rotating period that keeps the original balanced section intact.
       // Among imperfect choices, keep fixed seats and minimize student moves.
@@ -173,8 +176,7 @@ export function planSchedule(
       } else {
         // Compare alternatives against earlier courses only.
         for (const [s, period] of slots.entries()) {
-          const teacher = teachers[c]![s];
-          if (teacher !== undefined) teaching.get(teacher)!.delete(period);
+          for (const teacher of instructors[c]![s]!) teaching.get(teacher)!.delete(period);
         }
         const size = courses[c]!.classSize;
         const seats = size && !("target" in size) ? Math.min(capacity, "exact" in size ? size.exact : size.max) : capacity;
@@ -191,11 +193,12 @@ export function planSchedule(
           const reserved = new Set<string>();
           const available = candidate.every((period, s) => {
             if (!allowed(period)) return false;
-            const teacher = teachers[c]![s];
-            if (teacher === undefined) return true;
-            const key = teacher + "/" + period;
-            if (reserved.has(key) || blocked(s, period)) return false;
-            reserved.add(key);
+            if (blocked(s, period)) return false;
+            for (const teacher of instructors[c]![s]!) {
+              const key = teacher + "/" + period;
+              if (reserved.has(key)) return false;
+              reserved.add(key);
+            }
             return true;
           });
           if (!available) continue;

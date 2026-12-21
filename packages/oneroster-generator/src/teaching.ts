@@ -15,7 +15,7 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
   const { courses, counts, maxClassesPerTeacher } = school;
   const qualifications = new Map(school.overrides?.teachers?.filter(t => t.qualifications)
     .map(t => [t.index, t.qualifications!.map(subjectKey)]));
-  const match = school.qualificationPolicy !== "unrestricted" && (qualifications.size || school.qualificationPolicy);
+  const match = school.qualificationPolicy !== "unrestricted" && qualifications.size > 0;
   const qualified = (index: number, c: number) => {
     const keys = qualifications.get(index);
     return !keys || courses[c]!.subjects.some(subject => keys.includes(subjectKey(subject)));
@@ -51,7 +51,8 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
   const policy = school.teacherCapacityPolicy ?? (maxClassesPerTeacher === undefined ? "skip" : "error");
   const limit = maxClassesPerTeacher ?? Infinity;
   const staffed = courses.reduce((n, c) => n + (c.requiresTeacher === false ? 0 : c.sections), 0);
-  const required = staffed ? Math.max(1, Math.ceil(staffed / limit)) : 0;
+  const duties = staffed + [...extraLoads.values()].reduce((sum, n) => sum + n, 0);
+  const required = staffed ? Math.max(1, Math.ceil(duties / limit)) : 0;
   function fail(code: string, path: string, message: string): Result<never> {
     return { valid: false, diagnostics: [{ severity: "error", code, path: `schools[${schoolIndex}].${path}`, message }] };
   }
@@ -60,7 +61,7 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
     return fail("teacher_capacity", "overrides.teachers", "Release a fixed assignment or raise the section limit.");
   }
   if (school.staffing === "derived") {
-    const result = deriveStaffing(school, lead, fail, extraLoads);
+    const result = deriveStaffing(school, lead, fail, extraLoads, match ? qualifications : new Map(), qualified);
     return result.valid ? review(result.data) : result;
   }
   if (policy === "add-teachers") counts.teachers = Math.max(counts.teachers, required);
@@ -107,7 +108,7 @@ export function planTeaching(school: School, seed: number, schoolIndex: number, 
         }
         const teacher = staff[index]!;
         if (teacher.load >= limit && policy !== "overload") {
-          if (policy === "skip") continue;
+          if (policy === "skip" && !detailed) continue;
           return fail("teacher_capacity", "overrides.teachers",
             `Teacher index ${index} has more fixed sections than the limit of ${limit}. Release an assignment or raise the limit.`);
         }

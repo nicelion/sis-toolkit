@@ -65,6 +65,10 @@ export function applyCohorts(school: School, sections: EnrollmentPlan, schoolInd
       fail("Allocate a seat for every eligible classroom member.");
       continue;
     }
+    // Visiting students have a pinned seat but no host classroom.
+    for (const [student, section] of pins) {
+      if (student >= school.counts.students) assignments[section]!.push(student);
+    }
     const rule = course.classSize;
     const limit = school.classSizePolicy === "overfill" ? Infinity : school.maxClassSize ?? Infinity;
     if (assignments.some(({ length }) => length > limit ||

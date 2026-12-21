@@ -26,7 +26,7 @@ function preference(course: School["courses"][number], grades: string[], grade: 
 }
 
 export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: number) => string,
-  members: Set<number>[], shuffle: (students: number[]) => number[]): Result<void> {
+  members: Set<number>[], shuffle: (students: number[]) => number[], relaxCapacity = false): Result<void> {
   const { courses, grades, enrollmentRequirements: rules = [] } = school;
   function fail(message: string): Result<never> {
     return { valid: false, diagnostics: [{ severity: "error", code: "invalid_requirement",
@@ -45,6 +45,7 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
   const byGrade = new Map(grades.map(g => [g, [] as number[]]));
   const explicit = new Map(school.overrides?.students?.filter(o => o.enrollments).map(o => [o.index, o.enrollments!]));
   for (let i = 0; i < school.counts.students; i++) byGrade.get(gradeOf(i))!.push(i);
+  const visitors = [...explicit.keys()].filter(i => i >= school.counts.students);
   if (rules.some(rule => !byGrade.has(rule.grade))) return fail("Choose a grade offered at this school.");
 
   const limits = courses.map(course => {
@@ -54,11 +55,11 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
     const target = size && "target" in size ? size.target * course.sections : undefined;
     const min = size && "min" in size ? size.min * course.sections : 0;
     const max = size && "max" in size ? size.max * course.sections : Infinity;
-    const capacity = school.classSizePolicy === "overfill" || !school.maxClassSize ? Infinity : school.maxClassSize * course.sections;
+    const capacity = (relaxCapacity && !size && !course.gradeAllocations && !course.cohortSeats) || school.classSizePolicy === "overfill" || !school.maxClassSize ? Infinity : school.maxClassSize * course.sections;
     const requested = exact ?? allocated ?? target ?? min;
     const node = flow.node();
     flow.connect(node, root, Math.max(min, exact ?? allocated ?? target ?? 0),
-      Math.min(max, capacity, exact ?? school.counts.students));
+      Math.min(max, capacity, exact ?? school.counts.students + visitors.length));
     return { node, requested };
   });
   for (const course of courses) {
@@ -71,7 +72,8 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
   for (const [grade, students] of byGrade) {
     const pool = students.filter(i => !explicit.has(i));
     const fixed = students.filter(i => explicit.has(i));
-    const reserved = courses.map((_, c) => fixed.filter(i => explicit.get(i)!.some(e => e.courseIndex === c)).length);
+    const attending = [...fixed, ...visitors.filter(i => gradeOf(i) === grade)];
+    const reserved = courses.map((_, c) => attending.filter(i => explicit.get(i)!.some(e => e.courseIndex === c)).length);
     const available = new Set(courses.flatMap((c,i) =>
       c.sections && (!c.grades || c.grades.includes(grade)) ? [i] : []));
 
@@ -152,6 +154,11 @@ export function assignCourses(school: School, schoolIndex: number, gradeOf: (i: 
     }
   }
   if (!flow.solve()) {
+    // Retry before placing students, so the section planner can quantify the
+    // shortfall without relaxing eligibility, exact sizes or grade allocations.
+    if (!relaxCapacity && school.maxClassSize) {
+      return assignCourses(school, schoolIndex, gradeOf, members, shuffle, true);
+    }
     if (school.courseLoads) return fail("Cannot fit grade course loads. Adjust load bounds, grade allocations or section capacities.");
     return fail("Reconcile required courses, grade allocations and section capacities.");
   }

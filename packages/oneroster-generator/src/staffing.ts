@@ -8,6 +8,8 @@ export function deriveStaffing(
   fixed: (course: number, section: number) => number | undefined,
   fail: (code: string, path: string, message: string) => Result<never>,
   loads: Map<number, number>,
+  qualifications: Map<number, string[]>,
+  qualified: (index: number, course: number) => boolean,
 ): Result<TeachingPlan> {
   const limit = school.teacherCapacityPolicy === "overload" ? Infinity : school.maxClassesPerTeacher ?? Infinity;
   const groups = new Map<string, { teachers: Set<number>; open: [number, number][] }>();
@@ -49,7 +51,8 @@ export function deriveStaffing(
       while (cursor < available.length && loads.get(available[cursor]!)! >= limit) cursor++;
       if (cursor === available.length) {
         while (loads.has(next)) next++;
-        available.push(next++);
+        const specialist = [...qualifications.keys()].find(i => !loads.has(i) && qualified(i, c));
+        available.push(specialist ?? next++);
       }
       assign(available[cursor]!, c, s);
     }

@@ -268,7 +268,7 @@ Fixed district and school `sourcedId` strings reserve their values first. Duplic
 
 ## Assign teachers to sections
 
-The generator staffs each school after student enrollment determines the final section count. It balances the number of classes across teachers, keeping sections of the same course together where workloads allow. When a teacher needs another course, the planner prefers a matching subject from SCED or your own course data. The district seed breaks ties. Each staffed class has one primary teacher, and teachers use no student seats.
+The generator staffs each school after student enrollment determines the final section count. It balances the number of classes across teachers, keeping sections of the same course together where workloads allow. When a teacher needs another course, the planner prefers a matching subject from SCED or your own course data. The district seed breaks ties. Each staffed class has at most one primary teacher at a time, and teachers use no student seats.
 
 ### 1. Set the starting staff and workload limit
 
@@ -290,6 +290,23 @@ Set `teacherCapacityPolicy` alongside `maxClassesPerTeacher`. Each setting inher
 | `overload` | Distribute extra classes across existing teachers. Requires at least one teacher when there are classes. |
 | `add-teachers` | Generate enough additional teachers to cover every section within the maximum. |
 | `skip` | Keep classes and student enrollments, leaving excess sections without a teacher. This preserves zero-teacher schools when no limit or policy is set. |
+
+### Qualifications and dated responsibilities
+
+Use `overrides.teachers[].qualifications` to restrict a teacher to a list of subjects. A match on any course subject qualifies the teacher. Omit the list for a generalist or pass an empty list for no qualifications. The school or district `qualificationPolicy` defaults to `preferred`, which favors qualified staff and reports `unqualified_teacher` warnings for exceptions. Choose `strict` to reject exceptions, including fixed assignments, or `unrestricted` to ignore qualifications. The separate `subjects` preference never changes a teacher’s qualifications.
+
+For a handoff, end one lead assignment on the date the next begins. Assignment dates must fall within the class terms. For example, put these entries in `overrides.teachers` at a school with four teachers.
+
+```json
+[
+  { "index": 0, "assignments": [{ "courseIndex": 0, "endDate": "2025-10-01" }] },
+  { "index": 1, "assignments": [{ "courseIndex": 0, "beginDate": "2025-10-01" }] },
+  { "index": 2, "assignments": [{ "courseIndex": 0, "responsibility": "co-teacher" }] },
+  { "index": 3, "assignments": [{ "courseIndex": 0, "responsibility": "support" }] }
+]
+```
+
+The default responsibility is `lead`. Resolved `teachingAssignments` retain the distinction between co-teaching and support. Both export as non-primary teacher enrollments. The timetable reserves each instructor for the section’s periods across the entire class term.
 
 ### 3. Assign a course or a specific section
 
@@ -550,6 +567,14 @@ Change `classSizePolicy` and rerun the same example. The maximum counts students
 | `skip` | Fill the nine seats. The two remaining students stay in the roster without this enrollment. |
 | `error` (default) | Return a `class_capacity` diagnostic. Generation produces no partial roster. |
 
+For 125 students required to take Biology in four sections capped at 30,
+`resolveConfig` reports `class_capacity` with `expected: 125`, `actual: 120`
+and `missingSeats: 5`. Inspect `proposedChanges` to compare five sections,
+a largest class of 32, or five students left out of Biology. Selecting a
+remedy produces a warning with `appliedPolicy`. Set district-level
+`strictWarnings: ["class_capacity"]` to block generation on that warning.
+Explicit grade allocations and exact class sizes remain constraints.
+
 Leave `maxClassSize` unset for unlimited seating. Set it to a positive integer to activate the policy. Leave `coursesPerStudent` unset for all eligible courses or set it to a nonnegative integer. Zero creates no automatic student enrollments. A request for more distinct courses than a student's grade offers returns `insufficient_courses`. Extra sections of the same course cannot satisfy that request. A course with zero sections stays unscheduled.
 
 ### 4. Override a student's schedule
@@ -783,3 +808,25 @@ Choose `{ strategy: "new" }` to start a separate family for each student or
 first sibling's surname and individual links with known roles. A surname
 override takes precedence. An explicit `parentsPerStudent` count creates
 a separate family and cannot be combined with a strategy.
+
+### Shared teachers and visiting students
+
+Link existing school positions with district settings. Each school and host offering needs a numeric `settingsId`. Position and section indexes start at zero.
+
+```json
+{
+  "sharedTeachers": [{
+    "home": { "schoolSettingsId": 20, "index": 1 },
+    "hosts": [{ "schoolSettingsId": 10, "index": 1 }],
+    "scope": [10, 20]
+  }],
+  "visitingStudents": [{
+    "schoolSettingsId": 20, "index": 0, "hostSchoolSettingsId": 10,
+    "enrollments": [{ "courseSettingsId": 2, "sectionIndex": 0 }]
+  }]
+}
+```
+
+Use assignment overrides at each school to pin the teacher to Music. Set personal fields only at the home school. Each school counts its teaching positions, and the district emits one user with roles in both schools. Sharing requires an explicit list of permitted schools or `"scope": "district"`. A classroom or departmental core assignment blocks sharing unless the entry includes `"allowCore": true`.
+
+List one visit per student and host with all requested sections. The visitor counts toward class size at the host and toward student headcount only at the primary school.

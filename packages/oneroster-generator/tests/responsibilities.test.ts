@@ -60,3 +60,33 @@ it("preserves a lead handoff and concurrent team in a saved baseline and validat
     { userSourcedId: "teacher-4", primary: false }
   ]);
 });
+
+it("rejects overlapping leads and out-of-term dates before creating a roster", () => {
+  for (const [endDate, code] of [["2025-10-02", "conflicting_assignment"], ["2026-10-01", "invalid_assignment_dates"]]) {
+    const invalid = structuredClone(team);
+    invalid.overrides!.teachers![0]!.assignments![0]!.endDate = endDate;
+    expect(resolveConfig({ schools: [invalid] })).toMatchObject({ valid: false, diagnostics: [{ code }] });
+  }
+});
+
+it("reserves concurrent instructors when choosing periods", () => {
+  const config = { schools: [{
+    ...school, periodsPerDay: 1,
+    courses: ["Math", "Science"].map(title => ({ title, sections: 1 })),
+    overrides: { teachers: [
+      { index: 0, assignments: [{ courseIndex: 0 }] },
+      { index: 1, assignments: [{ courseIndex: 0, responsibility: "support" as const }, { courseIndex: 1 }] }
+    ] }
+  }] };
+  expect(unwrap(generateFileSet(config)).files["classes.csv"]!.rows.map(row => row.periods)).toEqual([["1"], ["2"]]);
+});
+
+it("derives the two positions in subject order from declared qualifications", () => {
+  const config = { schools: [{
+    ...school, staffing: "derived" as const, qualificationPolicy: "strict" as const,
+    counts: { students: 0, admins: 0 },
+    courses: ["Math", "Music"].map(title => ({ title, subjects: [title], sections: 1 }))
+  }] };
+  expect(unwrap(generateFileSet(config)).files["enrollments.csv"]!.rows.map(row => row.userSourcedId))
+    .toEqual(["teacher-2", "teacher-1"]);
+});

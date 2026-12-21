@@ -1,4 +1,5 @@
 import type { TeachingAssignment } from "./responsibilities.js";
+import { sharedTeachers, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
 import { enrollmentRequirements, usesRequirements } from "./requirements.js";
 /**
  config.ts
@@ -42,6 +43,37 @@ export interface GeneratorDiagnostic {
   operationIndex?: number;
   /** Available candidates when a group selection exceeds eligibility. */
   eligibleCount?: number;
+  /** Required seats. */
+  expected?: number;
+  /** Available seats before applying a class size policy. */
+  actual?: number;
+  /** Required seats beyond capacity. */
+  missingSeats?: number;
+  /** Explicit remedy used to resolve the shortfall. */
+  appliedPolicy?: "add-sections" | "overfill" | "skip";
+  /** Stable course identity when configured. */
+  courseSettingsId?: number;
+  /** Alternatives for a section capacity conflict. */
+  proposedChanges?: (
+    | {
+        /** Class size policy to select. */
+        policy: "add-sections";
+        /** Total sections after expansion. */
+        sections: number;
+      }
+    | {
+        /** Class size policy to select. */
+        policy: "overfill";
+        /** Largest class with balanced placements. */
+        largestClass: number;
+      }
+    | {
+        /** Class size policy to select. */
+        policy: "skip";
+        /** Students missing this course. */
+        unplaced: number;
+      }
+  )[];
 }
 
 /** A successful value or failure diagnostics without a partial value. */
@@ -178,8 +210,12 @@ const school = identity.extend({
   idFormats: idFormats.optional(),
 });
 const district = z.strictObject({
+  sharedTeachers: sharedTeachers.optional(),
+  visitingStudents: visitingStudents.optional(),
   courseCatalog: z.array(catalogEntry).optional(),
   families: familySettings.optional(),
+  /** Promote selected planning warning codes to generation errors. */
+  strictWarnings: z.array(text).optional(),
   seed: count.optional(),
   nameScope: z.enum(["school", "district"]).optional(),
   calendar: calendar.optional(),
@@ -373,6 +409,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
   const parsed = prepareSettings(input, false);
   if (!parsed.valid) return parsed;
   const { schools, defaults, ...config } = parsed.data;
+  if (config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
   const diagnostics: GeneratorDiagnostic[] = [];
   const warnings: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
@@ -474,6 +511,8 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     return { plan, effective, courses, population };
   });
   reserveFamilies(families, plans, resolved, diagnostics, prepared.map(p => p.population?.studentGrades));
+  const visits = visitorSeats(config, prepared.map(({ plan, effective, courses, population }) =>
+    ({ ...plan, ...effective, courses, population })), diagnostics);
   const effectiveSchools = prepared.map(({ plan, effective, courses, population }, index) => {
     const { counts, terms } = effective;
     if (families.mode === "none") counts.parentsPerStudent = 0;
@@ -530,12 +569,17 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       courses,
       idFormats: { ...config.idFormats, ...plan.idFormats },
     };
+    const visitors = visits[index]!;
+    if (visitors.length) school.overrides = {
+      ...plan.overrides, students: [...plan.overrides?.students ?? [], ...visitors]
+    };
     const timetable = !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
     if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts || c.cohortSeats) || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
       const result = planEnrollments(school, seed, index);
       if (result.valid) {
+        warnings.push(...result.diagnostics);
         students = result.data;
         applyCohorts(school, students, index, diagnostics);
       } else diagnostics.push(...result.diagnostics);
@@ -579,8 +623,10 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       checkOverrides(plan.overrides?.teachers, counts.teachers, effective.grades,
         `schools[${index}].overrides.teachers`, diagnostics);
     }
+    if (visitors.length) school.overrides = plan.overrides;
     return school;
   });
+  if (!diagnostics.length && config.sharedTeachers?.length) checkSharing(config, effectiveSchools, schedules!, diagnostics);
   function checkTemplates(
     school: ResolvedSettings,
     path: string,
@@ -615,10 +661,14 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       checkTemplates(school, `schools[${index}]`, school.abbreviation),
     );
   }
-  if (diagnostics.length) return { valid: false, diagnostics };
+  for (const warning of warnings) {
+    if (config.strictWarnings?.includes(warning.code)) warning.severity = "error";
+  }
+  diagnostics.push(...warnings);
+  if (diagnostics.some(d => d.severity === "error")) return { valid: false, diagnostics };
   return {
     valid: true,
-    diagnostics: warnings,
+    diagnostics,
     data: {
       ...config,
       families,
