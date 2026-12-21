@@ -30,6 +30,8 @@ export interface ResolvedCourse {
   terms?: string[];
   /** Number of classes to generate for this course. */
   sections: number;
+  /** Relative grade preferences among eligible students. Omitted weights default to one. */
+  gradeWeights?: Record<string, number>;
   /** Number of seats assigned to each grade in a mixed-grade offering. */
   gradeAllocations?: Record<string, number>;
   /** Keep each eligible classroom together in its own section. */
@@ -144,6 +146,7 @@ export function planCourses(counts: { classes: number; courses: number }, course
       ...(eligible && { grades: useSchoolGrades ? grades : eligible }),
       subjects: subjects ?? (title.includes(",") ? [] : [title]),
       terms: course?.terms ?? terms,
+      ...(course?.gradeWeights && { gradeWeights: course.gradeWeights }),
       ...(course?.gradeAllocations && { gradeAllocations: course.gradeAllocations }),
       ...(course?.keepCohorts && { keepCohorts: true }),
       ...(course?.classSize && { classSize: course.classSize }),

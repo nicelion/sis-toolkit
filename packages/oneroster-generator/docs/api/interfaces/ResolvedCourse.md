@@ -84,6 +84,14 @@ Eligible school grades. Omission allows all school grades.
 
 ***
 
+### gradeWeights?
+
+> `optional` **gradeWeights?**: `Record`\<`string`, `number`\>
+
+Relative grade preferences among eligible students. Omitted weights default to one.
+
+***
+
 ### instructionalCategory?
 
 > `optional` **instructionalCategory?**: `string`

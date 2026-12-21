@@ -1,3 +1,4 @@
+import { assignCourses, usesRequirements } from "./requirements.js";
 import { generateMersenne32Randomizer } from "@faker-js/faker";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
 
@@ -44,8 +45,12 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
       else {
         const section = sections[c]![s];
         if (!section) return fail("invalid_section", path + ".sectionIndex", "Choose an existing section of this course.");
+        const size = courses[c]!.classSize;
+        if (size && !("target" in size) && section.length >= ("exact" in size ? size.exact : size.max)) {
+          return fail("class_capacity", path + ".sectionIndex", "These assignments exceed the section's class size.");
+        }
         if (section.length >= limit && policy !== "overfill") {
-          if (policy === "skip") continue;
+          if (policy === "skip" && !usesRequirements(school)) continue;
           return fail("class_capacity", path + ".sectionIndex",
             "The requested section is full. Omit the section index to allow another section.");
         }
@@ -91,7 +96,10 @@ export function planEnrollments(school: School, seed: number, schoolIndex: numbe
   }
 
   const flexible: number[] = [];
-  for (let student = 0; student < counts.students; student++) {
+  if (usesRequirements(school)) {
+    const result = assignCourses(school, schoolIndex, grade, members, items => shuffle(items, next));
+    if (!result.valid) return result;
+  } else for (let student = 0; student < counts.students; student++) {
     if (byStudent.get(student)?.enrollments) continue;
     const choices = eligible(student);
     if (coursesPerStudent === undefined || coursesPerStudent === choices.length) {

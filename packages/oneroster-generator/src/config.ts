@@ -1,3 +1,4 @@
+import { enrollmentRequirements, usesRequirements } from "./requirements.js";
 /**
  config.ts
  @nicelion/oneroster-generator
@@ -94,6 +95,8 @@ const course = courseDefinition.extend({
   keepCohorts: z.boolean().optional(),
   /** Section sizes used to establish a course-driven population. */
   classSize: classSize.optional(),
+  /** Relative grade preferences among eligible students. Omitted weights default to one. */
+  gradeWeights: z.record(text, z.number().nonnegative()).optional(),
   /** Number of seats assigned to each grade in a mixed-grade offering. */
   gradeAllocations: z.record(text, count).optional(),
 });
@@ -151,6 +154,8 @@ const overrides = z
   })
   .partial();
 const school = identity.extend({
+  /** Grade-specific requirements and alternatives by offering identity. */
+  enrollmentRequirements: enrollmentRequirements.optional(),
   /** One source per grade. Omit for student-driven generation. */
   populationSources: populationSources.optional(),
   settingsId: count.optional(),
@@ -508,7 +513,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     };
     const timetable = !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
-    if (!diagnostics.length && (timetable || courses.some(course => course.keepCohorts) || effective.maxClassSize !== undefined ||
+    if (!diagnostics.length && (timetable || usesRequirements(school) || courses.some(c => c.keepCohorts) || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
       const result = planEnrollments(school, seed, index);
       if (result.valid) {
