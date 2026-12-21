@@ -7,7 +7,7 @@
   "out": "docs/api",
   "name": "Generator API reference",
   "intentionallyNotExported": [
-    "GeneratedKind",
+    "GeneratedKind", "setup", "GradePlan",
     "Row",
     "idFormats",
     "files",

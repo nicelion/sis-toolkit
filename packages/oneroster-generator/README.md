@@ -20,6 +20,31 @@ Migration binds student and teacher course indexes and explicit family school in
 
 For school-specific student, staff and fixed parent name streams, set `nameScope: "school"`. The default district stream preserves existing seeded names. Realistic families and shared surnames remain district-wide. Changing population counts can change family groupings and generated sequential IDs.
 
+### Start from a school template
+
+Use `listSchoolTemplates()` to choose a grade span. A custom template requires explicit grades.
+
+```ts
+const result = resolveSchoolTemplate({
+  template: "k8", settingsId: 7,
+  district: { classrooms: 4, classSize: 24, sectionSize: 25 },
+  school: { specials: ["Art", "PE"] },
+  byGrade: { "06": { students: 101 } },
+  offerings: [{ grade: "06", subject: "Math", sections: 6 }]
+});
+if (result.valid) {
+  console.log(result.data.resolved);
+  const baseline = generateBaseline({ schools: [result.data.school] });
+}
+```
+
+Classroom grades multiply classrooms by class size. Departmental grades use one population cohort per grade
+and regroup students for each subject. Section recommendations round demand divided by section size up.
+Here Math has six sections despite a recommendation of five. Remove the override to restore five.
+Use `variation: { seed: 42, percent: 10 }` to vary preset classroom sizes and departmental populations
+by school settings ID and grade. Explicit values stay fixed. Reuse the template input without the
+school settings ID or individual `overrides`. Supply these separately for each school.
+
 ### Offer a district course at several schools
 
 Give each entry in `courseCatalog` a unique numeric `settingsId` and a title. Reference that ID with `catalogId` in a school's `courses` or in `defaults.courses`. Each offering has its own settings ID, section count and calendar terms. Omit `catalogId` to define a local course.

@@ -174,7 +174,7 @@ const person = z.strictObject({
 });
 export const studentOverride = person.extend({ grade: text.optional() });
 export const personOverride = person;
-const overrides = z
+export const overrides = z
   .strictObject({
     students: z.array(studentOverride.extend({
       enrollments: z.array(z.strictObject({
