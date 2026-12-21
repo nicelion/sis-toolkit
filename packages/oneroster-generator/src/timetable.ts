@@ -1,3 +1,4 @@
+import { usesRequirements } from "./requirements.js";
 import { planBells } from "./bells.js";
 import type { ResolvedDistrictConfig, Result } from "./config.js";
 import type { EnrollmentPlan } from "./enrollments.js";
@@ -168,7 +169,9 @@ export function planSchedule(
           const teacher = teachers[c]![s];
           if (teacher !== undefined) teaching.get(teacher)!.delete(period);
         }
-        const match = (candidate: number[]) => matchSections(groups, candidate, busy, pinned[c]!, explicit, capacity);
+        const size = courses[c]!.classSize;
+        const seats = size && !("target" in size) ? Math.min(capacity, "exact" in size ? size.exact : size.max) : capacity;
+        const match = (candidate: number[]) => matchSections(groups, candidate, busy, pinned[c]!, explicit, seats);
         let best = match(slots);
         // A rotation through the same periods as a previous course lets whole
         // groups trade sections, even if no single section has a free period.
@@ -212,8 +215,8 @@ export function planSchedule(
           students[c] = groups;
         } else {
           for (const id of missing) {
-            if (policy === "skip" && !explicit.has(id)) continue;
-            if (policy === "add-sections" && !pinned[c]!.has(id)) {
+            if (policy === "skip" && !explicit.has(id) && !usesRequirements(school)) continue;
+            if (policy === "add-sections" && !size && !pinned[c]!.has(id)) {
               for (let p = 1; p <= limit; p++) {
                 if (!allowed(p) || busy.get(id)?.has(p) || [...extra[c]!.values()].includes(p)) continue;
                 extra[c]!.set(groups.length, p);
