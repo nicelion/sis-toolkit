@@ -10,11 +10,85 @@ A planned course at a school after inheritance and section allocation.
 
 ## Properties
 
+### catalogId?
+
+> `optional` **catalogId?**: `number`
+
+District catalog settings ID, omitted for local courses.
+
+***
+
+### classSize?
+
+> `optional` **classSize?**: \{ `max`: `number`; `min`: `number`; \} \| \{ `exact`: `number`; \} \| \{ `target`: `number`; \}
+
+Section sizes used to establish a course-driven population.
+
+#### Union Members
+
+##### Type Literal
+
+\{ `max`: `number`; `min`: `number`; \}
+
+##### max
+
+> **max**: `number` = `size`
+
+Inclusive maximum students per section.
+
+##### min
+
+> **min**: `number` = `size`
+
+Inclusive minimum students per section.
+
+***
+
+##### Type Literal
+
+\{ `exact`: `number`; \}
+
+##### exact
+
+> **exact**: `number` = `size`
+
+Students in each section.
+
+***
+
+##### Type Literal
+
+\{ `target`: `number`; \}
+
+##### target
+
+> **target**: `number` = `size`
+
+Average students per section with seeded variation.
+
+***
+
+### gradeAllocations?
+
+> `optional` **gradeAllocations?**: `Record`\<`string`, `number`\>
+
+Number of seats assigned to each grade in a mixed-grade offering.
+
+***
+
 ### grades?
 
 > `optional` **grades?**: `string`[]
 
-Offered grades eligible for this SCED course. Local courses use all school grades.
+Eligible school grades. Omission allows all school grades.
+
+***
+
+### instructionalCategory?
+
+> `optional` **instructionalCategory?**: `string`
+
+Purpose of instruction at this school, independent of subject.
 
 ***
 
@@ -31,6 +105,14 @@ Five-digit SCED course code when a catalog course was selected.
 > **sections**: `number`
 
 Number of classes to generate for this course.
+
+***
+
+### settingsId?
+
+> `optional` **settingsId?**: `number`
+
+Persistent identity within the school.
 
 ***
 

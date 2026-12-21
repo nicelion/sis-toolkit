@@ -34,6 +34,7 @@ sidebar_position: 10
 | [InvalidExport](interfaces/InvalidExport.md) | A successful setup means every requested diagnostic appeared at its target. |
 | [ParentInput](interfaces/ParentInput.md) | Link each new parent to existing students. |
 | [PersonOverride](interfaces/PersonOverride.md) | Values for one position within a batch. |
+| [Population](interfaces/Population.md) | Distinct student population established by course offerings. |
 | [Preview](interfaces/Preview.md) | Reviewable proposal for a single child revision. |
 | [RecipeStart](interfaces/RecipeStart.md) | Recreate a district under the pinned versions. |
 | [RecordChange](interfaces/RecordChange.md) | A net difference identified within one file. |
@@ -90,6 +91,7 @@ sidebar_position: 10
 | [RosterRow](type-aliases/RosterRow.md) | One authored row of any supported file. |
 | [SchoolConfig](type-aliases/SchoolConfig.md) | Organization identity and settings specific to a single school. |
 | [SchoolCreation](type-aliases/SchoolCreation.md) | Add an empty school under the current district with inherited generation settings. |
+| [SettingsIdentityResult](type-aliases/SettingsIdentityResult.md) | A district with persistent settings identities or diagnostics for invalid input. |
 | [StaffArrival](type-aliases/StaffArrival.md) | Serializable staff request. |
 | [StudentArrival](type-aliases/StudentArrival.md) | Serializable student request. |
 | [UserSelection](type-aliases/UserSelection.md) | Select explicit people in order or take a deterministic sample. |
@@ -131,6 +133,7 @@ sidebar_position: 10
 | [generateParents](functions/generateParents.md) | Build a request to link each new parent to the listed students. |
 | [generateStaff](functions/generateStaff.md) | Build an arrival with a specific staff role. |
 | [generateStudents](functions/generateStudents.md) | Build a student arrival. Overrides use zero-based positions in this request. |
+| [identifySettings](functions/identifySettings.md) | Give a copy of a legacy district persistent settings identities before editing it. |
 | [importBaseline](functions/importBaseline.md) | Start a district from complete bulk records and explicit conventions for future generation. |
 | [listScedCourses](functions/listScedCourses.md) | SCED definitions with OneRoster-safe subject names, optionally limited to offered grades. |
 | [nextGrades](functions/nextGrades.md) | Preview advancement in the supplied grade order. Missing, unknown or final grades cannot advance. |
