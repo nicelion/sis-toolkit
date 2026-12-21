@@ -1,3 +1,5 @@
+import sarah from "../examples/sarah.json" with { type: "json" };
+import type { DistrictConfig } from "../src/index.js";
 import { createOneRoster } from "@nicelion/oneroster";
 import { expect, it } from "vitest";
 import { generateBaseline, openDistrict, resolveConfig, type Result } from "../src/index.js";
@@ -64,4 +66,23 @@ it("reserves an exact Music seat without counting the visitor toward host headco
   expect(seats).toHaveLength(5);
   expect(seats.filter(e => e.userSourcedId === "student-4")).toHaveLength(1);
   expect(resolveConfig({ ...config, schools: [{ ...host, maxClassSize: 2 }, schools[1]!] }).valid).toBe(false);
+});
+
+it("seats the visitor alongside the host cohort", () => {
+  const host = { ...schools[0]!, counts: { teachers: 2 },
+    populationSources: [{ grade: "03", cohorts: { count: 1, size: 2 } }],
+    courses: schools[0]!.courses.map(course => ({ ...course, keepCohorts: true })) };
+  const visitingStudents = [{ schoolSettingsId: 20, index: 0, hostSchoolSettingsId: 10,
+    enrollments: [{ courseSettingsId: 2, sectionIndex: 0 }] }];
+  const { files } = unwrap(generateBaseline({ schools: [host, schools[1]!], visitingStudents })).roster;
+  expect(files["enrollments.csv"]!.rows.filter(e => e.userSourcedId === "student-3" && e.schoolSourcedId === "school-1")).toHaveLength(1);
+});
+
+it("preserves an existing teacher's parent and guardian responsibilities at both schools", () => {
+  const config = sarah as DistrictConfig;
+  const { files } = unwrap(generateBaseline({ ...config, schools: config.schools!.map((s, settingsId) => ({ ...s, settingsId })),
+    sharedTeachers: [{ home: { schoolSettingsId: 0, index: 0 }, hosts: [{ schoolSettingsId: 1, index: 0 }], scope: "district" }]
+  })).roster;
+  expect(files["roles.csv"]!.rows.filter(r => r.userSourcedId === "sarah").map(r => r.role).sort())
+    .toEqual(["guardian", "parent", "parent", "teacher", "teacher"]);
 });
