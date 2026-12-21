@@ -17,6 +17,7 @@ export {
   type PersonOverride, type StudentOverride, type ArrivalInput, type StudentInput, type ParentInput, type StaffInput, type CreationOperation, type StudentArrival, type ParentArrival, type StaffArrival
 } from "./creation.js";
 export { listScedCourses } from "./courses.js";
+export type { TeachingAssignment } from "./responsibilities.js";
 export type { Population } from "./population.js";
 export type { ResolvedCourse } from "./courses.js";
 export { importBaseline } from "./import.js";

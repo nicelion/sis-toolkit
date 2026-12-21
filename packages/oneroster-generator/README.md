@@ -293,7 +293,7 @@ Fixed district and school `sourcedId` strings reserve their values first. Duplic
 
 ## Assign teachers to sections
 
-The generator staffs each school after student enrollment determines the final section count. It balances the number of classes across teachers, keeping sections of the same course together where workloads allow. When a teacher needs another course, the planner prefers a matching subject from SCED or your own course data. The district seed breaks ties. Each staffed class has one primary teacher, and teachers use no student seats.
+The generator staffs each school after student enrollment determines the final section count. It balances the number of classes across teachers, keeping sections of the same course together where workloads allow. When a teacher needs another course, the planner prefers a matching subject from SCED or your own course data. The district seed breaks ties. Each staffed class has at most one primary teacher at a time, and teachers use no student seats.
 
 ### 1. Set the starting staff and workload limit
 
@@ -315,6 +315,23 @@ Set `teacherCapacityPolicy` alongside `maxClassesPerTeacher`. Each setting inher
 | `overload` | Distribute extra classes across existing teachers. Requires at least one teacher when there are classes. |
 | `add-teachers` | Generate enough additional teachers to cover every section within the maximum. |
 | `skip` | Keep classes and student enrollments, leaving excess sections without a teacher. This preserves zero-teacher schools when no limit or policy is set. |
+
+### Qualifications and dated responsibilities
+
+Use `overrides.teachers[].qualifications` to restrict a teacher to a list of subjects. A match on any course subject qualifies the teacher. Omit the list for a generalist or pass an empty list for no qualifications. The school or district `qualificationPolicy` defaults to `preferred`, which favors qualified staff and reports `unqualified_teacher` warnings for exceptions. Choose `strict` to reject exceptions, including fixed assignments, or `unrestricted` to ignore qualifications. The separate `subjects` preference never changes a teacher’s qualifications.
+
+For a handoff, end one lead assignment on the date the next begins. Assignment dates must fall within the class terms. For example, put these entries in `overrides.teachers` at a school with four teachers.
+
+```json
+[
+  { "index": 0, "assignments": [{ "courseIndex": 0, "endDate": "2025-10-01" }] },
+  { "index": 1, "assignments": [{ "courseIndex": 0, "beginDate": "2025-10-01" }] },
+  { "index": 2, "assignments": [{ "courseIndex": 0, "responsibility": "co-teacher" }] },
+  { "index": 3, "assignments": [{ "courseIndex": 0, "responsibility": "support" }] }
+]
+```
+
+The default responsibility is `lead`. Resolved `teachingAssignments` retain the distinction between co-teaching and support. Both export as non-primary teacher enrollments. The timetable reserves each instructor for the section’s periods across the entire class term.
 
 ### 3. Assign a course or a specific section
 

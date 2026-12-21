@@ -48,7 +48,8 @@ export function checkSharing(config: DistrictConfig, schools: School[], schedule
       locations.add(s);
       if (!allowCore && school.courses.some((course, c) => {
         const category = course.instructionalCategory ?? (course.keepCohorts ? "classroom-core" : "");
-        return /(^|-)core$/i.test(category) && schedules[s]!.teachers[c]!.includes(index);
+        return /(^|-)core$/i.test(category) && (schedules[s]!.teachers[c]!.includes(index) ||
+          school.teachingAssignments?.some(a => a.courseIndex === c && a.teacherIndex === index));
       })) return fail("Keep core teaching at one school or explicitly allow core sharing.");
     }
   });

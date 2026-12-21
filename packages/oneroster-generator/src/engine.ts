@@ -1,3 +1,4 @@
+import { groupAssignments, type TeachingAssignment } from "./responsibilities.js";
 import { teacherLinks } from "./sharing.js";
 import { explicitFamilies } from "./explicit.js";
 import { assignmentKey, familyDefaults, type Family } from "./families.js";
@@ -261,6 +262,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
     const schoolOrdinal = schoolIndex + 1;
     const { grades, courses: plannedCourses } = plan.schools[schoolIndex]!;
     const schedule = schedules[schoolIndex]!;
+    const teams = groupAssignments(plan.schools[schoolIndex]!);
     const allocations = plannedCourses.map(({ title, subjects, scedCode, grades: courseGrades, terms: choices }, courseIndex) => {
       courseOrdinal += 1;
       const courseId = allocate("course", `${prefixes.course}-${schoolOrdinal}-${courseIndex + 1}`, schoolIndex);
@@ -279,12 +281,12 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       courses.push(course);
       return {
         course, periods: plannedCourses[courseIndex]!.sectionPeriods ?? schedule.periods[courseIndex]!, members: schedule.students[courseIndex]!,
-        teachers: schedule.teachers[courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? []
+        teams: teams[courseIndex]!, teachers: schedule.teachers[courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? []
       };
     });
 
     let classIndex = 0;
-    for (const { course, termIds, members, teacherIndex, period } of coursesForClasses(allocations)) {
+    for (const { course, termIds, members, team, teacherIndex, period } of coursesForClasses(allocations)) {
       classOrdinal += 1;
       const classId = allocate("class", `${prefixes.class}-${schoolOrdinal}-${classIndex + 1}`, schoolIndex);
       const classRow: ClassRow = {
@@ -305,20 +307,22 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       };
       classes.push(classRow);
 
-      const teacher = teacherIndex === undefined ? undefined : school.teachers[teacherIndex];
-      if (teacher) {
-        enrollments.push(
-          createEnrollment(
-            allocate("enrollment", `${prefixes.enrollment}-${classId}-${teacher.sourcedId}`, schoolIndex),
-            classId,
-            school.sourcedId,
-            teacher.sourcedId,
-            "teacher",
-            true,
-            status,
-            dateLastModified
-          )
-        );
+      const responsibilities = team ?? (teacherIndex === undefined ? [] : [
+        { teacherIndex, responsibility: "lead", beginDate: undefined, endDate: undefined }
+      ]);
+      const enrolled = new Set<number>();
+      for (const assignment of responsibilities) {
+        const { teacherIndex, responsibility, beginDate, endDate } = assignment;
+        const teacher = school.teachers[teacherIndex]!;
+        const suffix = enrolled.has(teacherIndex) ? "-" + (beginDate ?? endDate) : "";
+        enrolled.add(teacherIndex);
+        enrollments.push({
+          ...createEnrollment(
+            allocate("enrollment", `${prefixes.enrollment}-${classId}-${teacher.sourcedId}${suffix}`, schoolIndex),
+            classId, school.sourcedId, teacher.sourcedId, "teacher", responsibility === "lead", status, dateLastModified
+          ),
+          ...(beginDate && { beginDate }), ...(endDate && { endDate })
+        });
       }
 
       for (const index of members) {
@@ -433,13 +437,14 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
 
 // Visit each course in order until its resolved allocation is exhausted.
 function* coursesForClasses(allocations: {
+  teams: Map<number, TeachingAssignment[]>;
   course: CourseRow; members: number[][]; termIds: string[]; periods: number[] | string[]; teachers: (number | undefined)[];
 }[]) {
   let remaining = allocations;
   for (let section = 0; remaining.length; section++) {
     remaining = remaining.filter(({ members }) => section < members.length);
-    for (const { course, members, termIds, periods, teachers } of remaining) {
-      yield { course, members: members[section]!, termIds, period: periods[section]!, teacherIndex: teachers[section] };
+    for (const { course, members, termIds, periods, teachers, teams } of remaining) {
+      yield { course, team: teams.get(section), members: members[section]!, termIds, period: periods[section]!, teacherIndex: teachers[section] };
     }
   }
 }

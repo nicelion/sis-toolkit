@@ -54,6 +54,7 @@ sidebar_position: 10
 | [StaffRoleChange](interfaces/StaffRoleChange.md) | Replace a staff membership in its original organization. |
 | [StudentInput](interfaces/StudentInput.md) | Student count, school, optional class and parent choices and indexed values. |
 | [StudentOverride](interfaces/StudentOverride.md) | Student-specific values. |
+| [TeachingAssignment](interfaces/TeachingAssignment.md) | A teacher’s responsibility for one section, with optional boundaries within the class terms. |
 | [TemporaryReference](interfaces/TemporaryReference.md) | Name of a single earlier creation in the same scenario. |
 | [TermMapping](interfaces/TermMapping.md) | Assign classes in one source term to one or more destination terms. |
 | [UserCriteria](interfaces/UserCriteria.md) | Select people with an active role on the effective date. |
