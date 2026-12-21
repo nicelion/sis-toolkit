@@ -1,6 +1,7 @@
+import { searchPeriods, type PeriodChoices } from "./search.js";
 import { checkWorkloads, teacherWorkload } from "./workload.js";
 import type { TeachingAssignment } from "./responsibilities.js";
-import { sharedTeachers, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
+import { sharedTeachers, checkVisits, checkSharing, visitingStudents, visitorSeats } from "./sharing.js";
 import { enrollmentRequirements, usesRequirements } from "./requirements.js";
 /**
  config.ts
@@ -213,6 +214,14 @@ const school = identity.extend({
   idFormats: idFormats.optional(),
 });
 const district = z.strictObject({
+  /** Explicit scheduling uses a fixed day unless a conflict policy is selected. */
+  scheduling: z.strictObject({
+    level: z.enum(["roster-only", "periods", "master"]),
+    /** Four, 32 (default), or 256 deterministic district attempts. */
+    strategy: z.enum(["fast", "balanced", "thorough"]).optional(),
+    /** Override the strategy budget, including the initial placement. */
+    maxAttempts: z.int().positive().optional()
+  }).optional(),
   sharedTeachers: sharedTeachers.optional(),
   visitingStudents: visitingStudents.optional(),
   courseCatalog: z.array(catalogEntry).optional(),
@@ -415,8 +424,15 @@ export function resolveConfig(
 export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): Result<ResolvedDistrictConfig> {
   const parsed = prepareSettings(input, false);
   if (!parsed.valid) return parsed;
-  const { schools, defaults, ...config } = parsed.data;
-  if (defaults?.teacherWorkload || schools?.some(s => s.teacherWorkload) || config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
+  const settings = parsed.data.scheduling;
+  if (!settings || settings.level === "roster-only") return resolveAttempt(parsed.data, schedules);
+  return searchPeriods(settings, schedules, (trial, choices) =>
+    resolveAttempt(structuredClone(parsed.data), trial, choices));
+}
+
+function resolveAttempt(input: DistrictConfig, schedules?: SchoolSchedule[], choices?: PeriodChoices): Result<ResolvedDistrictConfig> {
+  const { schools, defaults, ...config } = input;
+  if (config.scheduling || defaults?.teacherWorkload || schools?.some(s => s.teacherWorkload) || config.sharedTeachers?.length || config.visitingStudents?.length) schedules ??= [];
   const diagnostics: GeneratorDiagnostic[] = [];
   const warnings: GeneratorDiagnostic[] = [];
   const year = resolveCalendar(config.calendar);
@@ -615,7 +631,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       }
     }
     if (!diagnostics.length && timetable) {
-      const result = planSchedule(school, students, year, seed, index);
+      const result = planSchedule(school, students, year, seed, index, config.scheduling, choices);
       if (result.valid) {
         warnings.push(...result.diagnostics);
         schedules?.push(result.data);
@@ -634,6 +650,8 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     return school;
   });
   if (!diagnostics.length && config.sharedTeachers?.length) checkSharing(config, effectiveSchools, schedules!, diagnostics);
+  if (!diagnostics.length && choices && config.visitingStudents?.length)
+    checkVisits(config, effectiveSchools, schedules!, year, diagnostics, warnings);
   if (!diagnostics.length && schedules) checkWorkloads(config, effectiveSchools, schedules, diagnostics, warnings);
   function checkTemplates(
     school: ResolvedSettings,

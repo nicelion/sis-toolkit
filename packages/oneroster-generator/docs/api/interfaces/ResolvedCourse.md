@@ -194,7 +194,7 @@ Reserve time for each section unless false.
 
 > `optional` **sectionPeriods?**: `string`[]
 
-Assigned period label for each section when bells are configured.
+Assigned period label for each section when scheduling is explicit or bells are configured.
 
 ***
 

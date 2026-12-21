@@ -18,7 +18,7 @@ export interface ResolvedCourse {
   meeting?: NonNullable<SchoolConfig["courses"]>[number]["meeting"];
   /** Instructional dates when bells are configured. */
   meetingDates?: string[];
-  /** Assigned period label for each section when bells are configured. */
+  /** Assigned period label for each section when scheduling is explicit or bells are configured. */
   sectionPeriods?: string[];
   /** Persistent identity within the school. */
   settingsId?: number;

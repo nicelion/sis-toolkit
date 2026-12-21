@@ -28,7 +28,7 @@ function assignments(school: School, schedule: SchoolSchedule, index: number) {
     teacher === index ? [{ courseIndex, sectionIndex, beginDate: undefined, endDate: undefined }] : []));
 }
 
-function time({ day, period }: Lesson) {
+export function time({ day, period }: Pick<Lesson, "day" | "period">) {
   const bell = day.bells.find(b => "period" in b && String(b.period) === period);
   const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
   return bell?.start && bell.end ? { start: minutes(bell.start), end: minutes(bell.end) } : undefined;
@@ -112,7 +112,7 @@ export function checkWorkloads(config: DistrictConfig, schools: School[], schedu
       }
       const cycles = new Map<number, number>();
       const length = school.bellSchedule?.cycle?.length;
-      const starts = length ? school.instructionalDays!.filter((_, i) => i % length === 0) : [];
+      const starts = length && school.instructionalDays ? school.instructionalDays.filter((_, i) => i % length === 0) : [];
       for (const [date, lessons] of days) {
         if (lessons.length > (rules.maxPeriodsPerDay ?? Infinity)) {
           return fail(`Reduce ${lessons.length} periods on ${date} to ${rules.maxPeriodsPerDay}.`);

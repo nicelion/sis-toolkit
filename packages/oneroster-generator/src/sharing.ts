@@ -1,3 +1,4 @@
+import { time } from "./workload.js";
 import { z } from "zod";
 import type { DistrictConfig, GeneratorDiagnostic, ResolvedDistrictConfig } from "./config.js";
 import type { SchoolSchedule } from "./timetable.js";
@@ -88,4 +89,51 @@ export function visitorSeats(config: DistrictConfig, schools: Source[], diagnost
       enrollments: enrollments.map(e => ({ ...e, courseIndex: host.courses.findIndex(c => c.settingsId === e.courseSettingsId) })) });
   });
   return seats;
+}
+
+// Visitors have one primary identity even when they attend several hosts.
+export function checkVisits(config: DistrictConfig, schools: School[], schedules: SchoolSchedule[],
+  calendar: ResolvedDistrictConfig["calendar"], diagnostics: GeneratorDiagnostic[], warnings: GeneratorDiagnostic[]) {
+  const byId = new Map(schools.map((school, i) => [school.settingsId, i]));
+  const offsets = schools.map(s => s.counts.students);
+  const days = schools.map(s => new Map(s.instructionalDays?.map(day => [day.date, day])));
+  function lessons(s: number, student: number) {
+    return schedules[s]!.students.flatMap((groups, c) => {
+      const section = groups.findIndex(group => group.includes(student));
+      const course = schools[s]!.courses[c]!;
+      const period = course.sectionPeriods?.[section];
+      if (!period) return [];
+      const terms = calendar.terms.filter(term => course.terms?.includes(term.title));
+      return [{ s, course, period, terms }];
+    });
+  }
+  const seen = new Map<string, ReturnType<typeof lessons>>();
+  for (const [i, visit] of (config.visitingStudents ?? []).entries()) {
+    const path = `visitingStudents[${i}]`;
+    const key = visit.schoolSettingsId + "/" + visit.index;
+    const prior = seen.get(key) ?? lessons(byId.get(visit.schoolSettingsId)!, visit.index);
+    const host = byId.get(visit.hostSchoolSettingsId)!;
+    const added = lessons(host, offsets[host]!++);
+    let unchecked = false;
+    for (const a of prior) for (const b of added) {
+      if (!a.terms.some(x => b.terms.some(y => x.startDate < y.endDate && y.startDate < x.endDate))) continue;
+      const dates = b.course.meetingDates;
+      const overlap = a.course.meetingDates && dates ? a.course.meetingDates.some(date => {
+        if (!dates.includes(date)) return false;
+        const first = time({ day: days[a.s]!.get(date)!, period: a.period });
+        const second = time({ day: days[b.s]!.get(date)!, period: b.period });
+        if (first && second) return first.start < second.end && second.start < first.end;
+        unchecked = true;
+        return a.period === b.period;
+      }) : a.period === b.period;
+      if (overlap) {
+        diagnostics.push({ severity: "error", code: "schedule_conflict", path,
+          message: `Choose separate periods for ${a.course.title} and ${b.course.title} for visiting student ${visit.index}.` });
+        return;
+      }
+    }
+    if (unchecked) warnings.push({ severity: "warning", code: "unchecked_schedule", path,
+      message: "Compared period labels. Provide timed bells to verify clock times across campuses." });
+    seen.set(key, prior.concat(added));
+  }
 }

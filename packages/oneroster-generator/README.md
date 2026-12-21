@@ -349,7 +349,7 @@ For a handoff, end one lead assignment on the date the next begins. Assignment d
 ]
 ```
 
-The default responsibility is `lead`. Resolved `teachingAssignments` retain the distinction between co-teaching and support. Both export as non-primary teacher enrollments. The timetable reserves each instructor for the section’s periods across the entire class term.
+The default responsibility is `lead`. Resolved `teachingAssignments` retain the distinction between co-teaching and support. Both export as non-primary teacher enrollments. The timetable reserves each instructor for the section’s periods only during their assignment dates, including the start and excluding the end.
 
 ### 3. Assign a course or a specific section
 
@@ -382,6 +382,14 @@ Run `node --experimental-strip-types generate.mts` and open `cedar.zip`. The res
 Indexes start at zero. A section assignment takes precedence over a whole-course assignment. Duplicate claims for the same target fail validation. If fixed assignments exceed one teacher’s limit, `overload` honors them and `skip` leaves the excess unstaffed. Both `error` and `add-teachers` report the conflict because a new teacher cannot satisfy a fixed assignment.
 
 ## Prevent student schedule conflicts
+
+Set district `scheduling` independently of how schools derive their populations. For example, use `{"scheduling":{"level":"periods","strategy":"balanced","maxAttempts":32}}`.
+
+- `roster-only` keeps enrollment and staffing checks, omits periods and reports `unchecked_schedule`. Workload and travel checks that need a timetable can also produce warnings.
+- `periods` checks section periods and overlapping terms. Supply bells for day-specific meetings, rotations and teacher availability.
+- `master` requires a bell schedule at each school. Give shared teachers timed periods to verify travel between schools.
+
+With explicit scheduling, a fixed day is the default. Omit `scheduling` to keep the original scheduling and expansion defaults. Inspect `sectionPeriods` on each scheduled offering. The planner tries the lowest-conflict periods first and revisits earlier choices after a conflict, retaining fixed seats and responsibilities. Each attempt checks the district including visitors and shared teachers. Search varies periods and rematches eligible seats within courses, retaining course selections and teaching teams. Strategies allow four (`fast`), 32 (`balanced`, default) or 256 (`thorough`) district attempts. A positive `maxAttempts` overrides this budget. A fixed collision produces `schedule_conflict`. A budget cutoff with unexplored alternatives produces `search_exhausted`.
 
 The generator plans a school’s classes for the full year. Two classes can share a period if their terms do not overlap or they have no students or teachers in common. The generator checks term dates even when the terms have different names. The same seed and settings reproduce the schedule.
 
