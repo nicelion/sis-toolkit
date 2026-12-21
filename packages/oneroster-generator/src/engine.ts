@@ -119,12 +119,12 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       schoolYear
     },
     ...terms.map((term): AcademicSessionRow => ({
-      ...term,
+      title: term.title, startDate: term.startDate, endDate: term.endDate,
       sourcedId: termIds.get(term.title)!,
       status,
       dateLastModified,
-      type: "term",
-      parentSourcedId: schoolYearId,
+      type: term.type ?? "term",
+      parentSourcedId: term.parent ? termIds.get(term.parent)! : schoolYearId,
       schoolYear
     }))
   ];
@@ -251,7 +251,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
       };
       courses.push(course);
       return {
-        course, periods: schedule.periods[courseIndex]!, members: schedule.students[courseIndex]!,
+        course, periods: plannedCourses[courseIndex]!.sectionPeriods ?? schedule.periods[courseIndex]!, members: schedule.students[courseIndex]!,
         teachers: schedule.teachers[courseIndex]!, termIds: choices?.map(title => termIds.get(title)!) ?? []
       };
     });
@@ -406,7 +406,7 @@ export function buildRoster(plan: ResolvedDistrictConfig, schedules: SchoolSched
 
 // Visit each course in order until its resolved allocation is exhausted.
 function* coursesForClasses(allocations: {
-  course: CourseRow; members: number[][]; termIds: string[]; periods: number[]; teachers: (number | undefined)[];
+  course: CourseRow; members: number[][]; termIds: string[]; periods: number[] | string[]; teachers: (number | undefined)[];
 }[]) {
   let remaining = allocations;
   for (let section = 0; remaining.length; section++) {

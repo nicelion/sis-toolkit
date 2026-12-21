@@ -6,6 +6,12 @@ import type { SchoolConfig } from "./config.js";
 
 /** A planned course at a school after inheritance and section allocation. */
 export interface ResolvedCourse {
+  /** Optional offering-wide recurrence and fixed period. */
+  meeting?: NonNullable<SchoolConfig["courses"]>[number]["meeting"];
+  /** Instructional dates when bells are configured. */
+  meetingDates?: string[];
+  /** Assigned period label for each section when bells are configured. */
+  sectionPeriods?: string[];
   /** Persistent identity within the school. */
   settingsId?: number;
   /** District catalog settings ID, omitted for local courses. */
@@ -123,6 +129,7 @@ export function planCourses(counts: { classes: number; courses: number }, course
     const title = (offering && supplied) || (selected?.title ?? supplied ?? "Course " + (index + 1));
     const subjects = selected && !(offering && course?.subjects) ? [selected.subject] : course?.subjects;
     return {
+      ...(course?.meeting && { meeting: course.meeting }),
       ...(course?.settingsId !== undefined && { settingsId: course.settingsId }),
       ...(course?.catalogId !== undefined && { catalogId: course.catalogId }),
       ...(course?.instructionalCategory && { instructionalCategory: course.instructionalCategory }),

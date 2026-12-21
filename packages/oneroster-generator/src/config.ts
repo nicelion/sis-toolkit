@@ -10,6 +10,7 @@
  
 */
 
+import { bellSchedule, meeting } from "./bells.js";
 import { orderSettings } from "./settings-identity.js";
 import { reserveFamilies } from "./explicit.js";
 import { familySettings, resolveFamilies, type FamilySettings } from "./families.js";
@@ -80,6 +81,7 @@ const courseDefinition = z.strictObject({
 });
 const catalogEntry = courseDefinition.extend({ settingsId: count, title: text });
 const course = courseDefinition.extend({
+  meeting: meeting.optional(),
   catalogId: count.optional(),
   settingsId: count.optional(),
   allowGradeMismatch: z.boolean().optional(),
@@ -91,6 +93,7 @@ const templates = z
   .strictObject({ student: text, teacher: text, admin: text, parent: text })
   .partial();
 const settings = z.strictObject({
+  bellSchedule: bellSchedule.optional(),
   periodsPerDay: z.int().positive().optional(),
   scheduleConflictPolicy: z.enum(["add-periods", "add-sections", "skip", "allow-conflicts", "error"]).optional(),
   maxClassesPerTeacher: z.int().positive().optional(),
@@ -188,6 +191,7 @@ export type DistrictConfig = z.infer<typeof district>;
 /** Organization identity and settings specific to a single school. */
 export type SchoolConfig = z.infer<typeof school>;
 type ResolvedSettings = {
+  bellSchedule?: SchoolConfig["bellSchedule"];
   periodsPerDay?: number;
   scheduleConflictPolicy?: SchoolConfig["scheduleConflictPolicy"];
   maxClassesPerTeacher?: number;
@@ -217,6 +221,17 @@ export type ResolvedDistrictConfig = Omit<
   defaults: ResolvedSettings;
   /** Schools after inheritance and overrides. Each counts.classes is the actual total. */
   schools: (Omit<SchoolConfig & ResolvedSettings, "courses"> & {
+    /** Local school days in chronological order, with applicable bell times and breaks. */
+    instructionalDays?: {
+      /** ISO date within the school year. */
+      date: string;
+      /** Monday is 1 and Sunday is 7. */
+      weekday: number;
+      /** Rotation label when a cycle is configured. */
+      cycleDay?: string;
+      /** Effective ordered periods and breaks. */
+      bells: NonNullable<SchoolConfig["bellSchedule"]>["bells"];
+    }[];
     /** Courses and section allocations in generation order. */
     courses: ResolvedCourse[];
   })[];
@@ -262,6 +277,7 @@ function inherit(
   return {
     counts,
     courses,
+    bellSchedule: input.bellSchedule ?? parent.bellSchedule,
     periodsPerDay: input.periodsPerDay ?? parent.periodsPerDay,
     scheduleConflictPolicy: input.scheduleConflictPolicy ?? parent.scheduleConflictPolicy,
     maxClassesPerTeacher: input.maxClassesPerTeacher ?? parent.maxClassesPerTeacher,
@@ -462,7 +478,7 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       courses,
       idFormats: { ...config.idFormats, ...plan.idFormats },
     };
-    const timetable = schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
+    const timetable = !!school.bellSchedule || courses.some(c => c.meeting) || schedules !== undefined || (school.scheduleConflictPolicy ?? "add-periods") !== "add-periods";
     let students: SchoolSchedule["students"] = [];
     if (!diagnostics.length && (timetable || effective.maxClassSize !== undefined ||
       effective.coursesPerStudent !== undefined || plan.overrides?.students?.some(s => s.enrollments))) {
