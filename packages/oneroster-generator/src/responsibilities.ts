@@ -2,12 +2,19 @@ import type { ResolvedDistrictConfig, Result } from "./config.js";
 
 type School = ResolvedDistrictConfig["schools"][number];
 
+/** A teacher’s responsibility for one section, with optional boundaries within the class terms. */
 export interface TeachingAssignment {
+  /** Zero-based course position in the resolved school. */
   courseIndex: number;
+  /** Zero-based section position in this course. */
   sectionIndex: number;
+  /** Zero-based teacher position in this school. */
   teacherIndex: number;
+  /** Only lead assignments produce primary teacher enrollments. */
   responsibility: "lead" | "co-teacher" | "support";
+  /** Inclusive ISO start date. */
   beginDate?: string;
+  /** Exclusive ISO end date. */
   endDate?: string;
 }
 
