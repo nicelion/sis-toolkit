@@ -20,6 +20,29 @@ Migration binds student and teacher course indexes and explicit family school in
 
 For school-specific student, staff and fixed parent name streams, set `nameScope: "school"`. The default district stream preserves existing seeded names. Realistic families and shared surnames remain district-wide. Changing population counts can change family groupings and generated sequential IDs.
 
+### Offer a district course at several schools
+
+Give each entry in `courseCatalog` a unique numeric `settingsId` and a title. Reference that ID with `catalogId` in a school's `courses` or in `defaults.courses`. Each offering has its own settings ID, section count and calendar terms. Omit `catalogId` to define a local course.
+
+```json
+{
+  "courseCatalog": [
+    { "settingsId": 8, "title": "Algebra I", "grades": ["09", "10"], "instructionalCategory": "departmental-core" }
+  ],
+  "schools": [
+    { "name": "North", "grades": ["09"], "courses": [
+      { "catalogId": 8, "sections": 2, "terms": ["Fall Term"] },
+      { "title": "River Studies", "subjects": ["Ecology"], "sections": 1 }
+    ] },
+    { "name": "South", "grades": ["10"], "courses": [
+      { "catalogId": 8, "sections": 3, "instructionalCategory": "intervention" }
+    ] }
+  ]
+}
+```
+
+Inspect `resolveConfig` to see grade eligibility restricted to the school's grades. The offering can override `grades`, `title`, `subjects`, `scedCode` and `instructionalCategory`. Catalog offerings and local courses with grades or a category use case-insensitive SCED title matches to fill missing codes and subjects. Algebra I supplies `02052` and Mathematics. The category stays in the plan.
+
 ## 1. Set up a Node project
 
 This example uses Node.js 22.17 or newer with TypeScript type stripping. Install matching package versions in a pnpm project.

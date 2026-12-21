@@ -16,7 +16,7 @@ import { familySettings, resolveFamilies, type FamilySettings } from "./families
 import { planTeaching } from "./teaching.js";
 import { planSchedule, type SchoolSchedule } from "./timetable.js";
 import { planEnrollments } from "./enrollments.js";
-import { planCourses, type ResolvedCourse } from "./courses.js";
+import { isOffering, planCourses, type ResolvedCourse } from "./courses.js";
 import { idFormats, type IdKind } from "./identity.js";
 import { calendar, checkCalendar, resolveCalendar } from "./calendar.js";
 import { previewEmail, previewUsername } from "./addresses.js";
@@ -72,13 +72,19 @@ const identity = z.strictObject({
   abbreviation: text.optional(),
 });
 const terms = z.array(text).min(1).optional();
-const course = z.strictObject({
+const courseDefinition = z.strictObject({
+  grades: z.array(text).min(1).optional(),
+  instructionalCategory: text.optional(),
+  subjects: z.array(text).optional(),
+  scedCode: z.string().regex(/^\d{5}$/).optional(),
+});
+const catalogEntry = courseDefinition.extend({ settingsId: count, title: text });
+const course = courseDefinition.extend({
+  catalogId: count.optional(),
   settingsId: count.optional(),
   allowGradeMismatch: z.boolean().optional(),
-  scedCode: z.string().regex(/^\d{5}$/).optional(),
   terms,
   title: z.string().optional(),
-  subjects: z.array(text).optional(),
   sections: count.optional(),
 });
 const templates = z
@@ -139,6 +145,7 @@ const school = identity.extend({
   idFormats: idFormats.optional(),
 });
 const district = z.strictObject({
+  courseCatalog: z.array(catalogEntry).optional(),
   families: familySettings.optional(),
   seed: count.optional(),
   nameScope: z.enum(["school", "district"]).optional(),
@@ -327,7 +334,14 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
       }
     });
   }
+  const catalog = new Map(config.courseCatalog?.map(entry => [entry.settingsId, entry]));
   function checkCourses(plan: z.infer<typeof settings>, path: string) {
+    // Expand on the parsed copy, retaining separate offering and catalog identities.
+    plan.courses = plan.courses?.map(offering => {
+      if (offering.catalogId === undefined) return offering;
+      const { settingsId, ...definition } = catalog.get(offering.catalogId)!;
+      return { ...definition, ...offering };
+    });
     checkChoices(plan.terms, path + ".terms");
     plan.courses?.forEach((course, i) =>
       checkChoices(course.terms, path + ".courses[" + i + "].terms"),
@@ -426,9 +440,16 @@ export function resolveDistrict(input: unknown, schedules?: SchoolSchedule[]): R
     const courses = planCourses(counts, effective.courses, terms, seed, plan.settingsId ?? index, effective.grades);
     courses.forEach((course, i) => {
       const input = effective.courses?.[i];
+      if (input?.grades && !course.grades?.length) {
+        diagnostics.push({
+          severity: "error", code: "invalid_grade", path: `schools[${index}].courses[${i}].grades`,
+          message: "Choose at least one grade offered at this school."
+        });
+        return;
+      }
       if (!input?.scedCode) return;
       if (!course.scedCode || !course.grades?.length || (input.title && input.title !== course.title) ||
-        (input.subjects && (input.subjects.length !== 1 || input.subjects[0] !== course.subjects[0]))) {
+        (!isOffering(input) && input.subjects && (input.subjects.length !== 1 || input.subjects[0] !== course.subjects[0]))) {
         diagnostics.push({
           severity: "error", code: "invalid_sced_course", path: `schools[${index}].courses[${i}].scedCode`,
           message: `Choose a SCED course matching the grades, title and subject for course ${i + 1}, or use a custom course.`
@@ -587,6 +608,24 @@ function prepareSettings(input: unknown, migrate: boolean): Result<DistrictConfi
   const plans: SchoolConfig[] = schools ?? Array.from({ length: schoolCount ?? 2 }, () => ({}));
   const data = { ...rest, schools: plans };
   const diagnostics: GeneratorDiagnostic[] = [];
+  const ids = new Set<number>();
+  data.courseCatalog?.forEach(({ settingsId }, i) => {
+    if (ids.has(settingsId)) diagnostics.push({
+      severity: "error", code: "conflicting_input", path: `courseCatalog[${i}].settingsId`,
+      message: "Choose a unique catalog settings ID."
+    });
+    ids.add(settingsId);
+  });
+  function checkReferences(plan: SchoolConfig | undefined, path: string) {
+    plan?.courses?.forEach(({ catalogId }, i) => {
+      if (catalogId !== undefined && !ids.has(catalogId)) diagnostics.push({
+        severity: "error", code: "unknown_catalog_entry", path: `${path}.courses[${i}].catalogId`,
+        message: `Add catalog entry ${catalogId}, choose an existing entry or omit catalogId for a local course.`
+      });
+    });
+  }
+  checkReferences(data.defaults, "defaults");
+  plans.forEach((plan, i) => checkReferences(plan, `schools[${i}]`));
   orderSettings(data, migrate, diagnostics);
   return diagnostics.length ? { valid: false, diagnostics } : { valid: true, diagnostics, data };
 }
