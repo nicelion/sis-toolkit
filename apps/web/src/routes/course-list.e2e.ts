@@ -41,6 +41,20 @@ test('two schools reuse one district course and override it independently', asyn
 	await save();
 	await open('East');
 	await expect(row.getByLabel('Sections', { exact: true })).toHaveValue('3');
+	await page.getByText('Staffing and schedule', { exact: true }).click();
+	await page.getByLabel('Scheduling level').selectOption('roster-only');
+	await page.getByLabel('Block generation on warnings').fill('unqualified_teacher');
+	await page.getByRole('button', { name: 'Add visiting student' }).click();
+	await page.getByLabel('Visiting student position').fill('2');
+	await page.getByLabel('Host offering').selectOption({ label: 'Soil science' });
+	await save();
+	await open('East');
+	await page.getByText('Staffing and schedule', { exact: true }).click();
+	await expect(page.getByLabel('Visiting student position')).toHaveValue('2');
+	await expect(page.getByLabel('Host offering').locator('option:checked')).toHaveText(
+		'Soil science'
+	);
+	await expect(page.getByLabel('Block generation on warnings')).toHaveValue('unqualified_teacher');
 });
 
 test('corrects mixed grade seats and reviews sections after bulk edits', async ({ page }) => {

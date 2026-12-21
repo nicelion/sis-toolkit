@@ -12,6 +12,7 @@
 	<summary class="cursor-pointer font-semibold">Grouping and meetings</summary>
 	<label>
 		Grouping<select
+			id={'grouping-' + course.settingsId}
 			class="form-input"
 			value={course.cohortSeats ? 'custom' : course.keepCohorts ? 'keep' : 'independent'}
 			onchange={(e) => {
@@ -58,7 +59,7 @@
 		</button>
 	{/if}
 	<div class="grid gap-2 sm:grid-cols-3">
-		{#each grades as grade (grade)}
+		{#each grades as grade, i (grade)}
 			<label>
 				Grade weight {grade}<input
 					class="form-input"
@@ -66,6 +67,7 @@
 					min="0"
 					step="any"
 					placeholder="1"
+					id={i === 0 ? 'gradeWeights-' + course.settingsId : undefined}
 					value={course.gradeWeights?.[grade]}
 					onchange={(e) => {
 						const input = e.currentTarget;
@@ -94,13 +96,14 @@
 			</label>
 		{/each}
 	</div>
-	<Meeting label="Meeting" bind:meeting={course.meeting} />
+	<Meeting id={'meeting-' + course.settingsId} label="Meeting" bind:meeting={course.meeting} />
 	<div class="flex flex-wrap gap-3">
 		Terms (blank inherits district)
-		{#each terms as term (term)}
+		{#each terms as term, i (term)}
 			<label>
 				<input
 					type="checkbox"
+					id={i === 0 ? 'terms-' + course.settingsId : undefined}
 					checked={course.terms?.includes(term) ?? false}
 					onchange={(e) => {
 						const next = e.currentTarget.checked

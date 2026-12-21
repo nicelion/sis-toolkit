@@ -22,7 +22,13 @@
 		type OfferingPlan,
 		type CourseCatalog
 	} from './district-profile';
-	import { type Offering, toggleSource, setRequirement } from './offering-plan';
+	import {
+		applyCapacityChange,
+		offeringField,
+		type Offering,
+		toggleSource,
+		setRequirement
+	} from './offering-plan';
 
 	let {
 		district,
@@ -71,6 +77,7 @@
 	function next(items: { settingsId?: number }[]) {
 		return Math.max(-1, ...items.map((c) => c.settingsId ?? -1)) + 1;
 	}
+	let nextCourseId = $state(Math.max(school.nextCourseId ?? 0, next(base.courses ?? [])));
 	function create() {
 		catalog.push({
 			settingsId: next(catalog),
@@ -111,6 +118,8 @@
 				teachers: school.counts.teachersPerSchool,
 				overrides: school.overrides,
 				scheduling: district.scheduling,
+				visitingStudents: district.visitingStudents,
+				strictWarnings: district.strictWarnings,
 				sharedTeachers: district.sharedTeachers
 			})
 		)
@@ -119,6 +128,8 @@
 		districtConfig({
 			...district,
 			scheduling: draft.scheduling,
+			visitingStudents: draft.visitingStudents,
+			strictWarnings: draft.strictWarnings,
 			sharedTeachers: draft.sharedTeachers,
 			courseCatalog: catalog,
 			schools: district.schools.map((s, i) =>
@@ -146,10 +157,13 @@
 	async function focus(id?: number, field = 'title') {
 		filter = '';
 		await tick();
-		document.getElementById(id === undefined ? 'sources' : field + '-' + id)?.focus();
+		const input = document.getElementById(id === undefined ? 'sources' : field + '-' + id);
+		const details = input?.closest('details');
+		if (details) details.open = true;
+		input?.focus();
 	}
 	function add(c: Offering = {}, duplicate = false) {
-		const id = next(plan.courses);
+		const id = nextCourseId++;
 		plan.courses.push({ sections: 1, ...c, settingsId: id });
 		if (!duplicate) void focus(id);
 	}
@@ -189,12 +203,14 @@
 		{catalog}
 		replace={(courses: Offering[]) => {
 			plan.courses = courses;
+			nextCourseId = Math.max(nextCourseId, next(courses));
 			detail = undefined;
 			filter = '';
 		}}
 	/>{/if}
 <form method="POST" action="?/offerings" use:enhance class="mt-6 space-y-4 text-sm">
 	<input type="hidden" name="planning" value={JSON.stringify(draft)} />
+	<input type="hidden" name="nextCourseId" value={nextCourseId} />
 	<input type="hidden" name="plan" value={JSON.stringify(plan)} />
 	<input type="hidden" name="catalog" value={JSON.stringify(catalog)} />
 	<div class="flex flex-wrap items-center justify-between gap-3">
@@ -226,19 +242,11 @@
 			</div>
 		{:else}
 			{#each preview.diagnostics as d, i (i)}
-				{@const id = affected(d.path)}
+				{@const id = d.courseSettingsId ?? affected(d.path)}
 				<button
 					type="button"
 					class="block text-left text-amber-100 underline"
-					onclick={() =>
-						focus(
-							id,
-							d.path?.endsWith('gradeAllocations')
-								? 'allocation'
-								: d.path?.endsWith('sections')
-									? 'sections'
-									: 'title'
-						)}
+					onclick={() => focus(id, offeringField(d.path))}
 				>
 					Error · {d.message} →
 				</button>
@@ -248,9 +256,7 @@
 						{index}
 						diagnostic={d}
 						apply={(change: NonNullable<GeneratorDiagnostic['proposedChanges']>[number]) => {
-							const course = plan.courses.find((c) => c.settingsId === d.courseSettingsId);
-							if (change.policy === 'add-sections' && course) course.sections = change.sections;
-							else draft.school.classSizePolicy = change.policy;
+							applyCapacityChange(draft.school, plan.courses, d.courseSettingsId, change);
 						}}
 					/>
 				{/if}
@@ -353,7 +359,9 @@
 			{@const id = course.settingsId!}
 			{@const entry = definition(course.catalogId)}
 			{@const size = course.classSize}
-			{@const problem = preview.diagnostics.some((d) => affected(d.path) === id)}
+			{@const problem = preview.diagnostics.some(
+				(d) => (d.courseSettingsId ?? affected(d.path)) === id
+			)}
 			<fieldset
 				aria-label={name(course) || 'Local course'}
 				class="min-w-0 space-y-3 rounded-xl border bg-white p-4 {problem
@@ -410,6 +418,7 @@
 					</label>
 					<label>
 						Subjects<input
+							id={'subjects-' + id}
 							class="form-input"
 							value={(course.subjects ?? entry?.subjects ?? []).join(', ')}
 							onchange={(e) => (course.subjects = parseCourseSubjects(e.currentTarget.value))}
@@ -417,6 +426,7 @@
 					</label>
 					<label>
 						Instructional category<input
+							id={'instructionalCategory-' + id}
 							class="form-input"
 							value={course.instructionalCategory ?? entry?.instructionalCategory ?? ''}
 							onchange={(e) =>
@@ -435,6 +445,7 @@
 					</label>
 					<label>
 						Size rule<select
+							id={'classSize-' + id}
 							class="form-input"
 							value={!size
 								? 'auto'
@@ -495,9 +506,10 @@
 				</div>
 				<div class="flex flex-wrap gap-3">
 					Eligible grades
-					{#each grades as grade (grade)}
+					{#each grades as grade, i (grade)}
 						<label>
 							<input
+								id={i === 0 ? 'grades-' + id : undefined}
 								type="checkbox"
 								checked={eligible(course).includes(grade)}
 								onchange={(e) => {

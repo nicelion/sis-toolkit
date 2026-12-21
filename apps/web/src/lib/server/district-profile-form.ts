@@ -58,6 +58,8 @@ export function readDistrictProfileForm(
 		courseCatalog,
 		seeds: saved?.seeds,
 		scheduling: saved?.scheduling,
+		visitingStudents: saved?.visitingStudents,
+		strictWarnings: saved?.strictWarnings,
 		sharedTeachers: saved?.sharedTeachers,
 		familyMode: familyMode === 'none' || familyMode === 'realistic' ? familyMode : 'fixed',
 		name: read('name'),

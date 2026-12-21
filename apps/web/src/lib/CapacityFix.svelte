@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { applyCapacityChange } from './offering-plan';
 	import {
 		previewGeneration,
 		type DistrictConfig,
@@ -21,10 +22,7 @@
 		if (!selected || !diagnostic.proposedChanges?.includes(selected)) return;
 		const copy = $state.snapshot(config);
 		const school = copy.schools![index];
-		const course = school.courses?.find((c) => c.settingsId === diagnostic.courseSettingsId);
-		if (!course) return;
-		if (selected.policy === 'add-sections') course.sections = selected.sections;
-		else school.classSizePolicy = selected.policy;
+		if (!applyCapacityChange(school, school.courses, diagnostic.courseSettingsId, selected)) return;
 		return previewGeneration(copy);
 	});
 	function label(change: Change) {

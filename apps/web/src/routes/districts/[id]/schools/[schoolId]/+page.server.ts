@@ -102,6 +102,9 @@ export const actions: Actions = {
 			) as OfferingPlan;
 			if (![courses, populationSources, enrollmentRequirements].every(Array.isArray)) throw Error();
 			school.offerings = { courses, populationSources, enrollmentRequirements };
+			const nextCourseId = Number(fields.get('nextCourseId'));
+			if (!Number.isSafeInteger(nextCourseId) || nextCourseId < 0) throw Error();
+			school.nextCourseId = Math.max(school.nextCourseId ?? 0, nextCourseId);
 			const planning = fields.get('planning');
 			if (typeof planning !== 'string') throw Error();
 			const draft = JSON.parse(planning) as PlanningDraft;
@@ -117,6 +120,8 @@ export const actions: Actions = {
 			if (school.planning.staffing === 'explicit') school.counts.teachersPerSchool = draft.teachers;
 			district.scheduling = draft.scheduling;
 			district.sharedTeachers = draft.sharedTeachers;
+			district.visitingStudents = draft.visitingStudents;
+			district.strictWarnings = draft.strictWarnings;
 			district.courseCatalog = JSON.parse(catalog) as CourseCatalog;
 		} catch {
 			return fail(400, { values: undefined, error: 'Invalid course list.' });

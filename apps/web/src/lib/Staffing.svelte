@@ -9,7 +9,7 @@
 		maxPreparations: 'Maximum preparations'
 	};
 	import { previewGeneration, type DistrictConfig } from '@nicelion/oneroster-generator';
-	import type { PlanningDraft } from './district-profile';
+	import { parseCourseSubjects, type PlanningDraft } from './district-profile';
 	let {
 		draft = $bindable(),
 		config,
@@ -32,6 +32,16 @@
 			home: { schoolSettingsId: home, index: 0 },
 			hosts: [{ schoolSettingsId: host, index: 0 }],
 			scope: [home, host]
+		});
+	}
+	function visit() {
+		const host = schools[index];
+		draft.visitingStudents ??= [];
+		draft.visitingStudents.push({
+			schoolSettingsId: schools.find((_, i) => i !== index)!.settingsId!,
+			index: 0,
+			hostSchoolSettingsId: host.settingsId!,
+			enrollments: [{ courseSettingsId: host.courses![0].settingsId!, sectionIndex: 0 }]
 		});
 	}
 </script>
@@ -174,6 +184,100 @@
 			</label>
 		{/each}
 	</div>
+	<label class="block">
+		Block generation on warnings · district codes separated by commas
+		<input
+			class="form-input"
+			placeholder="class_size_target, unqualified_teacher"
+			value={draft.strictWarnings?.join(', ') ?? ''}
+			onchange={(e) => (draft.strictWarnings = parseCourseSubjects(e.currentTarget.value))}
+		/>
+	</label>
+	<p>
+		Visiting students keep their primary school and take a seat here. Student positions start at 0.
+	</p>
+	{#each draft.visitingStudents ?? [] as visitor, i (i)}
+		{#if visitor.hostSchoolSettingsId === schools[index].settingsId}
+			<div class="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
+				<label>
+					Primary school<select
+						id={'visitingStudents-' + i}
+						class="form-input"
+						bind:value={visitor.schoolSettingsId}
+					>
+						{#each schools as school, j (school.settingsId)}{#if j !== index}<option
+									value={school.settingsId}
+								>
+									{school.name}
+								</option>{/if}{/each}
+					</select>
+				</label>
+				<label>
+					Visiting student position<input
+						required
+						type="number"
+						min="0"
+						class="form-input"
+						bind:value={visitor.index}
+					/>
+				</label>
+				{#each visitor.enrollments as seat, j (j)}
+					<label>
+						Host offering<select class="form-input" bind:value={seat.courseSettingsId}>
+							{#each schools[index].courses ?? [] as course (course.settingsId)}<option
+									value={course.settingsId}
+								>
+									{name(course)}
+								</option>{/each}
+						</select>
+					</label>
+					<label>
+						Host section<input
+							type="number"
+							class="form-input"
+							min="1"
+							required
+							value={seat.sectionIndex + 1}
+							onchange={(e) => (seat.sectionIndex = e.currentTarget.valueAsNumber - 1)}
+						/>
+					</label>
+					{#if visitor.enrollments.length > 1}<button
+							class="secondary-button"
+							type="button"
+							onclick={() => visitor.enrollments.splice(j, 1)}
+						>
+							Remove seat
+						</button>{/if}
+				{/each}
+				<button
+					type="button"
+					class="secondary-button"
+					onclick={() =>
+						visitor.enrollments.push({
+							courseSettingsId: schools[index].courses![0].settingsId!,
+							sectionIndex: 0
+						})}
+					disabled={!schools[index].courses?.length}
+				>
+					Add host seat
+				</button>
+				<button
+					type="button"
+					class="secondary-button"
+					onclick={() => draft.visitingStudents?.splice(i, 1)}
+				>
+					Remove visit
+				</button>
+			</div>
+		{/if}
+	{/each}
+	{#if schools.length > 1 && schools[index].courses?.length}<button
+			type="button"
+			class="secondary-button"
+			onclick={visit}
+		>
+			Add visiting student
+		</button>{/if}
 	<BellSchedule bind:school={draft.school} />
 	<TeacherPositions bind:draft courses={schools[index].courses ?? []} {name} />
 	<p>

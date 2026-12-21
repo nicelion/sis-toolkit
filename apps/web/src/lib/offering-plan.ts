@@ -33,3 +33,40 @@ export function toggleSource(
 			? original
 			: { grade, courseSettingsIds: updated };
 }
+
+export function applyCapacityChange(
+	school: Pick<import('./district-profile').SchoolPlanning, 'classSizePolicy'>,
+	courses: Offering[] | undefined,
+	id: number | undefined,
+	change: NonNullable<
+		import('@nicelion/oneroster-generator').GeneratorDiagnostic['proposedChanges']
+	>[number]
+) {
+	const course = courses?.find((c) => c.settingsId === id);
+	if (!course) return false;
+	if (change.policy === 'add-sections') course.sections = change.sections;
+	else school.classSizePolicy = change.policy;
+	return true;
+}
+
+export function offeringField(path?: string) {
+	const field = path?.match(/courses\[\d+\]\.(\w+)/)?.[1];
+	switch (field) {
+		case 'sections':
+		case 'classSize':
+		case 'grades':
+		case 'subjects':
+		case 'instructionalCategory':
+		case 'gradeWeights':
+		case 'terms':
+		case 'meeting':
+			return field;
+		case 'keepCohorts':
+		case 'cohortSeats':
+			return 'grouping';
+		case 'gradeAllocations':
+			return 'allocation';
+		default:
+			return 'title';
+	}
+}

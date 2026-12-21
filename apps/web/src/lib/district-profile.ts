@@ -150,7 +150,10 @@ export const planningFields = [
 	'placementLocks'
 ] as const;
 export type SchoolPlanning = Pick<SchoolConfig, (typeof planningFields)[number]>;
-export type DistrictPlanning = Pick<DistrictConfig, 'scheduling' | 'sharedTeachers'>;
+export type DistrictPlanning = Pick<
+	DistrictConfig,
+	'scheduling' | 'sharedTeachers' | 'visitingStudents' | 'strictWarnings'
+>;
 export type PlanningDraft = DistrictPlanning & {
 	school: SchoolPlanning;
 	teachers: number;
@@ -171,6 +174,7 @@ export type SchoolProfile<Value extends number | string = number> = {
 	grades?: string[];
 	counts: Record<CountKey, Value>;
 	offerings?: OfferingPlan;
+	nextCourseId?: number;
 	planning?: SchoolPlanning;
 	courseDetails?: CourseDetails[];
 	periodsPerDay?: number;
@@ -380,6 +384,8 @@ export function districtConfig(profile: DistrictProfile): DistrictConfig {
 		seed: profile.seed,
 		seeds: profile.seeds,
 		scheduling: profile.scheduling,
+		visitingStudents: profile.visitingStudents,
+		strictWarnings: profile.strictWarnings,
 		sharedTeachers: profile.sharedTeachers,
 		courseCatalog: profile.courseCatalog,
 		families: profile.familyMode

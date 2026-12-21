@@ -15,10 +15,24 @@ function draft(id: string) {
 
 export const load: PageServerLoad = ({ params: { id } }) => {
 	const profile = draft(id);
+	const config = districtConfig(profile);
 	const schools = profile.schools
-		.map(({ setup, id, settingsId }) => ({ course: setup?.mode === 'course', id, settingsId }))
+		.map(({ setup, id, settingsId }, i) => ({
+			courseIds: config.schools?.[i].courses
+				?.map((c) => c.settingsId)
+				.sort((a, b) => (a ?? 0) - (b ?? 0)),
+			course: setup?.mode === 'course',
+			id,
+			settingsId
+		}))
 		.sort((a, b) => (a.settingsId ?? 0) - (b.settingsId ?? 0));
-	return { id, name: profile.name, schools, result: previewGeneration(districtConfig(profile)) };
+	return {
+		id,
+		name: profile.name,
+		schools,
+		visits: profile.visitingStudents?.map((v) => v.hostSchoolSettingsId),
+		result: previewGeneration(config)
+	};
 };
 
 export const actions = {

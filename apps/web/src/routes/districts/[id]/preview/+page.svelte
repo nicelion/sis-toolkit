@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { offeringField } from '#lib/offering-plan.js';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
@@ -49,23 +50,30 @@
 			for (const member of section.members) rows[member]?.push(section.label);
 		return rows;
 	});
-	function editor(path?: string) {
+	function editor(path?: string, courseId?: number) {
 		const match = path?.match(/^schools\[(\d+)\]/);
+		const visit = path?.match(/^visitingStudents\[(\d+)\]/);
 		const shared = path?.match(/^sharedTeachers\[(\d+)\]/);
-		const position = match
-			? Number(match[1])
-			: shared
-				? data.schools.findIndex((s) => s.course)
-				: -1;
+		const position = visit
+			? data.schools.findIndex((s) => s.settingsId === data.visits?.[Number(visit[1])])
+			: match
+				? Number(match[1])
+				: shared
+					? data.schools.findIndex((s) => s.course)
+					: -1;
 		const target = data.schools[position];
 		if (!target?.id) return undefined;
 		const course = path?.match(/courses\[(\d+)\]/);
 		const c = course ? Number(course[1]) : -1;
-		const key = target.course ? plan?.settings.schools[position].courses[c]?.settingsId : c;
+		const key = target.course ? (courseId ?? target.courseIds?.[c]) : c;
 		let field = target.course ? 'scheduling' : 'periodsPerDay';
-		if (shared) field = 'sharedTeachers-' + shared[1];
+		if (visit) field = 'visitingStudents-' + visit[1];
+		else if (shared) field = 'sharedTeachers-' + shared[1];
 		else if (course && key !== undefined)
-			field = (path?.endsWith('.sections') ? 'sections-' : 'title-') + key;
+			field =
+				(target.course ? offeringField(path) : path?.endsWith('.sections') ? 'sections' : 'title') +
+				'-' +
+				key;
 		else if (target.course && path?.includes('teacherWorkload')) field = 'maxPeriodsPerDay';
 		else if (path?.endsWith('maxClassSize')) field = 'maxClassSize';
 		else if (!target.course && path?.includes('.')) field = path.split('.').at(-1)!;
@@ -90,7 +98,7 @@
 		</a>{/if}
 </div>
 {#each data.result.diagnostics as d, i (i)}
-	{@const link = editor(d.path)}
+	{@const link = editor(d.path, d.courseSettingsId)}
 	<div
 		class="mb-3 rounded-lg border bg-white p-4 text-sm"
 		class:text-red-900={d.severity === 'error'}
