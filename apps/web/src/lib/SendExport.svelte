@@ -61,7 +61,7 @@
 	<details class="basis-full text-sm text-slate-700">
 		<summary class="cursor-pointer font-semibold">Delivery attempts ({attempts.length})</summary>
 		<ol class="divide-y divide-slate-200">
-			{#each attempts as attempt}
+			{#each attempts as attempt (attempt.id)}
 				<li class="py-2 break-all">
 					<strong>{attempt.status}</strong> · {attempt.filename}
 					<p>
