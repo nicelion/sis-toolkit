@@ -94,7 +94,8 @@
 			<h2 id="delete-district-title" class="text-lg font-semibold">Delete district?</h2>
 			<p id="delete-district-description" class="mt-2 text-sm leading-relaxed text-slate-700">
 				This will permanently delete <strong class="wrap-anywhere">{data.values.name}</strong> and its
-				saved roster snapshots, scenarios, exports, and receiver observations from this app.
+				saved roster snapshots, scenarios, exports, and receiver observations from this app. Its SFTP
+				account and uploaded files will also be deleted when SFTPGo is available.
 			</p>
 			<form
 				method="POST"

@@ -54,8 +54,9 @@ if (up) {
 }
 if (up) {
 	const { provisionReceiver } = await import('../src/lib/server/receiver.ts');
-	const { districtAccounts, provisionDistrict, readyInboxes } =
+	const { districtAccounts, provisionDistrict, readyInboxes, retryInboxCleanup } =
 		await import('../src/lib/server/district-accounts.ts');
+	await retryInboxCleanup();
 	await provisionReceiver(await adminToken(), readyInboxes);
 	for (const { id } of districtAccounts()) {
 		if (!(await provisionDistrict(id)))

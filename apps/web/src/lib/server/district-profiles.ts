@@ -24,7 +24,7 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 	const database = new DatabaseSync(filename);
 	try {
 		database.exec('PRAGMA busy_timeout = 5000');
-		if (database.prepare('PRAGMA user_version').get()?.user_version !== 8) {
+		if (database.prepare('PRAGMA user_version').get()?.user_version !== 9) {
 			database.exec('BEGIN IMMEDIATE');
 			try {
 				const version = database.prepare('PRAGMA user_version').get()?.user_version;
@@ -37,6 +37,7 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 					version !== 6 &&
 					version !== 7 &&
 					version !== 8 &&
+					version !== 9 &&
 					(version !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())
 				) {
 					throw new Error('Incompatible district database. Set ONEROSTER_WEB_DB to a fresh path.');
@@ -157,7 +158,11 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 				error TEXT
 			) STRICT;
 			CREATE INDEX IF NOT EXISTS attempts_by_district ON delivery_attempts(district_id, export_id);
-			PRAGMA user_version = 8;
+			CREATE TABLE IF NOT EXISTS pending_inbox_cleanup (
+				district_id TEXT PRIMARY KEY,
+				credential TEXT NOT NULL
+			) STRICT;
+			PRAGMA user_version = 9;
 			COMMIT;
 		`);
 			} catch (cause) {
@@ -259,6 +264,10 @@ export function deleteDistrictProfile(id: string): void {
 			]) {
 				db.prepare(`DELETE FROM ${table} WHERE district_id = ?`).run(id);
 			}
+			db.prepare(
+				`INSERT INTO pending_inbox_cleanup(district_id, credential)
+				 SELECT district_id, credential FROM district_accounts WHERE district_id = ?`
+			).run(id);
 			db.prepare('DELETE FROM district_profiles WHERE id = ?').run(id);
 			db.exec('COMMIT');
 		} catch (cause) {

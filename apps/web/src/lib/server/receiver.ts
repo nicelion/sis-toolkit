@@ -43,25 +43,20 @@ interface Folder {
 	filesystem: { provider: number };
 }
 
-async function ensureFolder(token: string, name: string) {
+export async function managedFolder(token: string, name: string) {
 	if (!/^district-[a-f0-9-]{36}$/.test(name)) throw new Error('Invalid inbox name.');
 	const mapped_path = '/srv/sftpgo/data/' + name;
 	const description = 'SIS Toolkit inbox ' + name;
 	const folder = await management<Folder>(token, 'folders/' + name);
-	if (!folder) {
-		await management(token, 'folders', 'POST', {
-			name,
-			mapped_path,
-			description,
-			filesystem: { provider: 0 }
-		});
-	} else if (
-		folder.name !== name ||
-		folder.mapped_path !== mapped_path ||
-		folder.description !== description ||
-		folder.filesystem?.provider !== 0
+	if (
+		folder &&
+		(folder.name !== name ||
+			folder.mapped_path !== mapped_path ||
+			folder.description !== description ||
+			folder.filesystem?.provider !== 0)
 	)
 		throw new Error('Unmanaged inbox folder.');
+	return { folder, body: { name, mapped_path, description, filesystem: { provider: 0 } } };
 }
 
 interface Receiver {
@@ -74,50 +69,58 @@ interface Receiver {
 	status: number;
 }
 
-export async function provisionReceiver(token: string, existing: () => string[], inbox?: string) {
-	return withAccountLock(async () => {
-		const user = await management<Receiver>(token, 'users/' + username);
-		if (
-			user &&
-			(user.description !== description ||
-				user.username !== username ||
-				user.home_dir !== home_dir ||
-				user.filesystem?.provider !== 0)
-		)
-			throw new Error('Unmanaged receiver account.');
-		const password = localPassword(username, !user);
-		const folders = user?.virtual_folders ?? [];
-		const names = new Set(folders.map((f) => f.name));
-		const required = new Set(user ? [] : existing());
-		if (inbox) required.add(inbox);
-		for (const name of required) {
-			await ensureFolder(token, name);
-			names.add(name);
-		}
-		const permissions = user?.permissions ?? {};
-		if (
-			user?.status === 1 &&
-			Object.keys(permissions).length === 1 &&
-			permissions['/']?.sort().join(',') === 'download,list' &&
-			folders.length === names.size &&
-			folders.every((f) => f.virtual_path === '/' + f.name)
-		)
-			return;
-		const body = {
-			username,
-			status: 1,
-			home_dir,
-			description,
-			filesystem: { provider: 0 },
-			permissions: { '/': ['list', 'download'] },
-			virtual_folders: [...names].map((name) => ({
-				name,
-				virtual_path: '/' + name,
-				quota_files: 0,
-				quota_size: 0
-			}))
-		};
-		if (user) await management(token, 'users/' + username, 'PUT', body);
-		else await management(token, 'users', 'POST', { ...body, password });
-	});
+export async function managedReceiver(token: string) {
+	const user = await management<Receiver>(token, 'users/' + username);
+	if (
+		user &&
+		(user.description !== description ||
+			user.username !== username ||
+			user.home_dir !== home_dir ||
+			user.filesystem?.provider !== 0)
+	)
+		throw new Error('Unmanaged receiver account.');
+	return user;
+}
+
+export async function provisionReceiver(token: string, existing: () => string[]) {
+	return withAccountLock(() => mapInboxes(token, existing));
+}
+
+export async function mapInboxes(token: string, existing: () => string[], inbox?: string) {
+	const user = await managedReceiver(token);
+	const password = localPassword(username, !user);
+	const folders = user?.virtual_folders ?? [];
+	const names = new Set(folders.map((f) => f.name));
+	const required = new Set(user ? [] : existing());
+	if (inbox) required.add(inbox);
+	for (const name of required) {
+		const { folder, body } = await managedFolder(token, name);
+		if (!folder) await management(token, 'folders', 'POST', body);
+		names.add(name);
+	}
+	const permissions = user?.permissions ?? {};
+	if (
+		user?.status === 1 &&
+		Object.keys(permissions).length === 1 &&
+		permissions['/']?.sort().join(',') === 'download,list' &&
+		folders.length === names.size &&
+		folders.every((f) => f.virtual_path === '/' + f.name)
+	)
+		return;
+	const body = {
+		username,
+		status: 1,
+		home_dir,
+		description,
+		filesystem: { provider: 0 },
+		permissions: { '/': ['list', 'download'] },
+		virtual_folders: [...names].map((name) => ({
+			name,
+			virtual_path: '/' + name,
+			quota_files: 0,
+			quota_size: 0
+		}))
+	};
+	if (user) await management(token, 'users/' + username, 'PUT', body);
+	else await management(token, 'users', 'POST', { ...body, password });
 }

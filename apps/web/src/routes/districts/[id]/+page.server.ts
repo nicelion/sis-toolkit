@@ -1,5 +1,9 @@
 import { port } from '#lib/server/sftp.js';
-import { districtAccount, provisionDistrict } from '#lib/server/district-accounts.js';
+import {
+	districtAccount,
+	provisionDistrict,
+	retryInboxCleanup
+} from '#lib/server/district-accounts.js';
 import { randomUUID } from 'node:crypto';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
@@ -100,6 +104,7 @@ export const actions: Actions = {
 			error(400, 'Confirm district deletion before continuing.');
 		}
 		deleteDistrictProfile(params.id);
+		await retryInboxCleanup();
 		redirect(303, resolve('/'));
 	}
 };
