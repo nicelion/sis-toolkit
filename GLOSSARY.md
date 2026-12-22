@@ -256,6 +256,22 @@ Enabling or disabling a user while preserving their roles and **Class enrollment
 
 The rules for representing a **Roster snapshot** for a receiver, including course ownership and identity, class selection, dates, period labels and optional metadata.
 
+**District inbox**
+
+The private location where a receiver accepts roster exports from one district.
+
+**District SFTP account**
+
+The identity a district uses to upload exports to its **District inbox**. It has no access to any other district’s files.
+
+**Receiver SFTP account**
+
+The identity a receiving application uses to list and download files across **District inboxes**. It cannot change or remove files.
+
+**Delivery attempt**
+
+One attempt to send a saved roster export to a **District inbox**. Successful delivery means the complete ZIP reached the inbox. The receiver’s import outcome is a separate observation.
+
 **Bulk export**
 
 A OneRoster CSV ZIP representing the included records as of one **Roster snapshot**. Every reference in the package resolves to a record in that package.
