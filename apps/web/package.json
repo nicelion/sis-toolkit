@@ -23,9 +23,10 @@
 		"test:unit": "vitest --project server"
 	},
 	"dependencies": {
-		"@nicelion/oneroster-generator": "workspace:^",
 		"@nicelion/oneroster": "workspace:^",
-		"@tanstack/svelte-table": "^9"
+		"@nicelion/oneroster-generator": "workspace:^",
+		"@tanstack/svelte-table": "^9",
+		"ssh2": "^2.0.0"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -37,6 +38,7 @@
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^22",
+		"@types/ssh2": "^1.15.6",
 		"@vitest/browser-playwright": "^5.1.0",
 		"csv-parse": "^7.0.3",
 		"eslint": "^10.15.0",
@@ -50,6 +52,7 @@
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"tailwindcss": "^4.3.5",
+		"tsx": "^4.23.16",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.72.2",
 		"vite": "^8.3.8",

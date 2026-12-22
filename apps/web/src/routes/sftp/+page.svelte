@@ -49,3 +49,21 @@
 		</a>
 	</div>
 </section>
+
+<h2 class="mt-8 text-lg font-semibold">District accounts</h2>
+<ul class="mt-3 space-y-3">
+	{#each data.accounts as account (account.id)}
+		<li
+			class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5"
+		>
+			<div>
+				<strong>{account.name}</strong>
+				<p class="break-all">{account.username}</p>
+			</div>
+			<span>{account.ready ? 'Ready' : 'Pending setup'}</span>
+			<form method="POST" action="?/retry">
+				<button class="secondary-button" name="district" value={account.id}>Retry setup</button>
+			</form>
+		</li>
+	{/each}
+</ul>

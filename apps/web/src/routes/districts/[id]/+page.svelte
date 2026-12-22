@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SftpCredentials from '#lib/SftpCredentials.svelte';
 	import Dashboard from './Dashboard.svelte';
 	import { rosterQuery } from '#lib/roster-navigation.js';
 	import { enhance } from '$app/forms';
@@ -63,6 +64,19 @@
 		{/if}
 	</div>
 
+	{#if data.account}
+		<section class="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+			<h2 class="text-lg font-semibold">District SFTP account</h2>
+			<p>{data.account.ready ? 'Ready' : 'Pending setup'}</p>
+			<p class="my-3">Host 127.0.0.1 · Port {data.port} · Remote root /</p>
+			{#key data.account.id}
+				<SftpCredentials
+					username={data.account.username}
+					endpoint={resolve('/districts/[id]/sftp', { id: data.account.id })}
+				/>
+			{/key}
+		</section>
+	{/if}
 	{#key data}
 		<DistrictProfileForm initial={form?.values ?? data.values} error={form?.error} />
 	{/key}

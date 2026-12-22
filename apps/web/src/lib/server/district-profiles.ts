@@ -24,16 +24,18 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 	const database = new DatabaseSync(filename);
 	try {
 		database.exec('PRAGMA busy_timeout = 5000');
-		if (database.prepare('PRAGMA user_version').get()?.user_version !== 6) {
+		if (database.prepare('PRAGMA user_version').get()?.user_version !== 7) {
 			database.exec('BEGIN IMMEDIATE');
 			try {
 				const version = database.prepare('PRAGMA user_version').get()?.user_version;
+
 				if (version === 2) migrateDistricts(database, filename, readDistrictProfile);
 				else if (
 					version !== 3 &&
 					version !== 4 &&
 					version !== 5 &&
 					version !== 6 &&
+					version !== 7 &&
 					(version !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())
 				) {
 					throw new Error('Incompatible district database. Set ONEROSTER_WEB_DB to a fresh path.');
@@ -133,7 +135,17 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 				profile TEXT NOT NULL CHECK(json_valid(profile)),
 				trace TEXT NOT NULL CHECK(json_valid(trace))
 			) STRICT;
-			PRAGMA user_version = 6;
+			CREATE TABLE IF NOT EXISTS district_accounts (
+				district_id TEXT PRIMARY KEY REFERENCES district_profiles(id) ON DELETE CASCADE,
+				credential TEXT UNIQUE NOT NULL,
+				ready INTEGER NOT NULL DEFAULT 0
+			) STRICT;
+			INSERT OR IGNORE INTO district_accounts(district_id,credential)
+				SELECT id, lower(hex(randomblob(16))) FROM district_profiles;
+			CREATE TRIGGER IF NOT EXISTS district_account AFTER INSERT ON district_profiles BEGIN
+				INSERT INTO district_accounts(district_id,credential) VALUES(new.id,lower(hex(randomblob(16))));
+			END;
+			PRAGMA user_version = 7;
 			COMMIT;
 		`);
 			} catch (cause) {

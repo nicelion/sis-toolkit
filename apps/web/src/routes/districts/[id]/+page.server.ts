@@ -1,3 +1,5 @@
+import { port } from '#lib/server/sftp.js';
+import { districtAccount, provisionDistrict } from '#lib/server/district-accounts.js';
 import { randomUUID } from 'node:crypto';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
@@ -61,7 +63,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 			}
 		};
 	}
-	return { isNew: false, values: toFormValues(profile) };
+	return { port, account: districtAccount(params.id), isNew: false, values: toFormValues(profile) };
 };
 
 export const actions: Actions = {
@@ -85,6 +87,7 @@ export const actions: Actions = {
 			error(404, 'District profile not found.');
 		}
 
+		await provisionDistrict(id);
 		const school = profile.schools[result.editSchoolIndex];
 		if (school)
 			redirect(303, resolve('/districts/[id]/schools/[schoolId]', { id, schoolId: school.id }));

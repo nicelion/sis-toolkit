@@ -20,7 +20,11 @@ test('reopens dated family changes and their exports', async ({ page }, info) =>
 				'--bypass-lock'
 			],
 			{
-				env: { ...process.env, ONEROSTER_WEB_DB: info.outputPath('family.sqlite') },
+				env: {
+					...process.env,
+					ONEROSTER_SFTP_DIR: info.outputPath('sftp'),
+					ONEROSTER_WEB_DB: info.outputPath('family.sqlite')
+				},
 				stdio: ['ignore', 'pipe', 'inherit']
 			}
 		);

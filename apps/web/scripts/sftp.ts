@@ -44,3 +44,11 @@ if (up) {
 	}
 	console.log('SFTPGo admin at ' + admin + '/web/admin (admin, password in ' + passwordFile + ')');
 }
+if (up) {
+	const { districtAccounts, provisionDistrict } =
+		await import('../src/lib/server/district-accounts.ts');
+	for (const { id } of districtAccounts()) {
+		if (!(await provisionDistrict(id)))
+			console.warn('Pending SFTP setup for district ' + id + '. Retry from SFTP Server.');
+	}
+}

@@ -1,5 +1,14 @@
 import { admin, online, port } from '#lib/server/sftp.js';
+import { districtAccounts, provisionDistrict } from '#lib/server/district-accounts.js';
+import type { Actions } from './$types';
 
 export async function load() {
-	return { online: await online(), admin, port };
+	return { online: await online(), admin, port, accounts: districtAccounts() };
 }
+
+export const actions: Actions = {
+	retry: async ({ request }) => {
+		const id = (await request.formData()).get('district');
+		if (typeof id === 'string') await provisionDistrict(id);
+	}
+};
