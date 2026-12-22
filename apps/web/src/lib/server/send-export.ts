@@ -3,15 +3,15 @@ import { link, lstat } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 import { promisify } from 'node:util';
 import { districtCredentials, provisionDistrict } from './district-accounts';
+import { withDatabase } from './district-profiles';
 import { directory, withSftp } from './sftp';
 
 function digest(bytes: Uint8Array) {
 	return createHash('sha256').update(bytes).digest('hex');
 }
 
-import { withDatabase } from './district-profiles';
-
 export type DeliveryAttempt = {
+	id: number;
 	exportId: string;
 	filename: string;
 	startedAt: string;
@@ -25,13 +25,15 @@ export function deliveryAttempts(id: string, exportId?: string) {
 		(db) =>
 			db
 				.prepare(
-					`SELECT export_id AS exportId, filename, started_at AS startedAt,
- completed_at AS completedAt,status,error FROM delivery_attempts
- WHERE district_id=? AND (? IS NULL OR export_id=?) ORDER BY id DESC`
+					`SELECT id, export_id AS exportId, filename, started_at AS startedAt,
+					 completed_at AS completedAt,status,error FROM delivery_attempts
+					 WHERE district_id=? AND (? IS NULL OR export_id=?) ORDER BY id DESC`
 				)
 				.all(id, exportId ?? null, exportId ?? null) as DeliveryAttempt[]
 	);
 }
+
+const pending = new Map<string, ReturnType<typeof publish>>();
 
 export async function sendExport(
 	id: string,
@@ -43,19 +45,29 @@ export async function sendExport(
 			db
 				.prepare(
 					`INSERT INTO delivery_attempts
- (district_id,export_id,filename,started_at) VALUES (?,?,?,?)`
+					 (district_id,export_id,filename,started_at) VALUES (?,?,?,?)`
 				)
 				.run(id, exportId, archive.filename, new Date().toISOString()).lastInsertRowid
 	);
-	const result = await publish(id, archive);
+	// Different exports can target the same saved filename.
+	const destination = id + '/' + archive.filename;
+	const previous = pending.get(destination);
+	const current = previous ? previous.then(() => publish(id, archive)) : publish(id, archive);
+	pending.set(destination, current);
+	const result = await current.finally(() => {
+		if (pending.get(destination) === current) pending.delete(destination);
+	});
 	withDatabase((db) =>
 		db
-			.prepare('UPDATE delivery_attempts SET status=?,completed_at=?,error=? WHERE id=?')
+			.prepare(
+				'UPDATE delivery_attempts SET status=?,completed_at=?,error=? WHERE id=? AND export_id=?'
+			)
 			.run(
 				result.error ? 'Failed' : 'Delivered',
 				result.completedAt ?? new Date().toISOString(),
 				result.error ?? null,
-				attempt
+				attempt,
+				exportId
 			)
 	);
 	return result;
@@ -93,12 +105,27 @@ async function publish(id: string, { filename, zip }: { filename: string; zip: U
 					!(await lstat(join(home, temporary))).isFile()
 				)
 					throw new Error(message);
+				const final = '/' + filename;
+				const conflict =
+					'Cannot verify an identical destination. Rename or remove the file in SFTPGo before retrying.';
+				message = conflict;
+				const current = await promisify(sftp.lstat.bind(sftp))(final).catch((error: unknown) => {
+					if ((error as { code?: number }).code !== 2) throw error;
+					return undefined;
+				});
+				if (current) {
+					if (!current.isFile() || current.size !== zip.length) throw new Error(conflict);
+					const saved = await promisify(sftp.readFile.bind(sftp))(final);
+					if (digest(saved) !== digest(zip)) throw new Error(conflict);
+					await promisify(sftp.rename.bind(sftp))('/' + temporary, final);
+					return;
+				}
+				message = 'Publication failed. Check hard link support in the SFTPGo data directory.';
 				// SFTPGo rename may overwrite a racing upload. link is atomic and fails if the name exists.
 				try {
 					await link(join(home, temporary), join(home, filename));
 				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code === 'EEXIST')
-						message = 'A file already exists. Rename or remove it in SFTPGo before retrying.';
+					if ((error as NodeJS.ErrnoException).code === 'EEXIST') message = conflict;
 					throw error;
 				}
 			} finally {

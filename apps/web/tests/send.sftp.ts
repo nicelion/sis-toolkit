@@ -27,8 +27,10 @@ async function deliver(page: Page, account: Awaited<ReturnType<typeof districtLo
 	const download = page.waitForEvent('download');
 	await page.getByRole('link', { name: 'Download ZIP' }).first().click();
 	const file = await download;
+	const successes = page.getByText(/Delivered via SFTP at/);
+	const previous = await successes.count();
 	await page.getByRole('button', { name: 'Send via SFTP' }).first().click();
-	await expect(page.getByText(/Delivered via SFTP at/).first()).toBeVisible();
+	await expect(successes).toHaveCount(previous + 1);
 	await withSftp(account, async (sftp) => {
 		expect(await promisify(sftp.readFile.bind(sftp))('/' + file.suggestedFilename())).toEqual(
 			await readFile(await file.path())
@@ -99,14 +101,24 @@ test('reject another district and preserve an existing file', async ({ page }) =
 	expect((await page.request.post(cross, { headers: { Origin: url.origin } })).status()).toBe(404);
 	const download = page.waitForEvent('download');
 	await page.getByRole('link', { name: 'Download ZIP' }).click();
-	const file = '/' + (await download).suggestedFilename();
-	const existing = Buffer.from('existing');
+	const saved = await download;
+	const file = '/' + saved.suggestedFilename();
+	const existing = await readFile(await saved.path());
+	existing[0] ^= 1;
 	await withSftp(account, async (sftp) => promisify(sftp.writeFile.bind(sftp))(file, existing));
 	await page.getByRole('button', { name: 'Send via SFTP' }).click();
 	await expect(page.getByRole('alert')).toContainText(/rename or remove/i);
 	await withSftp(account, async (sftp) => {
 		expect(await promisify(sftp.readFile.bind(sftp))(file)).toEqual(existing);
 		expect(await promisify(sftp.readdir.bind(sftp))('/')).toHaveLength(1);
+		await promisify(sftp.unlink.bind(sftp))(file);
+	});
+	await page.getByRole('button', { name: 'Retry upload' }).click();
+	await expect(page.getByText(/Delivered via SFTP at/)).toBeVisible();
+	await withSftp(account, async (sftp) => {
+		expect(await promisify(sftp.readFile.bind(sftp))(file)).toEqual(
+			await readFile(await saved.path())
+		);
 	});
 });
 
@@ -169,4 +181,99 @@ test('reject changed bytes after upload before publishing', async ({ page }) => 
 		await expect(page.getByRole('alert')).toContainText('verify', { timeout: 10000 });
 		expect(await list('/')).toEqual([]);
 	});
+});
+
+test('replay the saved ZIP and recreate a missing destination', async ({ page }) => {
+	const account = await baseline(page);
+	await deliver(page, account);
+	await withSftp(account, async (sftp) => {
+		const list = promisify(sftp.readdir.bind(sftp));
+		const read = promisify(sftp.readFile.bind(sftp));
+		const [entry] = await list('/');
+		const file = '/' + entry.filename;
+		const content = await read(file);
+		await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(entry.attrs.mtime);
+		const replay = page.getByRole('button', { name: 'Send again' });
+		await replay.click();
+		await expect(page.getByText('Delivery attempts (2)')).toBeVisible();
+		expect(await list('/')).toHaveLength(1);
+		expect((await list('/'))[0].attrs.mtime).toBeGreaterThan(entry.attrs.mtime);
+		expect(await read(file)).toEqual(content);
+		await promisify(sftp.unlink.bind(sftp))(file);
+		await replay.click();
+		await expect(page.getByText('Delivery attempts (3)')).toBeVisible();
+		expect(await read(file)).toEqual(content);
+	});
+});
+
+test('concurrent sends take turns on a single-session inbox', async ({ page }) => {
+	const account = await baseline(page);
+	const path = 'users/' + account.username;
+	const token = await adminToken();
+	const user = await management<Record<string, unknown>>(token, path);
+	await management(token, path, 'PUT', { ...user, max_sessions: 1, upload_bandwidth: 64 });
+	const url = new URL(page.url());
+	const send = () => page.request.post(url.pathname + '/send', { headers: { Origin: url.origin } });
+	const responses = await Promise.all([send(), send()]);
+	for (const response of responses) expect(await response.json()).toHaveProperty('completedAt');
+	await page.reload();
+	await page.getByText('Delivery attempts (2)').click();
+	await expect(page.getByText('Delivered', { exact: true })).toHaveCount(2);
+});
+
+test('preserve an unreadable destination and show recovery steps', async ({ page }) => {
+	const account = await baseline(page);
+	await deliver(page, account);
+	const path = 'users/' + account.username;
+	const token = await adminToken();
+	const user = await management<Record<string, unknown>>(token, path);
+	const contents = () =>
+		withSftp(account, async (sftp) => {
+			const [file] = await promisify(sftp.readdir.bind(sftp))('/');
+			return promisify(sftp.readFile.bind(sftp))('/' + file.filename);
+		});
+	const before = await contents();
+	await management(token, path, 'PUT', {
+		...user,
+		filters: { file_patterns: [{ path: '/', denied_patterns: ['*.zip'] }] }
+	});
+	try {
+		await page.getByRole('button', { name: 'Send again' }).click();
+		await expect(page.getByRole('alert')).toContainText(/rename or remove/i);
+	} finally {
+		await management(token, path, 'PUT', user);
+	}
+	expect(await contents()).toEqual(before);
+});
+
+test('reopen history on a fresh web server and recover without automatic delivery', async ({
+	page
+}) => {
+	const account = await baseline(page);
+	const url = new URL(page.url());
+	execFileSync('pnpm', ['-w', 'sftp:down']);
+	try {
+		await page.getByRole('button', { name: 'Send via SFTP' }).click();
+		await expect(page.getByRole('alert')).toContainText('pnpm sftp:up');
+	} finally {
+		execFileSync('pnpm', ['-w', 'sftp:up']);
+	}
+	const { preview } = await import('vite');
+	const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+	try {
+		const address = server.httpServer.address();
+		if (!address || typeof address === 'string') throw Error('Expected preview port');
+		url.port = String(address.port);
+		await page.goto(url.href);
+		await expect(page.getByText('Delivery attempts (1)')).toBeVisible();
+		await withSftp(account, async (sftp) =>
+			expect(await promisify(sftp.readdir.bind(sftp))('/')).toEqual([])
+		);
+		await page.getByRole('button', { name: 'Retry upload' }).click();
+		await expect(page.getByText(/Delivered via SFTP at/)).toBeVisible();
+	} finally {
+		await server.close();
+	}
+	await page.goto(url.pathname);
+	await expect(page.getByText('Delivery attempts (2)')).toBeVisible();
 });
