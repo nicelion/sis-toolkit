@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SendExport from '#lib/SendExport.svelte';
 	import { resolve } from '$app/paths';
 	import { createTable, tableFeatures } from '@tanstack/svelte-table';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -65,6 +66,7 @@
 		>
 			Download ZIP
 		</a>
+		{#key data.params.exportId}<SendExport params={data.params} />{/key}
 	</div>
 </div>
 

@@ -2,7 +2,10 @@ import { expect, type Page } from '@playwright/test';
 
 export async function saveDistrict(page: Page, name: string) {
 	await page.goto('/');
-	const links = page.getByRole('list', { name: 'Saved districts' }).getByRole('link');
+	const links = page
+		.getByRole('list', { name: 'Saved districts' })
+		.getByRole('link')
+		.filter({ hasText: name });
 	const before = await links.evaluateAll((elements) => elements.map((e) => e.getAttribute('href')));
 	await page.goto('/districts/new');
 	await page.getByLabel('District name').fill(name);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SendExport from '#lib/SendExport.svelte';
 	import { rosterQuery } from '#lib/roster-navigation.js';
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
@@ -322,6 +323,7 @@
 					>
 						Download ZIP
 					</a>
+					<SendExport {params} />
 				</li>
 			{/each}
 		</ul>
