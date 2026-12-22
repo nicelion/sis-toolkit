@@ -27,7 +27,7 @@ Use the original download filename at the root of the district inbox. Serialize 
 
 | Final path | Expected behavior |
 | --- | --- |
-| Absent | Publish by atomic rename without overwriting a newly arrived file. |
+| Absent | Create a hard link atomically on the shared local data mount and remove the temporary name. Fail if another client created the file or the mount lacks hard link support. |
 | Same SHA-256 digest as the saved ZIP | Atomically replace the file so the receiver can observe a fresh delivery. |
 | Different contents | Preserve the existing file. Record a failed attempt naming the conflict. Ask the developer to rename or remove the file in SFTPGo before retrying. |
 | Unable to verify the existing file | Stop and report the error without replacing the file. |
