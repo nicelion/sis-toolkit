@@ -9,6 +9,14 @@ pnpm dev
 
 Turbo builds both packages first, then starts the app at `http://127.0.0.1:5173` by default. If you edit either package while the app is running, rebuild both with `pnpm --filter @nicelion/oneroster-generator... build`.
 
+## Optional local SFTPGo server
+
+With Docker Compose v2 running on macOS or Linux, run `pnpm sftp:up` from the workspace root. This downloads the image on first use and creates the local administrator. SFTP listens on `127.0.0.1:2022`. From **SFTP Server** on the home page, use **Test connection** to refresh the service status or **Open SFTPGo Admin** to [sign in locally](http://127.0.0.1:8080/web/admin) as `admin`. Read the generated password with `cat apps/web/.data/sftp/admin-password`. Keep it private. The local Docker administrator can also inspect the bootstrap credentials.
+
+Run `pnpm sftp:down` to stop the service. The Git-ignored `apps/web/.data/sftp/` directory keeps server keys in `identity/`, account metadata in `database/` and inboxes in `data/`. Start again with `pnpm sftp:up` to reuse them. Use synthetic data only. If startup fails, check that Docker is running, both ports are free and the password file matches the SFTPGo administrator. See Docker logs for the SFTPGo container named during startup. The web app, generation, downloads and `pnpm check` work without Docker.
+
+To test against disposable SFTPGo, install Chromium with `pnpm --dir apps/web exec playwright install chromium` and make sure OpenSSH `ssh-keyscan` is available. Run `pnpm test:sftp`. It uses temporary ports, a separate Compose project, generated credentials, storage and a temporary web database.
+
 ## District profiles
 
 Select **New district** and click any of the five steps to edit the profile. **District** holds the name, abbreviation, generation seed and district `sourcedId` override. **Calendar** sets the school year and terms. **Schools** sets roster sizes, grades and school identifiers. **Families** controls family generation. **People** holds staff and student IDs, role IDs and email templates. Each step includes the relevant ID formats. The preview updates as you edit. Save the district to return to the home list, then select it there to edit its profile.
