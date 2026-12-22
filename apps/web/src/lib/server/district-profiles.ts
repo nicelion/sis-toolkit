@@ -24,7 +24,7 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 	const database = new DatabaseSync(filename);
 	try {
 		database.exec('PRAGMA busy_timeout = 5000');
-		if (database.prepare('PRAGMA user_version').get()?.user_version !== 7) {
+		if (database.prepare('PRAGMA user_version').get()?.user_version !== 8) {
 			database.exec('BEGIN IMMEDIATE');
 			try {
 				const version = database.prepare('PRAGMA user_version').get()?.user_version;
@@ -36,6 +36,7 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 					version !== 5 &&
 					version !== 6 &&
 					version !== 7 &&
+					version !== 8 &&
 					(version !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())
 				) {
 					throw new Error('Incompatible district database. Set ONEROSTER_WEB_DB to a fresh path.');
@@ -145,7 +146,18 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 			CREATE TRIGGER IF NOT EXISTS district_account AFTER INSERT ON district_profiles BEGIN
 				INSERT INTO district_accounts(district_id,credential) VALUES(new.id,lower(hex(randomblob(16))));
 			END;
-			PRAGMA user_version = 7;
+			CREATE TABLE IF NOT EXISTS delivery_attempts (
+				id INTEGER PRIMARY KEY,
+				district_id TEXT NOT NULL REFERENCES district_profiles(id) ON DELETE CASCADE,
+				export_id TEXT NOT NULL REFERENCES roster_exports(id) ON DELETE CASCADE,
+				filename TEXT NOT NULL,
+				started_at TEXT NOT NULL,
+				completed_at TEXT,
+				status TEXT NOT NULL DEFAULT 'Unconfirmed' CHECK(status IN ('Unconfirmed','Delivered','Failed')),
+				error TEXT
+			) STRICT;
+			CREATE INDEX IF NOT EXISTS attempts_by_district ON delivery_attempts(district_id, export_id);
+			PRAGMA user_version = 8;
 			COMMIT;
 		`);
 			} catch (cause) {

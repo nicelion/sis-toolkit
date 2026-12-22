@@ -1,3 +1,4 @@
+import { deliveryAttempts } from '#lib/server/send-export.js';
 import { error } from '@sveltejs/kit';
 import { readExportPreview } from '#lib/server/roster-exports.js';
 import type { PageServerLoad } from './$types';
@@ -12,5 +13,5 @@ export const load: PageServerLoad = ({ params, url }) => {
 		(url.searchParams.get('q') ?? '').trim().slice(0, 200)
 	);
 	if (!preview) error(404, 'Export or CSV file not found.');
-	return { ...preview, params };
+	return { ...preview, params, attempts: deliveryAttempts(params.id, params.exportId) };
 };

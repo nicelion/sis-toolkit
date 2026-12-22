@@ -323,7 +323,7 @@
 					>
 						Download ZIP
 					</a>
-					<SendExport {params} />
+					<SendExport attempts={data.attempts[item.id] ?? []} {params} />
 				</li>
 			{/each}
 		</ul>

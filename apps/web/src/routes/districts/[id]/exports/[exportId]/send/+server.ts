@@ -8,5 +8,5 @@ export const POST: RequestHandler = async ({ params, request, url }) => {
 		error(403, 'Use the local app to send exports.');
 	const archive = getExportZip(params.id, params.exportId);
 	if (!archive) error(404, 'Export not found.');
-	return json(await sendExport(params.id, archive));
+	return json(await sendExport(params.id, params.exportId, archive));
 };
