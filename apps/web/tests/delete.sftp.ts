@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync, renameSync } from '
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
-import { directory, withSftp } from '../src/lib/server/sftp';
+import { adminToken, management, directory, withSftp } from '../src/lib/server/sftp';
 import { districtLogin, saveDistrict } from './district-login';
 
 function service(command: 'up' | 'down') {
@@ -75,20 +75,49 @@ test('restart cleans only the deleted identity after same-name offline recreatio
 	});
 });
 
-test('an unclaimed directory matching a pending account survives cleanup', async ({ page }) => {
+for (const startup of [true, false])
+	test(
+		'an unclaimed directory survives startup ' +
+			(startup ? 'before' : 'after') +
+			' district deletion',
+		async ({ page }) => {
+			service('down');
+			const settings = await saveDistrict(page, 'Ridge County');
+			await page.goto(settings);
+			const username = await page
+				.locator('code')
+				.filter({ hasText: /^district-/ })
+				.innerText();
+			const path = join(directory, 'data', username);
+			mkdirSync(path, { recursive: true });
+			writeFileSync(join(path, 'unrelated'), 'preserve');
+			if (startup) {
+				service('up');
+				const token = await adminToken();
+				expect(await management(token, 'users/' + username)).toBeUndefined();
+				expect(await management(token, 'folders/' + username)).toBeUndefined();
+			}
+			await remove(page, settings);
+			service('up');
+			expect(readFileSync(join(path, 'unrelated'), 'utf8')).toEqual('preserve');
+			renameSync(path, join(directory, 'unclaimed-' + username));
+			await page.goto('/sftp');
+		}
+	);
+
+test('offline deletion recovers a managed home even when receiver mapping never completed', async ({
+	page
+}) => {
+	service('up');
+	const settings = await saveDistrict(page, 'Interrupted setup');
+	const account = await districtLogin(page, settings);
+	const path = join(directory, 'data', account.username);
+	expect(existsSync(path)).toBe(true);
+	// Reproduce an interruption between home creation and receiver folder creation.
+	await management(await adminToken(), 'folders/' + account.username, 'DELETE');
 	service('down');
-	const settings = await saveDistrict(page, 'Ridge County');
-	await page.goto(settings);
-	const username = await page
-		.locator('code')
-		.filter({ hasText: /^district-/ })
-		.innerText();
-	const path = join(directory, 'data', username);
-	mkdirSync(path, { recursive: true });
-	writeFileSync(join(path, 'unrelated'), 'preserve');
 	await remove(page, settings);
 	service('up');
-	expect(readFileSync(join(path, 'unrelated'), 'utf8')).toEqual('preserve');
-	renameSync(path, join(directory, 'unclaimed-' + username));
-	await page.goto('/sftp');
+	expect(existsSync(path)).toBe(false);
+	expect(await management(await adminToken(), 'users/' + account.username)).toBeUndefined();
 });

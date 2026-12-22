@@ -2,7 +2,9 @@ import { promisify } from 'node:util';
 import { districtLogin, saveDistrict } from './district-login';
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { adminToken, management, withSftp } from '../src/lib/server/sftp';
+import { readdirSync, readFileSync, renameSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { directory, adminToken, management, withSftp } from '../src/lib/server/sftp';
 
 function start() {
 	execFileSync('pnpm', ['-w', 'sftp:up'], { stdio: 'inherit' });
@@ -77,4 +79,35 @@ test('receiver can only list and download across same-name district inboxes', as
 	await management(await adminToken(), 'users/receiver', 'DELETE');
 	start();
 	await checkInboxes();
+});
+
+test('recovery requires original passwords even when the accounts are missing', async ({
+	page
+}) => {
+	start();
+	const district = await districtLogin(page, await saveDistrict(page, 'Recovery'));
+	const token = await adminToken();
+	const reference = readdirSync(directory).find(
+		(name) =>
+			name.startsWith('password-') &&
+			readFileSync(join(directory, name), 'utf8') === district.password
+	)!;
+	for (const [username, file] of [
+		['receiver', 'password-receiver'],
+		[district.username, reference]
+	]) {
+		const path = join(directory, file);
+		await management(token, 'users/' + username, 'DELETE');
+		renameSync(path, path + '.backup');
+		try {
+			if (username === 'receiver') expect(start).toThrow();
+			else start();
+			expect(existsSync(path)).toBe(false);
+			expect(await management(token, 'users/' + username)).toBeUndefined();
+		} finally {
+			renameSync(path + '.backup', path);
+			start();
+		}
+	}
+	await withSftp(district, async () => {});
 });

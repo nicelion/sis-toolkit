@@ -60,6 +60,10 @@ if (up) {
 	await provisionReceiver(await adminToken(), readyInboxes);
 	for (const { id } of districtAccounts()) {
 		if (!(await provisionDistrict(id)))
-			console.warn('Pending SFTP setup for district ' + id + '. Retry from SFTP Server.');
+			console.warn(
+				'Pending SFTP setup for district ' +
+					id +
+					'. Check inbox ownership and restore any missing password file before retrying from SFTP Server.'
+			);
 	}
 }

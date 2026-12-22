@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { baseline, arrivalDelta } from './saved-exports';
 import { saveDistrict, type districtLogin } from './district-login';
@@ -140,48 +140,51 @@ test('reject changed bytes after upload before publishing', async ({ page }) => 
 	const download = page.waitForEvent('download');
 	await page.getByRole('link', { name: 'Download ZIP' }).click();
 	const bytes = await readFile(await (await download).path());
-	// Give another district client time to change the first byte during transfer.
+	// Allow time for a competing login and simulated mount corruption during upload.
 	await management(token, path, 'PUT', {
 		...user,
 		upload_bandwidth: Math.max(1, Math.floor(bytes.length / 2048))
 	});
-	await withSftp(account, async (sftp) => {
-		const list = promisify(sftp.readdir.bind(sftp));
-		await page.getByRole('button', { name: 'Send via SFTP' }).click();
-		await expect
-			.poll(async () => (await list('/')).some((file) => file.attrs.size > 0), { intervals: [50] })
-			.toBe(true);
-		const [entry] = await list('/');
-		expect(entry.filename).not.toMatch(/\.zip$/i);
-		const handle = await promisify(sftp.open.bind(sftp))('/' + entry.filename, 'r+');
-		await promisify(sftp.write.bind(sftp))(handle, Buffer.from([0]), 0, 1, 0);
-		await promisify(sftp.close.bind(sftp))(handle);
-		await expect(page.getByRole('alert')).toContainText('verify', { timeout: 10000 });
-		expect(await list('/')).toEqual([]);
-	});
+	const home = directory + '/data/' + account.username;
+	await page.getByRole('button', { name: 'Send via SFTP' }).click();
+	await expect.poll(async () => (await readdir(home)).length, { intervals: [50] }).toBe(1);
+	const [entry] = await readdir(home);
+	expect(entry).toMatch(/\.part$/);
+	await expect(
+		withSftp(account, (sftp) => promisify(sftp.readdir.bind(sftp))('/'))
+	).rejects.toThrow();
+	await writeFile(home + '/' + entry, Buffer.from([0]), { flag: 'r+' });
+	await expect(page.getByRole('alert')).toContainText('verify', { timeout: 10000 });
+	expect(await readdir(home)).toEqual([]);
 });
 
 test('replay the saved ZIP and recreate a missing destination', async ({ page }) => {
 	const account = await baseline(page);
 	await deliver(page, account);
-	await withSftp(account, async (sftp) => {
-		const list = promisify(sftp.readdir.bind(sftp));
-		const read = promisify(sftp.readFile.bind(sftp));
-		const [entry] = await list('/');
-		const file = '/' + entry.filename;
-		const content = await read(file);
-		await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(entry.attrs.mtime);
-		const replay = page.getByRole('button', { name: 'Send again' });
-		await replay.click();
-		await expect(page.getByText('Delivery attempts (2)')).toBeVisible();
-		expect(await list('/')).toHaveLength(1);
-		expect((await list('/'))[0].attrs.mtime).toBeGreaterThan(entry.attrs.mtime);
-		expect(await read(file)).toEqual(content);
-		await promisify(sftp.unlink.bind(sftp))(file);
-		await replay.click();
-		await expect(page.getByText('Delivery attempts (3)')).toBeVisible();
-		expect(await read(file)).toEqual(content);
-	});
+	const inspect = () =>
+		withSftp(account, async (sftp) => {
+			const entries = await promisify(sftp.readdir.bind(sftp))('/');
+			expect(entries).toHaveLength(1);
+			const [entry] = entries;
+			const file = '/' + entry.filename;
+			return {
+				file,
+				mtime: entry.attrs.mtime,
+				content: await promisify(sftp.readFile.bind(sftp))(file)
+			};
+		});
+	const { file, mtime, content } = await inspect();
+	await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(mtime);
+	const replay = page.getByRole('button', { name: 'Send again' });
+	await replay.click();
+	await expect(page.getByText('Delivery attempts (2)')).toBeVisible();
+	const resent = await inspect();
+	expect(resent.mtime).toBeGreaterThan(mtime);
+	expect(resent.content).toEqual(content);
+	await withSftp(account, (sftp) => promisify(sftp.unlink.bind(sftp))(file));
+	await replay.click();
+	await expect(page.getByText('Delivery attempts (3)')).toBeVisible();
+	expect((await inspect()).content).toEqual(content);
 });
 
 test('concurrent sends take turns on a single-session inbox', async ({ page }) => {
@@ -254,4 +257,41 @@ test('reopen history on a fresh web server and recover without automatic deliver
 	}
 	await page.goto(url.pathname);
 	await expect(page.getByText('Delivery attempts (2)')).toBeVisible();
+});
+
+test('a district client holds exclusive access until it disconnects', async ({ page }) => {
+	const account = await baseline(page);
+	await deliver(page, account);
+	await withSftp(account, async (sftp) => {
+		const [entry] = await promisify(sftp.readdir.bind(sftp))('/');
+		await page.getByRole('button', { name: 'Send again' }).click();
+		await expect(page.getByRole('alert')).toContainText('disconnect');
+		const [after] = await promisify(sftp.readdir.bind(sftp))('/');
+		expect(after.filename).toBe(entry.filename);
+		expect(after.attrs.mtime).toBe(entry.attrs.mtime);
+	});
+	await page.getByRole('button', { name: 'Retry upload' }).click();
+	await expect(page.getByText(/Delivered via SFTP at/).first()).toBeVisible();
+	await page.getByText('Delivery attempts (3)').click();
+	await expect(page.getByText('Delivered', { exact: true })).toHaveCount(2);
+});
+
+test('closing SSH after publication cannot report a failed local operation', async ({ page }) => {
+	const account = await baseline(page);
+	try {
+		const outcome = await withSftp(account, async (sftp) => {
+			const closed = new Promise<void>((resolve) => sftp.once('close', () => resolve()));
+			await promisify(sftp.writeFile.bind(sftp))('/upload.part', Buffer.from('verified'));
+			const home = directory + '/data/' + account.username;
+			const { link, unlink } = await import('node:fs/promises');
+			await link(home + '/upload.part', home + '/published.zip');
+			execFileSync('pnpm', ['-w', 'sftp:down']);
+			await closed;
+			await unlink(home + '/upload.part');
+			return 'published';
+		});
+		expect(outcome).toBe('published');
+	} finally {
+		execFileSync('pnpm', ['-w', 'sftp:up']);
+	}
 });

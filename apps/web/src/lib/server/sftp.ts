@@ -40,9 +40,16 @@ export async function online() {
 export function localPassword(reference: string, create = false) {
 	if (!/^[a-z0-9-]+$/.test(reference)) throw new Error('Invalid credential reference.');
 	const file = join(directory, 'password-' + reference);
+	// Account deletion and reset do not authorize replacing an issued password.
+	const issued = join(directory, 'issued-' + reference);
+	if (!existsSync(file) && existsSync(issued))
+		throw new Error('Restore the original credential file ' + file + ' before retrying.');
 	if (create && !existsSync(file))
 		writeFileSync(file, randomBytes(24).toString('base64url'), { mode: 0o600, flag: 'wx' });
-	return readFileSync(file, 'utf8');
+	const password = readFileSync(file, 'utf8');
+	if (!password) throw new Error('Empty credential file.');
+	if (!existsSync(issued)) writeFileSync(issued, '', { mode: 0o600, flag: 'wx' });
+	return password;
 }
 
 export async function management<T = unknown>(
@@ -70,14 +77,14 @@ export async function withSftp<T>(
 	const key = readFileSync(join(directory, 'identity', 'id_ed25519.pub'), 'utf8').split(/\s+/)[1];
 	const client = new ssh2.Client();
 	try {
-		return await new Promise<T>((resolve, reject) => {
+		const channel = await new Promise<SFTPWrapper>((resolve, reject) => {
 			client
 				.once('error', reject)
 				.once('close', () => reject(new Error('SFTP connection closed.')))
 				.once('ready', () => {
 					client.sftp((error, sftp) => {
 						if (error) reject(error);
-						else operation(sftp).then(resolve, reject);
+						else resolve(sftp);
 					});
 				})
 				.connect({
@@ -89,7 +96,20 @@ export async function withSftp<T>(
 					hostVerifier: (actual: Buffer) => actual.equals(Buffer.from(key, 'base64'))
 				});
 		});
+		// Once connected, ssh2 reports interrupted requests via their callbacks.
+		// Transport closure must not override a completed or pending local publication.
+		return await operation(channel);
 	} finally {
 		client.end();
 	}
+}
+
+export function districtInbox(id: string) {
+	const username = 'district-' + id;
+	if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid district identifier.');
+	return {
+		username,
+		home_dir: '/srv/sftpgo/data/' + username,
+		path: join(directory, 'data', username)
+	};
 }

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { directory, management, localPassword } from './sftp';
+import { districtInbox, directory, management, localPassword } from './sftp';
 
 export const username = 'receiver';
 const description = 'SIS Toolkit receiver';
@@ -44,8 +44,8 @@ interface Folder {
 }
 
 export async function managedFolder(token: string, name: string) {
-	if (!/^district-[a-f0-9-]{36}$/.test(name)) throw new Error('Invalid inbox name.');
-	const mapped_path = '/srv/sftpgo/data/' + name;
+	const { username, home_dir: mapped_path } = districtInbox(name.slice('district-'.length));
+	if (name !== username) throw new Error('Invalid inbox name.');
 	const description = 'SIS Toolkit inbox ' + name;
 	const folder = await management<Folder>(token, 'folders/' + name);
 	if (
@@ -95,6 +95,9 @@ export async function mapInboxes(token: string, existing: () => string[], inbox?
 	if (inbox) required.add(inbox);
 	for (const name of required) {
 		const { folder, body } = await managedFolder(token, name);
+		// A stale readiness flag is not proof of ownership. Only provisioning
+		// may create a folder after validating the district and its home.
+		if (!folder && name !== inbox) continue;
 		if (!folder) await management(token, 'folders', 'POST', body);
 		names.add(name);
 	}

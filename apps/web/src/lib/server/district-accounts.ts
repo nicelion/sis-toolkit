@@ -1,6 +1,6 @@
 import { managedFolder, managedReceiver, mapInboxes, withAccountLock } from './receiver';
 import { withDatabase } from './district-profiles';
-import { directory, adminToken, localPassword, management } from './sftp';
+import { districtInbox, directory, adminToken, localPassword, management } from './sftp';
 import { mkdirSync, lstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -14,7 +14,7 @@ export function districtAccounts() {
 			.map((row) => ({
 				id: String(row.id),
 				name: String(row.name),
-				username: 'district-' + String(row.id),
+				username: districtInbox(String(row.id)).username,
 				ready: Boolean(row.ready)
 			}))
 	);
@@ -30,13 +30,14 @@ export function districtCredentials(id: string, create = false) {
 			db.prepare('SELECT credential FROM district_accounts WHERE district_id=?').get(id)?.credential
 	);
 	if (!reference) throw new Error('District account unavailable.');
-	return { username: 'district-' + id, password: localPassword(String(reference), create) };
+	return {
+		username: districtInbox(id).username,
+		password: localPassword(String(reference), create)
+	};
 }
 
 async function managedDistrict(token: string, id: string) {
-	const username = 'district-' + id;
-	if (!/^district-[a-f0-9-]{36}$/.test(username)) throw new Error('Invalid district identifier.');
-	const home_dir = '/srv/sftpgo/data/' + username;
+	const { username, home_dir } = districtInbox(id);
 	const description = 'SIS Toolkit district ' + id;
 	const user = await management<{
 		description: string;
@@ -45,6 +46,7 @@ async function managedDistrict(token: string, id: string) {
 		filesystem: { provider: number };
 		virtual_folders?: unknown[];
 		status: number;
+		max_sessions?: number;
 	}>(token, 'users/' + username);
 	if (
 		user &&
@@ -58,8 +60,8 @@ async function managedDistrict(token: string, id: string) {
 	return { username, description, home_dir, user };
 }
 
-function inboxPath(username: string) {
-	const path = join(directory, 'data', username);
+function inboxPath(id: string) {
+	const { path } = districtInbox(id);
 	for (const entry of [directory, join(directory, 'data'), path]) {
 		const stat = lstatSync(entry, { throwIfNoEntry: false });
 		if (stat && !stat.isDirectory()) throw new Error('Invalid inbox.');
@@ -69,13 +71,14 @@ function inboxPath(username: string) {
 
 // Call under the account lock. Validate all ownership markers before any deletion.
 export async function checkInbox(token: string, id: string) {
-	const { username, user } = await managedDistrict(token, id);
+	const district = await managedDistrict(token, id);
+	const { username, user } = district;
 	const { folder } = await managedFolder(token, username);
 	const receiver = await managedReceiver(token);
-	const path = inboxPath(username);
+	const path = inboxPath(id);
 	if (!user && !folder && lstatSync(path, { throwIfNoEntry: false }))
 		throw new Error('Unmanaged inbox directory.');
-	return { username, user, folder, receiver, path };
+	return { ...district, folder, receiver, path };
 }
 
 export async function removeInbox(token: string, id: string) {
@@ -90,7 +93,7 @@ export async function removeInbox(token: string, id: string) {
 	// Keep an ownership marker until file removal succeeds, even across a crash.
 	if (user && user.status !== 0)
 		await management(token, 'users/' + username + '?disconnect=1', 'PUT', { ...user, status: 0 });
-	rmSync(inboxPath(username), { recursive: true, force: true });
+	rmSync(inboxPath(id), { recursive: true, force: true });
 	if (user) await management(token, 'users/' + username, 'DELETE');
 	if (folder) await management(token, 'folders/' + username, 'DELETE');
 }
@@ -113,7 +116,8 @@ export async function retryInboxCleanup() {
 					if (!/^[a-f0-9]{32}$/.test(credential) || districtAccount(id))
 						throw new Error('Invalid pending cleanup.');
 					await removeInbox(token, id);
-					rmSync(join(directory, 'password-' + credential), { force: true });
+					for (const prefix of ['password-', 'issued-'])
+						rmSync(join(directory, prefix + credential), { force: true });
 					withDatabase((db) =>
 						db.prepare('DELETE FROM pending_inbox_cleanup WHERE district_id=?').run(id)
 					);
@@ -134,15 +138,13 @@ export async function provisionDistrict(id: string) {
 		const token = await adminToken();
 		return await withAccountLock(async () => {
 			if (!districtAccount(id)) return false;
-			const { username, description, home_dir, user } = await managedDistrict(token, id);
+			const { username, description, home_dir, user, path, folder } = await checkInbox(token, id);
 			if (user && user.status !== 1) throw new Error('Disabled account.');
-			const credentials = districtCredentials(id, !user);
-			const path = inboxPath(username);
-			mkdirSync(path, { recursive: true, mode: 0o700 });
-			if (!lstatSync(path).isDirectory()) throw new Error('Invalid inbox.');
+			const credentials = districtCredentials(id, !user && !folder);
 			if (!user)
 				await management(token, 'users', 'POST', {
 					...credentials,
+					max_sessions: 1,
 					status: 1,
 					description,
 					home_dir,
@@ -151,6 +153,12 @@ export async function provisionDistrict(id: string) {
 						'/': ['list', 'download', 'upload', 'overwrite', 'rename_files', 'delete_files']
 					}
 				});
+			else if (user.max_sessions !== 1)
+				await management(token, 'users/' + username, 'PUT', { ...user, max_sessions: 1 });
+			// Persist the managed user before creating its directory. An interrupted
+			// setup can then be recovered or removed using that ownership marker.
+			mkdirSync(path, { recursive: true, mode: 0o700 });
+			if (!lstatSync(path).isDirectory()) throw new Error('Invalid inbox.');
 			await mapInboxes(token, readyInboxes, username);
 			return setReady(id, true);
 		});
