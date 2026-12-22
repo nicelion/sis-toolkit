@@ -17,6 +17,14 @@ Run `pnpm sftp:down` to stop the service. The Git-ignored `apps/web/.data/sftp/`
 
 To test against disposable SFTPGo, install Chromium with `pnpm --dir apps/web exec playwright install chromium` and make sure OpenSSH `ssh-keyscan` is available. Run `pnpm test:sftp`. It uses temporary ports, a separate Compose project, generated credentials, storage and a temporary web database.
 
+### Reset district inboxes
+
+Run `pnpm sftp:up`, finish any transfers, then run `pnpm sftp:reset` from the workspace root. Type `RESET` and press Enter to **permanently delete every file in all managed district inboxes**, including files uploaded by external clients. Any other answer cancels without changes.
+
+Reset recreates district and receiver accounts and their mappings. Reconnect with the same passwords and host key. Unrelated accounts and files outside the managed inboxes remain in place. The app keeps district profiles, roster revisions, scenarios, saved ZIPs, delivery history and receiver observations. No ZIP is sent automatically. To replay a saved delivery, choose **Send again** in export history.
+
+If interrupted, run `pnpm sftp:up` to restore missing accounts. Deleted files cannot be recovered by restarting. Check the inboxes before repeating the reset.
+
 ## District profiles
 
 Select **New district** and click any of the five steps to edit the profile. **District** holds the name, abbreviation, generation seed and district `sourcedId` override. **Calendar** sets the school year and terms. **Schools** sets roster sizes, grades and school identifiers. **Families** controls family generation. **People** holds staff and student IDs, role IDs and email templates. Each step includes the relevant ID formats. The preview updates as you edit. Save the district to return to the home list, then select it there to edit its profile.

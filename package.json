@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "sftp:up": "pnpm --dir apps/web exec tsx scripts/sftp.ts up",
+    "sftp:reset": "pnpm --dir apps/web exec tsx scripts/reset-sftp.ts",
     "sftp:down": "pnpm --dir apps/web exec node --experimental-strip-types scripts/sftp.ts down",
     "test:sftp": "pnpm --dir apps/web exec node tests/run-sftp.mjs",
     "build": "turbo run build",
