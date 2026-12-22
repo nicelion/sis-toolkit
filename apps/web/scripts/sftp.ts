@@ -3,7 +3,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { admin, adminPort, directory, online, passwordFile, port } from '../src/lib/server/sftp.ts';
+import {
+	adminToken,
+	admin,
+	adminPort,
+	directory,
+	online,
+	passwordFile,
+	port
+} from '../src/lib/server/sftp.ts';
 
 const up = process.argv[2] === 'up';
 if (up) {
@@ -45,8 +53,10 @@ if (up) {
 	console.log('SFTPGo admin at ' + admin + '/web/admin (admin, password in ' + passwordFile + ')');
 }
 if (up) {
-	const { districtAccounts, provisionDistrict } =
+	const { provisionReceiver } = await import('../src/lib/server/receiver.ts');
+	const { districtAccounts, provisionDistrict, readyInboxes } =
 		await import('../src/lib/server/district-accounts.ts');
+	await provisionReceiver(await adminToken(), readyInboxes);
 	for (const { id } of districtAccounts()) {
 		if (!(await provisionDistrict(id)))
 			console.warn('Pending SFTP setup for district ' + id + '. Retry from SFTP Server.');

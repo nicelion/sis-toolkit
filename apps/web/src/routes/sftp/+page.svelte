@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SftpCredentials from '#lib/SftpCredentials.svelte';
+	import { resolve } from '$app/paths';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import type { PageProps } from './$types';
@@ -48,6 +50,15 @@
 			Open SFTPGo Admin
 		</a>
 	</div>
+</section>
+
+<section class="mt-8 rounded-xl border border-slate-200 bg-white p-6">
+	<h2 class="text-lg font-semibold">Receiver account</h2>
+	<p class="my-3">
+		List and download files only. Each district’s username is its directory name. Reconnect to see
+		new inboxes.
+	</p>
+	<SftpCredentials username={data.username} endpoint={resolve('/sftp/receiver')} />
 </section>
 
 <h2 class="mt-8 text-lg font-semibold">District accounts</h2>
