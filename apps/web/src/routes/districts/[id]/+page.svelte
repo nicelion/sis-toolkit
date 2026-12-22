@@ -76,6 +76,11 @@
 				/>
 			{/key}
 		</section>
+	{:else if !data.isNew}
+		<p class="mt-6">
+			SFTP delivery is unavailable for this legacy district because its ID is not a UUID. You can
+			still download saved ZIPs.
+		</p>
 	{/if}
 	{#key data}
 		<DistrictProfileForm initial={form?.values ?? data.values} error={form?.error} />

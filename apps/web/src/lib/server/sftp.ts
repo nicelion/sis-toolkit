@@ -104,9 +104,13 @@ export async function withSftp<T>(
 	}
 }
 
+export function supportsDistrictInbox(id: string) {
+	return /^[a-f0-9-]{36}$/.test(id);
+}
+
 export function districtInbox(id: string) {
 	const username = 'district-' + id;
-	if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid district identifier.');
+	if (!supportsDistrictInbox(id)) throw new Error('Invalid district identifier.');
 	return {
 		username,
 		home_dir: '/srv/sftpgo/data/' + username,

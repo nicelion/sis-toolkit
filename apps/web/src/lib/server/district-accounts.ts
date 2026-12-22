@@ -1,6 +1,13 @@
 import { managedFolder, managedReceiver, mapInboxes, withAccountLock } from './receiver';
 import { withDatabase } from './district-profiles';
-import { districtInbox, directory, adminToken, localPassword, management } from './sftp';
+import {
+	supportsDistrictInbox,
+	districtInbox,
+	directory,
+	adminToken,
+	localPassword,
+	management
+} from './sftp';
 import { mkdirSync, lstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,6 +18,8 @@ export function districtAccounts() {
 				'SELECT id, name, ready FROM district_profiles JOIN district_accounts ON id=district_id ORDER BY name,id'
 			)
 			.all()
+			// Legacy profiles can have non-UUID keys and never had managed inboxes.
+			.filter((row) => supportsDistrictInbox(String(row.id)))
 			.map((row) => ({
 				id: String(row.id),
 				name: String(row.name),
@@ -115,9 +124,11 @@ export async function retryInboxCleanup() {
 					const credential = String(row.credential);
 					if (!/^[a-f0-9]{32}$/.test(credential) || districtAccount(id))
 						throw new Error('Invalid pending cleanup.');
-					await removeInbox(token, id);
-					for (const prefix of ['password-', 'issued-'])
-						rmSync(join(directory, prefix + credential), { force: true });
+					if (supportsDistrictInbox(id)) {
+						await removeInbox(token, id);
+						for (const prefix of ['password-', 'issued-'])
+							rmSync(join(directory, prefix + credential), { force: true });
+					}
 					withDatabase((db) =>
 						db.prepare('DELETE FROM pending_inbox_cleanup WHERE district_id=?').run(id)
 					);
