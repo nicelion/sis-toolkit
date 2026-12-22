@@ -9,10 +9,59 @@ function digest(bytes: Uint8Array) {
 	return createHash('sha256').update(bytes).digest('hex');
 }
 
+import { withDatabase } from './district-profiles';
+
+export type DeliveryAttempt = {
+	exportId: string;
+	filename: string;
+	startedAt: string;
+	completedAt: string | null;
+	status: 'Failed' | 'Delivered' | 'Unconfirmed';
+	error: string | null;
+};
+
+export function deliveryAttempts(id: string, exportId?: string) {
+	return withDatabase(
+		(db) =>
+			db
+				.prepare(
+					`SELECT export_id AS exportId, filename, started_at AS startedAt,
+ completed_at AS completedAt,status,error FROM delivery_attempts
+ WHERE district_id=? AND (? IS NULL OR export_id=?) ORDER BY id DESC`
+				)
+				.all(id, exportId ?? null, exportId ?? null) as DeliveryAttempt[]
+	);
+}
+
 export async function sendExport(
 	id: string,
-	{ filename, zip }: { filename: string; zip: Uint8Array }
+	exportId: string,
+	archive: { filename: string; zip: Uint8Array }
 ) {
+	const attempt = withDatabase(
+		(db) =>
+			db
+				.prepare(
+					`INSERT INTO delivery_attempts
+ (district_id,export_id,filename,started_at) VALUES (?,?,?,?)`
+				)
+				.run(id, exportId, archive.filename, new Date().toISOString()).lastInsertRowid
+	);
+	const result = await publish(id, archive);
+	withDatabase((db) =>
+		db
+			.prepare('UPDATE delivery_attempts SET status=?,completed_at=?,error=? WHERE id=?')
+			.run(
+				result.error ? 'Failed' : 'Delivered',
+				result.completedAt ?? new Date().toISOString(),
+				result.error ?? null,
+				attempt
+			)
+	);
+	return result;
+}
+
+async function publish(id: string, { filename, zip }: { filename: string; zip: Uint8Array }) {
 	let message = 'Check the district account and run pnpm sftp:up before retrying.';
 	try {
 		if (

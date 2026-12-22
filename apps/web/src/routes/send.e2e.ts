@@ -24,5 +24,11 @@ test('show upload progress and an actionable offline failure without losing the 
 		resume();
 	}
 	await expect(page.getByRole('alert')).toContainText('pnpm sftp:up');
+	await page.reload();
+	await page.getByRole('button', { name: 'Retry upload' }).click();
+	await expect(page.getByText('Delivery attempts (2)')).toBeVisible();
+	await page.getByRole('link', { name: 'Roster exports' }).click();
+	await page.getByText('Delivery attempts (2)').click();
+	await expect(page.locator('details li').filter({ hasText: /Failed .*UTC/ })).toHaveCount(2);
 	await expect(page.getByRole('link', { name: 'Download ZIP' })).toBeVisible();
 });
