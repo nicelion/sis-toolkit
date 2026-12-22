@@ -1,3 +1,4 @@
+import { provisionReceiver } from './receiver';
 import { withDatabase } from './district-profiles';
 import { directory, adminToken, localPassword, management } from './sftp';
 import { mkdirSync, lstatSync } from 'node:fs';
@@ -75,6 +76,7 @@ export async function provisionDistrict(id: string) {
 					'/': ['list', 'download', 'upload', 'overwrite', 'rename_files', 'delete_files']
 				}
 			});
+		await provisionReceiver(token, readyInboxes, username);
 		ready = true;
 	} catch {
 		// Local profile remains usable while SFTPGo is unavailable.
@@ -84,4 +86,10 @@ export async function provisionDistrict(id: string) {
 			db.prepare('UPDATE district_accounts SET ready=? WHERE district_id=?').run(Number(ready), id)
 				.changes === 1 && ready
 	);
+}
+
+export function readyInboxes() {
+	return districtAccounts()
+		.filter((account) => account.ready)
+		.map((account) => account.username);
 }

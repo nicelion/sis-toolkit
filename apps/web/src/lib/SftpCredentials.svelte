@@ -65,4 +65,4 @@
 		Test login
 	</button>
 </div>
-<p role="status">{message}</p>
+<p aria-live="polite">{message}</p>

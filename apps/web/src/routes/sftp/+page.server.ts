@@ -1,9 +1,10 @@
+import { username } from '#lib/server/receiver.js';
 import { admin, online, port } from '#lib/server/sftp.js';
 import { districtAccounts, provisionDistrict } from '#lib/server/district-accounts.js';
 import type { Actions } from './$types';
 
 export async function load() {
-	return { online: await online(), admin, port, accounts: districtAccounts() };
+	return { username, online: await online(), admin, port, accounts: districtAccounts() };
 }
 
 export const actions: Actions = {
