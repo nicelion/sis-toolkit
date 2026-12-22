@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { saveDistrict, districtLogin } from './district-login';
+import { baseline, arrivalDelta } from './saved-exports';
+import { saveDistrict, type districtLogin } from './district-login';
 import { directory, withSftp, management, adminToken } from '../src/lib/server/sftp';
 
 test.beforeAll(() => {
@@ -12,16 +13,6 @@ test.beforeAll(() => {
 test.beforeEach(({ page }) => {
 	page.setDefaultTimeout(8000);
 });
-
-async function baseline(page: Page) {
-	const settings = await saveDistrict(page, 'Pine District ' + test.info().testId.slice(-8));
-	const account = await districtLogin(page, settings);
-	await page.goto(settings.split('?')[0] + '/exports');
-	await page.getByRole('button', { name: 'Generate baseline' }).click();
-	await page.getByRole('button', { name: 'Create complete Bulk export' }).click();
-	await expect(page.getByRole('heading', { name: 'Export preview' })).toBeVisible();
-	return account;
-}
 
 async function deliver(page: Page, account: Awaited<ReturnType<typeof districtLogin>>) {
 	const download = page.waitForEvent('download');
@@ -73,20 +64,7 @@ test('send custom, omission, exchange and delta ZIPs from history and preview', 
 	await page.goto(exportsUrl);
 	await expect(page.getByRole('link', { name: 'Download ZIP' })).toHaveCount(4);
 	await deliver(page, account);
-	await page.getByRole('link', { name: 'District settings' }).click();
-	await page.getByRole('link', { name: 'Roster changes' }).click();
-	await page.getByLabel('Effective date').fill('2026-10-01');
-	await page.getByRole('checkbox', { name: 'Student arrivals' }).check();
-	await page.getByLabel('Student arrival school').selectOption({ index: 1 });
-	await page.getByLabel('Arrival grade').selectOption({ index: 1 });
-	await page.getByLabel('Parents per arriving student').fill('0');
-	await page.getByLabel('Student arrival count').fill('1');
-	await page.getByRole('button', { name: 'Preview changes' }).click();
-	await page.getByRole('button', { name: 'Save roster scenario' }).click();
-	await expect(page.getByRole('heading', { name: 'Roster revision 2' })).toBeVisible();
-	await history.click();
-	await page.getByRole('button', { name: 'Create Delta export' }).click();
-	await expect(page.getByRole('heading', { name: 'Export preview' })).toBeVisible();
+	await arrivalDelta(page);
 	await deliver(page, account);
 	await withSftp(account, async (sftp) =>
 		expect(await promisify(sftp.readdir.bind(sftp))('/')).toHaveLength(4)

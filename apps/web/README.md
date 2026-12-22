@@ -17,6 +17,16 @@ Run `pnpm sftp:down` to stop the service. The Git-ignored `apps/web/.data/sftp/`
 
 To test against disposable SFTPGo, install Chromium with `pnpm --dir apps/web exec playwright install chromium` and make sure OpenSSH `ssh-keyscan` is available. Run `pnpm test:sftp`. It uses temporary ports, a separate Compose project, generated credentials, storage and a temporary web database.
 
+Run `pnpm test:sftp publishing.sftp.ts` for just the two-district Playwright journey. It compares browser downloads with bulk and delta ZIPs retrieved over SFTP, checks permissions and exercises duplicate delivery, conflicts and offline recovery. The runner removes its disposable server and test data on exit.
+
+### Send and retrieve a saved ZIP
+
+Save a district and open **District settings** to reveal or copy its SFTP credentials. This login can manage files only in its own root directory. For **Pending setup**, start SFTPGo and use **Retry setup** on **SFTP Server**. That page also provides the read-only **Receiver account** for listing and downloading ZIPs under `/<district username>/`. Reconnect to see newly added districts. Check the server host key against `apps/web/.data/sftp/identity/id_ed25519.pub` when connecting with an external client.
+
+Choose **Send via SFTP** beside **Download ZIP** in export history or preview. The app verifies the uploaded bytes before publishing under the download filename. The inbox filesystem must support hard links. **Send again** replaces an identical file or recreates a missing one. If different bytes occupy the filename, use the district login to rename or remove the conflicting file, then select **Retry upload**. Avoid modifying the same file during a resend.
+
+Each send appears under **Delivery attempts**. After an outage, restart SFTPGo and retry explicitly. Record the import outcome separately under **Receiver results** in the preview. Deleting the district also removes its SFTP account and files, with cleanup deferred until SFTPGo is available if offline.
+
 ### Reset district inboxes
 
 Run `pnpm sftp:up`, finish any transfers, then run `pnpm sftp:reset` from the workspace root. Type `RESET` and press Enter to **permanently delete every file in all managed district inboxes**, including files uploaded by external clients. Any other answer cancels without changes.
