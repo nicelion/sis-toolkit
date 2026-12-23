@@ -28,14 +28,15 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup && node checks/package.mjs && node --conditions=browser checks/package.mjs && node checks/types.mjs && node checks/pack.mjs",
+    "build": "dotenv --no-expand -e ../../.env -- node --run build:package",
+    "build:package": "tsup && node checks/package.mjs && node --conditions=browser checks/package.mjs && node checks/types.mjs && node checks/pack.mjs",
     "prepack": "node checks/pack.mjs",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "test": "dotenv --no-expand -e ../../.env -- vitest run",
+    "typecheck": "dotenv --no-expand -e ../../.env -- tsc --noEmit",
     "check": "pnpm typecheck && pnpm test && pnpm build",
-    "docs:api": "typedoc",
-    "test:compatibility": "vitest run tests/configuration",
-    "test:conformance": "pnpm build && vitest run tests/conformance.test.ts --mode conformance"
+    "docs:api": "dotenv --no-expand -e ../../.env -- typedoc",
+    "test:compatibility": "dotenv --no-expand -e ../../.env -- vitest run tests/configuration",
+    "test:conformance": "pnpm build && dotenv --no-expand -e ../../.env -- vitest run tests/conformance.test.ts --mode conformance"
   },
   "dependencies": {
     "fflate": "^0.8.3",

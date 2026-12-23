@@ -6,17 +6,18 @@
     "node": "^22.17.0 || ^24.0.0 || ^26.0.0"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "sftp:up": "pnpm --dir apps/web exec tsx scripts/sftp.ts up",
-    "sftp:reset": "pnpm --dir apps/web exec tsx scripts/reset-sftp.ts",
-    "sftp:down": "pnpm --dir apps/web exec node --experimental-strip-types scripts/sftp.ts down",
-    "test:sftp": "pnpm --dir apps/web exec node tests/run-sftp.mjs",
-    "build": "turbo run build",
-    "test": "turbo run test",
-    "typecheck": "turbo run typecheck",
-    "check": "turbo run typecheck test build"
+    "dev": "dotenv --no-expand -- turbo run dev",
+    "sftp:up": "dotenv --no-expand -- pnpm --dir apps/web exec tsx scripts/sftp.ts up",
+    "sftp:reset": "dotenv --no-expand -- pnpm --dir apps/web exec tsx scripts/reset-sftp.ts",
+    "sftp:down": "dotenv --no-expand -- pnpm --dir apps/web exec node --experimental-strip-types scripts/sftp.ts down",
+    "test:sftp": "dotenv --no-expand -- pnpm --dir apps/web exec node tests/run-sftp.mjs",
+    "build": "dotenv --no-expand -- turbo run build",
+    "test": "dotenv --no-expand -- turbo run test",
+    "typecheck": "dotenv --no-expand -- turbo run typecheck",
+    "check": "dotenv --no-expand -- turbo run typecheck test build"
   },
   "devDependencies": {
+    "dotenv-cli": "^11.1.0",
     "turbo": "^2.10.2"
   }
 }

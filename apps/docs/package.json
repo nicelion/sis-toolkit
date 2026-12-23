@@ -3,10 +3,10 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "dev": "pnpm docs:api && docusaurus start --host 127.0.0.1 --no-open",
-    "build": "pnpm docs:api && docusaurus build --out-dir dist",
-    "preview": "docusaurus serve --dir dist --host 127.0.0.1 --no-open",
-    "typecheck": "tsc --noEmit",
+    "dev": "pnpm docs:api && dotenv --no-expand -e ../../.env -- docusaurus start --host 127.0.0.1 --no-open",
+    "build": "pnpm docs:api && dotenv --no-expand -e ../../.env -- docusaurus build --out-dir dist",
+    "preview": "dotenv --no-expand -e ../../.env -- docusaurus serve --dir dist --host 127.0.0.1 --no-open",
+    "typecheck": "dotenv --no-expand -e ../../.env -- tsc --noEmit",
     "docs:api": "pnpm --filter @nicelion/oneroster --filter @nicelion/oneroster-generator docs:api"
   },
   "dependencies": {

@@ -22,6 +22,14 @@ Run an individual task with `pnpm build`, `pnpm test`, or `pnpm typecheck`. Afte
 
 Run `pnpm dev` to build the library and start the web app on `http://127.0.0.1:5173` and the docs site on `http://127.0.0.1:3000`. To work on the docs alone, run `pnpm --filter @nicelion/oneroster-docs dev`. See the [web app README](apps/web/README.md) for browser tests.
 
+## Workspace environment
+
+Copy [`.env.example`](.env.example) to `.env` in the repository root to override the local defaults. The file is optional and Git ignores it. Restart running commands after editing it.
+
+Root scripts, including the SFTP commands, and individual app and package development, build and test scripts read this file. Existing environment variables take precedence. Turbo tracks the file for cache invalidation. When adding a setting that needs shell overrides through Turbo, include it in `globalEnv` in `turbo.json`.
+
+The web app and SFTP commands resolve relative storage paths from `apps/web`. Keep the default paths to reuse existing districts and SFTP credentials. The browser and SFTP test suites supply their own temporary storage.
+
 ## Package tarballs
 
 Build and pack the workspace packages from the repository root.

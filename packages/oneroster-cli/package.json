@@ -11,9 +11,9 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/cli.ts --format esm --target node20 --sourcemap --clean",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "build": "dotenv --no-expand -e ../../.env -- tsup src/cli.ts --format esm --target node20 --sourcemap --clean",
+    "test": "dotenv --no-expand -e ../../.env -- vitest run",
+    "typecheck": "dotenv --no-expand -e ../../.env -- tsc --noEmit"
   },
   "dependencies": {
     "@nicelion/oneroster-generator": "workspace:^",
