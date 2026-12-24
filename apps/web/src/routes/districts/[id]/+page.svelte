@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SftpCredentials from '#lib/SftpCredentials.svelte';
 	import Dashboard from './Dashboard.svelte';
 	import { rosterQuery } from '#lib/roster-navigation.js';
 	import { enhance } from '$app/forms';
@@ -63,6 +64,24 @@
 		{/if}
 	</div>
 
+	{#if data.account}
+		<section class="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+			<h2 class="text-lg font-semibold">District SFTP account</h2>
+			<p>{data.account.ready ? 'Ready' : 'Pending setup'}</p>
+			<p class="my-3">Host 127.0.0.1 · Port {data.port} · Remote root /</p>
+			{#key data.account.id}
+				<SftpCredentials
+					username={data.account.username}
+					endpoint={resolve('/districts/[id]/sftp', { id: data.account.id })}
+				/>
+			{/key}
+		</section>
+	{:else if !data.isNew}
+		<p class="mt-6">
+			SFTP delivery is unavailable for this legacy district because its ID is not a UUID. You can
+			still download saved ZIPs.
+		</p>
+	{/if}
 	{#key data}
 		<DistrictProfileForm initial={form?.values ?? data.values} error={form?.error} />
 	{/key}
@@ -80,7 +99,8 @@
 			<h2 id="delete-district-title" class="text-lg font-semibold">Delete district?</h2>
 			<p id="delete-district-description" class="mt-2 text-sm leading-relaxed text-slate-700">
 				This will permanently delete <strong class="wrap-anywhere">{data.values.name}</strong> and its
-				saved roster snapshots, scenarios, exports, and receiver observations from this app.
+				saved roster snapshots, scenarios, exports, and receiver observations from this app. Its SFTP
+				account and uploaded files will also be deleted when SFTPGo is available.
 			</p>
 			<form
 				method="POST"

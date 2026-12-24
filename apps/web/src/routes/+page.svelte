@@ -57,9 +57,12 @@
 			Set up synthetic districts for local OneRoster ingestion tests.
 		</p>
 	</div>
-	<a href={resolve('/districts/[id]', { id: 'new' })} class="primary-button">
-		<span aria-hidden="true">+</span> New district
-	</a>
+	<div class="flex flex-wrap gap-3">
+		<a href={resolve('/sftp')} class="secondary-button">SFTP Server</a>
+		<a href={resolve('/districts/[id]', { id: 'new' })} class="primary-button">
+			<span aria-hidden="true">+</span> New district
+		</a>
+	</div>
 </div>
 
 {#if data.districts.length}

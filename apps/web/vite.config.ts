@@ -5,6 +5,20 @@ import adapter from '@sveltejs/adapter-auto';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+	// Keep Vite’s default exclusions and block local database files, host keys and passwords.
+	server: {
+		fs: {
+			deny: [
+				'.env',
+				'.env.*',
+				'*.{crt,pem,key,p12,pfx,cer,der}',
+				'.npmrc',
+				'.yarnrc.yml',
+				'**/.git/**',
+				'**/.data/**'
+			]
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

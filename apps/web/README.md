@@ -9,6 +9,34 @@ pnpm dev
 
 Turbo builds both packages first, then starts the app at `http://127.0.0.1:5173` by default. If you edit either package while the app is running, rebuild both with `pnpm --filter @nicelion/oneroster-generator... build`.
 
+## Optional local SFTPGo server
+
+With Docker Compose v2 running on macOS or Linux, run `pnpm sftp:up` from the workspace root. This downloads the image on first use and creates the local administrator. SFTP listens on `127.0.0.1:2022`. From **SFTP Server** on the home page, use **Test connection** to refresh the service status or **Open SFTPGo Admin** to [sign in locally](http://127.0.0.1:8080/web/admin) as `admin`. Read the generated password with `cat apps/web/.data/sftp/admin-password`. Keep it private. The local Docker administrator can also inspect the bootstrap credentials.
+
+Run `pnpm sftp:down` to stop the service. The Git-ignored `apps/web/.data/sftp/` directory keeps server keys in `identity/`, account metadata in `database/` and inboxes in `data/`. Start again with `pnpm sftp:up` to reuse them. Use synthetic data only. If startup fails, check that Docker is running, both ports are free and the password file matches the SFTPGo administrator. See Docker logs for the SFTPGo container named during startup. The web app, generation, downloads and `pnpm check` work without Docker.
+
+To test against disposable SFTPGo, install Chromium with `pnpm --dir apps/web exec playwright install chromium` and make sure OpenSSH `ssh-keyscan` is available. Run `pnpm test:sftp`. It uses temporary ports, a separate Compose project, generated credentials, storage and a temporary web database.
+
+Run `pnpm test:sftp publishing.sftp.ts` for just the two-district Playwright journey. It compares browser downloads with bulk and delta ZIPs retrieved over SFTP, checks permissions and exercises duplicate delivery, conflicts and offline recovery. The runner removes its disposable server and test data on exit.
+
+### Send and retrieve a saved ZIP
+
+Save a district and open **District settings** to reveal or copy its SFTP credentials. This login can manage files only in its own root directory. For **Pending setup**, start SFTPGo and use **Retry setup** on **SFTP Server**. That page also provides the read-only **Receiver account** for listing and downloading ZIPs under `/<district username>/`. Reconnect to see newly added districts. Check the server host key against `apps/web/.data/sftp/identity/id_ed25519.pub` when connecting with an external client.
+
+Choose **Send via SFTP** beside **Download ZIP** in export history or preview. The app verifies the uploaded bytes before publishing under the download filename. The inbox filesystem must support hard links. **Send again** replaces an identical file or recreates a missing one. If different bytes occupy the filename, use the district login to rename or remove the conflicting file, then select **Retry upload**. SFTPGo allows one session per district so another client cannot change the upload during verification or replacement. Disconnect external district clients before sending. The receiver can stay connected. Leave the local data mount under SFTPGo and web app control.
+
+If setup stays pending, check for an unrecognized home directory or account and restore missing `password-*` files from backup. The app keeps `issued-*` markers to prevent silently changing established passwords.
+
+Each send appears under **Delivery attempts**. After an outage, restart SFTPGo and retry explicitly. Record the import outcome separately under **Receiver results** in the preview. Deleting the district also removes its SFTP account and files, with cleanup deferred until SFTPGo is available if offline.
+
+### Reset district inboxes
+
+Run `pnpm sftp:up`, finish any transfers, then run `pnpm sftp:reset` from the workspace root. Type `RESET` and press Enter to **permanently delete every file in all managed district inboxes**, including files uploaded by external clients. Any other answer cancels without changes.
+
+Reset recreates district and receiver accounts and their mappings. Reconnect with the same passwords and host key. Unrelated accounts and files outside the managed inboxes remain in place. The app keeps district profiles, roster revisions, scenarios, saved ZIPs, delivery history and receiver observations. No ZIP is sent automatically. To replay a saved delivery, choose **Send again** in export history.
+
+If interrupted, run `pnpm sftp:up` to restore missing accounts. Deleted files cannot be recovered by restarting. Check the inboxes before repeating the reset.
+
 ## District profiles
 
 Select **New district** and click any of the five steps to edit the profile. **District** holds the name, abbreviation, generation seed and district `sourcedId` override. **Calendar** sets the school year and terms. **Schools** sets roster sizes, grades and school identifiers. **Families** controls family generation. **People** holds staff and student IDs, role IDs and email templates. Each step includes the relevant ID formats. The preview updates as you edit. Save the district to return to the home list, then select it there to edit its profile.

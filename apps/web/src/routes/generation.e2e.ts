@@ -24,7 +24,11 @@ process.send(server.resolvedUrls.local[0]);
 			],
 			{
 				stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
-				env: { ...process.env, ONEROSTER_WEB_DB: join(dir, 'districts.sqlite') }
+				env: {
+					...process.env,
+					ONEROSTER_SFTP_DIR: join(dir, 'sftp'),
+					ONEROSTER_WEB_DB: join(dir, 'districts.sqlite')
+				}
 			}
 		);
 	}

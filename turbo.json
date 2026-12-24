@@ -1,5 +1,12 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": [".env"],
+  "globalEnv": [
+    "ONEROSTER_WEB_DB",
+    "ONEROSTER_SFTP_DIR",
+    "ONEROSTER_SFTP_PORT",
+    "ONEROSTER_ADMIN_PORT"
+  ],
   "tasks": {
     "dev": {
       "dependsOn": ["^build"],

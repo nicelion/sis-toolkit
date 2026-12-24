@@ -24,16 +24,20 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 	const database = new DatabaseSync(filename);
 	try {
 		database.exec('PRAGMA busy_timeout = 5000');
-		if (database.prepare('PRAGMA user_version').get()?.user_version !== 6) {
+		if (database.prepare('PRAGMA user_version').get()?.user_version !== 9) {
 			database.exec('BEGIN IMMEDIATE');
 			try {
 				const version = database.prepare('PRAGMA user_version').get()?.user_version;
+
 				if (version === 2) migrateDistricts(database, filename, readDistrictProfile);
 				else if (
 					version !== 3 &&
 					version !== 4 &&
 					version !== 5 &&
 					version !== 6 &&
+					version !== 7 &&
+					version !== 8 &&
+					version !== 9 &&
 					(version !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())
 				) {
 					throw new Error('Incompatible district database. Set ONEROSTER_WEB_DB to a fresh path.');
@@ -133,7 +137,32 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 				profile TEXT NOT NULL CHECK(json_valid(profile)),
 				trace TEXT NOT NULL CHECK(json_valid(trace))
 			) STRICT;
-			PRAGMA user_version = 6;
+			CREATE TABLE IF NOT EXISTS district_accounts (
+				district_id TEXT PRIMARY KEY REFERENCES district_profiles(id) ON DELETE CASCADE,
+				credential TEXT UNIQUE NOT NULL,
+				ready INTEGER NOT NULL DEFAULT 0
+			) STRICT;
+			INSERT OR IGNORE INTO district_accounts(district_id,credential)
+				SELECT id, lower(hex(randomblob(16))) FROM district_profiles;
+			CREATE TRIGGER IF NOT EXISTS district_account AFTER INSERT ON district_profiles BEGIN
+				INSERT INTO district_accounts(district_id,credential) VALUES(new.id,lower(hex(randomblob(16))));
+			END;
+			CREATE TABLE IF NOT EXISTS delivery_attempts (
+				id INTEGER PRIMARY KEY,
+				district_id TEXT NOT NULL REFERENCES district_profiles(id) ON DELETE CASCADE,
+				export_id TEXT NOT NULL REFERENCES roster_exports(id) ON DELETE CASCADE,
+				filename TEXT NOT NULL,
+				started_at TEXT NOT NULL,
+				completed_at TEXT,
+				status TEXT NOT NULL DEFAULT 'Unconfirmed' CHECK(status IN ('Unconfirmed','Delivered','Failed')),
+				error TEXT
+			) STRICT;
+			CREATE INDEX IF NOT EXISTS attempts_by_district ON delivery_attempts(district_id, export_id);
+			CREATE TABLE IF NOT EXISTS pending_inbox_cleanup (
+				district_id TEXT PRIMARY KEY,
+				credential TEXT NOT NULL
+			) STRICT;
+			PRAGMA user_version = 9;
 			COMMIT;
 		`);
 			} catch (cause) {
@@ -235,6 +264,10 @@ export function deleteDistrictProfile(id: string): void {
 			]) {
 				db.prepare(`DELETE FROM ${table} WHERE district_id = ?`).run(id);
 			}
+			db.prepare(
+				`INSERT INTO pending_inbox_cleanup(district_id, credential)
+				 SELECT district_id, credential FROM district_accounts WHERE district_id = ?`
+			).run(id);
 			db.prepare('DELETE FROM district_profiles WHERE id = ?').run(id);
 			db.exec('COMMIT');
 		} catch (cause) {

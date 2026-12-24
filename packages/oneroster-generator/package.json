@@ -25,11 +25,12 @@
     "examples"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/baseline-worker.ts --format esm,cjs --shims --target node20 --dts --sourcemap --clean && node checks/package.mjs && node checks/batches.mjs",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "build": "dotenv --no-expand -e ../../.env -- node --run build:package",
+    "build:package": "tsup src/index.ts src/baseline-worker.ts --format esm,cjs --shims --target node20 --dts --sourcemap --clean && node checks/package.mjs && node checks/batches.mjs",
+    "test": "dotenv --no-expand -e ../../.env -- vitest run",
+    "typecheck": "dotenv --no-expand -e ../../.env -- tsc --noEmit",
     "check": "pnpm typecheck && pnpm test && pnpm build",
-    "docs:api": "typedoc"
+    "docs:api": "dotenv --no-expand -e ../../.env -- typedoc"
   },
   "dependencies": {
     "@faker-js/faker": "9.9.0",

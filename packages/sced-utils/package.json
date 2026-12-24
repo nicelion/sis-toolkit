@@ -18,10 +18,10 @@
   },
   "files": ["dist"],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "check:bundles": "pnpm build && node scripts/check-bundles.mjs"
+    "build": "dotenv --no-expand -e ../../.env -- tsc -p tsconfig.build.json",
+    "test": "dotenv --no-expand -e ../../.env -- vitest run",
+    "typecheck": "dotenv --no-expand -e ../../.env -- tsc --noEmit",
+    "check:bundles": "pnpm build && dotenv --no-expand -e ../../.env -- node scripts/check-bundles.mjs"
   },
   "devDependencies": {
     "esbuild": "0.27.7",

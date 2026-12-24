@@ -1,0 +1,16 @@
+services:
+  sftpgo:
+    image: drakkan/sftpgo:v2.7.0
+    user: "${LOCAL_UID}:${LOCAL_GID}"
+    ports:
+      - "127.0.0.1:${ONEROSTER_SFTP_PORT}:2022"
+      - "127.0.0.1:${ONEROSTER_ADMIN_PORT}:8080"
+    volumes:
+      - "${ONEROSTER_SFTP_DIR}/identity:/var/lib/sftpgo"
+      - "${ONEROSTER_SFTP_DIR}/database:/srv/sftpgo/database"
+      - "${ONEROSTER_SFTP_DIR}/data:/srv/sftpgo/data"
+    environment:
+      SFTPGO_DATA_PROVIDER__NAME: /srv/sftpgo/database/sftpgo.db
+      SFTPGO_DATA_PROVIDER__CREATE_DEFAULT_ADMIN: "true"
+      SFTPGO_DEFAULT_ADMIN_USERNAME: admin
+      SFTPGO_DEFAULT_ADMIN_PASSWORD: "${ADMIN_PASSWORD}"

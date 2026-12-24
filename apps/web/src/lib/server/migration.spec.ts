@@ -1,3 +1,4 @@
+import { districtAccount, districtAccounts } from './district-accounts';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -5,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { exportFiles } from '#lib/export-selection.js';
 import { bulkFiles, type Roster } from '#lib/roster.js';
-import { getDistrictProfile } from './district-profiles';
+import { createDistrictProfile, getDistrictProfile } from './district-profiles';
 import { binding } from './district-roster';
 import { getExportZip } from './roster-exports';
 import { readReceiverResults } from './receiver-results';
@@ -243,4 +244,16 @@ test('translates an archived access change without changing stored outcomes', ()
 	const latest = getRosterSnapshot('d')!;
 	expect(latest.generatorScenario).toEqual({ effectiveDate, modifiedAt, operations });
 	expect(latest.dataset).toEqual(saved);
+});
+
+test('legacy profiles without UUIDs remain readable alongside supported district SFTP accounts', () => {
+	legacyDatabase();
+	const legacy = getDistrictProfile('d')!;
+	const id = createDistrictProfile({ ...legacy, name: 'New district' });
+	expect(districtAccounts()).toEqual([
+		{ id, name: 'New district', username: 'district-' + id, ready: false }
+	]);
+	expect(districtAccount('d')).toBeUndefined();
+	expect(districtAccount(id)?.username).toBe('district-' + id);
+	expect(getDistrictProfile('d')?.name).toBe('Old district');
 });
