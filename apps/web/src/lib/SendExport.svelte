@@ -4,8 +4,13 @@
 	import type { DeliveryAttempt } from '#lib/server/send-export.js';
 	let {
 		attempts,
+		destination,
 		params
-	}: { attempts: DeliveryAttempt[]; params: { id: string; exportId: string } } = $props();
+	}: {
+		attempts: DeliveryAttempt[];
+		destination: string;
+		params: { id: string; exportId: string };
+	} = $props();
 	let sending = $state(false);
 	let latest = $derived(attempts[0]);
 	let problem = $state<string>();
@@ -15,8 +20,13 @@
 		problem = undefined;
 		try {
 			const response = await fetch(resolve('/districts/[id]/exports/[exportId]/send', params), {
-				method: 'POST'
+				method: 'POST',
+				body: destination
 			});
+			if (response.status === 409) {
+				problem = 'The SFTP destination changed. Reload this page before sending.';
+				return;
+			}
 			if (!response.ok) throw new Error();
 			await invalidateAll();
 		} catch {
@@ -27,6 +37,7 @@
 	}
 </script>
 
+<span class="basis-full text-sm break-all text-slate-600">Send to {destination}</span>
 <button
 	type="button"
 	class="secondary-button disabled:opacity-60"
@@ -63,7 +74,7 @@
 		<ol class="divide-y divide-slate-200">
 			{#each attempts as attempt (attempt.id)}
 				<li class="py-2 break-all">
-					<strong>{attempt.status}</strong> · {attempt.filename}
+					<strong>{attempt.status}</strong> · {attempt.filename} · {attempt.destination}
 					<p>
 						Started {attempt.startedAt.replace('T', ' ').replace('Z', ' UTC')}
 						{#if attempt.completedAt}

@@ -1,6 +1,6 @@
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import ssh2, { type SFTPWrapper } from 'ssh2';
 
 export const directory = resolve(process.env.ONEROSTER_SFTP_DIR || '.data/sftp');
@@ -72,9 +72,12 @@ export async function management<T = unknown>(
 
 export async function withSftp<T>(
 	credentials: { username: string; password: string },
-	operation: (sftp: SFTPWrapper) => Promise<T>
+	operation: (sftp: SFTPWrapper) => Promise<T>,
+	external?: { host: string; port: number; fingerprint: string }
 ): Promise<T> {
-	const key = readFileSync(join(directory, 'identity', 'id_ed25519.pub'), 'utf8').split(/\s+/)[1];
+	const key = external
+		? undefined
+		: readFileSync(join(directory, 'identity', 'id_ed25519.pub'), 'utf8').split(/\s+/)[1];
 	const client = new ssh2.Client();
 	try {
 		const channel = await new Promise<SFTPWrapper>((resolve, reject) => {
@@ -88,12 +91,17 @@ export async function withSftp<T>(
 					});
 				})
 				.connect({
-					host: '127.0.0.1',
-					port,
+					host: external?.host ?? '127.0.0.1',
+					port: external?.port ?? port,
 					...credentials,
 					readyTimeout: 5000,
 					algorithms: { serverHostKey: ['ssh-ed25519'] },
-					hostVerifier: (actual: Buffer) => actual.equals(Buffer.from(key, 'base64'))
+					hostVerifier: (actual: Buffer) =>
+						external
+							? 'SHA256:' +
+									createHash('sha256').update(actual).digest('base64').replace(/=+$/, '') ===
+								external.fingerprint
+							: actual.equals(Buffer.from(key!, 'base64'))
 				});
 		});
 		// Once connected, ssh2 reports interrupted requests via their callbacks.

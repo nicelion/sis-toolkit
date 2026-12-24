@@ -18,6 +18,7 @@ export default defineConfig({
 		env: sftp
 			? {}
 			: {
+					ONEROSTER_SFTP_MODE: 'managed',
 					ONEROSTER_ADMIN_PORT: '8080',
 					ONEROSTER_SFTP_PORT: '2022',
 					ONEROSTER_SFTP_DIR: join(databaseDirectory, 'sftp'),

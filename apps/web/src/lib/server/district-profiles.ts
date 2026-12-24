@@ -24,25 +24,31 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 	const database = new DatabaseSync(filename);
 	try {
 		database.exec('PRAGMA busy_timeout = 5000');
-		if (database.prepare('PRAGMA user_version').get()?.user_version !== 9) {
+		if (database.prepare('PRAGMA user_version').get()?.user_version !== 10) {
 			database.exec('BEGIN IMMEDIATE');
 			try {
 				const version = database.prepare('PRAGMA user_version').get()?.user_version;
 
-				if (version === 2) migrateDistricts(database, filename, readDistrictProfile);
-				else if (
-					version !== 3 &&
-					version !== 4 &&
-					version !== 5 &&
-					version !== 6 &&
-					version !== 7 &&
-					version !== 8 &&
-					version !== 9 &&
-					(version !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())
-				) {
-					throw new Error('Incompatible district database. Set ONEROSTER_WEB_DB to a fresh path.');
-				}
-				database.exec(`
+				// Another process may have completed the migration while we waited for the lock.
+				if (version === 10) {
+					database.exec('COMMIT');
+				} else {
+					if (version === 2) migrateDistricts(database, filename, readDistrictProfile);
+					else if (
+						version !== 3 &&
+						version !== 4 &&
+						version !== 5 &&
+						version !== 6 &&
+						version !== 7 &&
+						version !== 8 &&
+						version !== 9 &&
+						(version !== 0 || database.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get())
+					) {
+						throw new Error(
+							'Incompatible district database. Set ONEROSTER_WEB_DB to a fresh path.'
+						);
+					}
+					database.exec(`
 			CREATE TABLE IF NOT EXISTS district_profiles (
 				id TEXT PRIMARY KEY NOT NULL,
 				name TEXT NOT NULL,
@@ -162,9 +168,17 @@ export function withDatabase<Result>(operation: (database: DatabaseSync) => Resu
 				district_id TEXT PRIMARY KEY,
 				credential TEXT NOT NULL
 			) STRICT;
-			PRAGMA user_version = 9;
+			CREATE TABLE IF NOT EXISTS external_sftp (
+				district_id TEXT PRIMARY KEY REFERENCES district_profiles(id) ON DELETE CASCADE,
+				username TEXT UNIQUE,
+				credential TEXT UNIQUE,
+				previously_managed INTEGER NOT NULL DEFAULT 0
+			) STRICT;
+			ALTER TABLE delivery_attempts ADD COLUMN destination TEXT NOT NULL DEFAULT 'Local SFTPGo';
+			PRAGMA user_version = 10;
 			COMMIT;
 		`);
+				}
 			} catch (cause) {
 				database.exec('ROLLBACK');
 				throw cause;
@@ -220,12 +234,23 @@ export function readDistrictProfile(
 	};
 }
 
-export function createDistrictProfile({ name, ...settings }: DistrictProfile): string {
+export function createDistrictProfile(
+	{ name, ...settings }: DistrictProfile,
+	external = false
+): string {
 	const id = randomUUID();
 	withDatabase((database) => {
-		database
-			.prepare('INSERT INTO district_profiles (id, name, settings) VALUES (?, ?, ?)')
-			.run(id, name, JSON.stringify(settings));
+		database.exec('BEGIN IMMEDIATE');
+		try {
+			database
+				.prepare('INSERT INTO district_profiles (id, name, settings) VALUES (?, ?, ?)')
+				.run(id, name, JSON.stringify(settings));
+			if (external) database.prepare('INSERT INTO external_sftp(district_id) VALUES (?)').run(id);
+			database.exec('COMMIT');
+		} catch (cause) {
+			database.exec('ROLLBACK');
+			throw cause;
+		}
 	});
 	return id;
 }
@@ -266,7 +291,8 @@ export function deleteDistrictProfile(id: string): void {
 			}
 			db.prepare(
 				`INSERT INTO pending_inbox_cleanup(district_id, credential)
-				 SELECT district_id, credential FROM district_accounts WHERE district_id = ?`
+				 SELECT district_id, credential FROM district_accounts WHERE district_id = ?
+				 AND district_id NOT IN (SELECT district_id FROM external_sftp WHERE previously_managed=0)`
 			).run(id);
 			db.prepare('DELETE FROM district_profiles WHERE id = ?').run(id);
 			db.exec('COMMIT');

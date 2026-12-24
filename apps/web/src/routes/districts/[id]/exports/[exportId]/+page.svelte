@@ -66,7 +66,11 @@
 		>
 			Download ZIP
 		</a>
-		{#key data.params.exportId}<SendExport attempts={data.attempts} params={data.params} />{/key}
+		{#key data.params.exportId}<SendExport
+				destination={data.destination}
+				attempts={data.attempts}
+				params={data.params}
+			/>{/key}
 	</div>
 </div>
 

@@ -54,3 +54,7 @@ Test that a checksum mismatch prevents publication, restoring a missing account 
 3. **Delivery.** Send a saved ZIP twice and verify two successful attempts and one identical file. Replace the remote file with different bytes and confirm a third attempt fails without changing them. Resolve the conflict manually and verify a retry succeeds.
 4. **Web interface.** Connect the management page, district settings and export actions. Cover progress, errors, retries, credential visibility and independent receiver observations.
 5. **End-to-end verification.** Run the workspace checks, browser journeys and opt-in Docker suite. Compare a browser download with the same export retrieved through the receiver account.
+
+## Externally provisioned districts
+
+[ADR 0013](adr/0013-support-externally-provisioned-district-logins.md) extends the local workflow to a shared external test server. Choose the account mode before saving a new district, or switch it in District settings. See the [external server setup](../apps/web/README.md#use-an-account-supplied-by-another-application) for environment settings and credential changes.

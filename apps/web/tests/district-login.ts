@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-export async function saveDistrict(page: Page, name: string) {
+export async function saveDistrict(page: Page, name: string, mode?: 'external') {
 	await page.goto('/');
 	const links = page
 		.getByRole('list', { name: 'Saved districts' })
@@ -8,6 +8,7 @@ export async function saveDistrict(page: Page, name: string) {
 		.filter({ hasText: name });
 	const before = await links.evaluateAll((elements) => elements.map((e) => e.getAttribute('href')));
 	await page.goto('/districts/new');
+	if (mode) await page.getByLabel('SFTP account mode').selectOption(mode);
 	await page.getByLabel('District name').fill(name);
 	await page.getByRole('button', { name: 'Schools', exact: true }).click();
 	await page.getByLabel('School name').fill('Oak School');

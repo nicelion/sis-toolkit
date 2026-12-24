@@ -1,3 +1,10 @@
+import {
+	externalAccount,
+	externalConfigured,
+	externalDefault,
+	externalServer,
+	forgetExternalPassword
+} from '#lib/server/external-sftp.js';
 import { port } from '#lib/server/sftp.js';
 import {
 	districtAccount,
@@ -25,6 +32,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 	if (params.id === 'new') {
 		return {
 			isNew: true,
+			externalDefault,
 			values: {
 				name: '',
 				seed: '42',
@@ -67,17 +75,36 @@ export const load: PageServerLoad = ({ params, url }) => {
 			}
 		};
 	}
-	return { port, account: districtAccount(params.id), isNew: false, values: toFormValues(profile) };
+	const external = externalAccount(params.id);
+	return {
+		port,
+		external: external && {
+			username: external.username,
+			previouslyManaged: !!external.previouslyManaged
+		},
+		server: {
+			host: externalServer.host,
+			port: externalServer.port,
+			path: externalServer.path,
+			configured: externalConfigured()
+		},
+		account: districtAccount(params.id),
+		isNew: false,
+		values: toFormValues(profile)
+	};
 };
 
 export const actions: Actions = {
 	save: async ({ params, request }) => {
 		const formData = await request.formData();
 		const isNew = params.id === 'new';
+		const external = isNew
+			? (formData.get('sftpMode') ?? (externalDefault ? 'external' : 'managed')) === 'external'
+			: !!externalAccount(params.id);
 		const saved = isNew ? undefined : getDistrictProfile(params.id);
 		if (!isNew && !saved) error(404, 'District profile not found.');
 		const result = readDistrictProfileForm(formData, saved?.schools, saved?.courseCatalog, saved);
-		if (!result.profile) return fail(400, { values: result.values, error: result.error });
+		if (!result.profile) return fail(400, { values: result.values, error: result.error, external });
 
 		const profile = {
 			...result.profile,
@@ -86,12 +113,12 @@ export const actions: Actions = {
 				id: school.id ?? randomUUID()
 			}))
 		};
-		const id = isNew ? createDistrictProfile(profile) : params.id;
+		const id = isNew ? createDistrictProfile(profile, external) : params.id;
 		if (!isNew && !updateDistrictProfile(id, profile)) {
 			error(404, 'District profile not found.');
 		}
 
-		await provisionDistrict(id);
+		if (!external) await provisionDistrict(id);
 		const school = profile.schools[result.editSchoolIndex];
 		if (school)
 			redirect(303, resolve('/districts/[id]/schools/[schoolId]', { id, schoolId: school.id }));
@@ -103,8 +130,10 @@ export const actions: Actions = {
 		if (formData.get('confirmDistrict') !== params.id) {
 			error(400, 'Confirm district deletion before continuing.');
 		}
+		const external = externalAccount(params.id);
 		deleteDistrictProfile(params.id);
-		await retryInboxCleanup();
+		forgetExternalPassword(external?.credential);
+		if (!external || external.previouslyManaged) await retryInboxCleanup();
 		redirect(303, resolve('/'));
 	}
 };

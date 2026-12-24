@@ -28,7 +28,7 @@ if (value !== 'RESET') {
 	const accounts = await withAccountLock(async () => {
 		const accounts = districtAccounts();
 		const receiver = await managedReceiver(token);
-		const known = new Set(accounts.map((account) => account.username));
+		const known = new Set(districtAccounts(true).map((account) => account.username));
 		if (receiver?.virtual_folders?.some((folder) => !known.has(folder.name)))
 			throw new Error('Receiver has unknown mappings. Check SFTPGo Admin before resetting.');
 		// Check ownership and retained credentials before removing anything.
@@ -39,7 +39,11 @@ if (value !== 'RESET') {
 		}
 		if (receiver) await management(token, 'users/receiver', 'DELETE');
 		for (const { id } of accounts) await removeInbox(token, id);
-		await mapInboxes(token, () => []);
+		// Retain mappings for dormant local accounts when a district switches to external delivery.
+		const active = new Set(accounts.map((account) => account.username));
+		await mapInboxes(token, () =>
+			(receiver?.virtual_folders ?? []).map((f) => f.name).filter((name) => !active.has(name))
+		);
 		return accounts;
 	});
 	for (const { id } of accounts) {

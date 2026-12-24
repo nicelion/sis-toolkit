@@ -9,6 +9,28 @@ pnpm dev
 
 Turbo builds both packages first, then starts the app at `http://127.0.0.1:5173` by default. If you edit either package while the app is running, rebuild both with `pnpm --filter @nicelion/oneroster-generator... build`.
 
+## Use an account supplied by another application
+
+Configure the shared external test server in the [root environment file](../../.env.example). The following example uses a second SFTPGo instance on port 2222. Substitute the port, remote folder and verified ED25519 host fingerprint for your instance.
+
+```dotenv
+ONEROSTER_SFTP_MODE=external
+ONEROSTER_EXTERNAL_SFTP_HOST=127.0.0.1
+ONEROSTER_EXTERNAL_SFTP_PORT=2222
+ONEROSTER_EXTERNAL_SFTP_PATH=/
+ONEROSTER_EXTERNAL_SFTP_FINGERPRINT=SHA256:replace-with-the-server-fingerprint
+```
+
+Get the fingerprint from the other application's trusted host public key with `ssh-keygen -lf id_ed25519.pub -E sha256`. Copy the full `SHA256:…` field. Restart `pnpm dev` after editing the root `.env`. External delivery works without starting the harness’s Docker service.
+
+1. Choose **External** under **SFTP account mode** when creating a district to skip local provisioning. The default is **Managed** unless changed above. Existing districts keep their saved mode.
+2. Open **District settings**, choose **External**, enter the username and password issued by the other application and choose **Save SFTP settings**. Use **Test login** to check authentication. To rotate credentials, repeat this step. A blank password keeps the current password for an unchanged username.
+3. Check the destination in **Roster exports** and choose **Send via SFTP**. Each retry uses the currently saved destination. The attempt history records the destination used at the time of the send.
+
+Use a distinct account for each district. Configure the remote folder inside each login’s root and grant list, upload, download, rename and temporary file deletion. Identical resends also require overwrite. Use one writer per inbox to avoid changes between verification and rename. The receiver should pick up only final ZIPs. The harness never provisions, resets or deletes external accounts or their inboxes.
+
+Passwords are kept in local owner-only files under the ignored SFTP state directory. SQLite stores references. Switching back to managed delivery removes the saved external password. Switching to external delivery leaves any previous local inbox in place and skips it during local provisioning and reset. Deleting the district removes any previously managed local inbox. Use only synthetic test data.
+
 ## Optional local SFTPGo server
 
 With Docker Compose v2 running on macOS or Linux, run `pnpm sftp:up` from the workspace root. This downloads the image on first use and creates the local administrator. SFTP listens on `127.0.0.1:2022`. From **SFTP Server** on the home page, use **Test connection** to refresh the service status or **Open SFTPGo Admin** to [sign in locally](http://127.0.0.1:8080/web/admin) as `admin`. Read the generated password with `cat apps/web/.data/sftp/admin-password`. Keep it private. The local Docker administrator can also inspect the bootstrap credentials.

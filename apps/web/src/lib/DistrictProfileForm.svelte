@@ -18,7 +18,11 @@
 		type DistrictProfile
 	} from './district-profile';
 
-	let { initial, error }: { initial: DistrictProfile<string>; error?: string } = $props();
+	let {
+		initial,
+		error,
+		externalDefault
+	}: { externalDefault?: boolean; initial: DistrictProfile<string>; error?: string } = $props();
 	let districtAbbreviation = $state(untrack(() => initial.abbreviation ?? ''));
 	let view = $state('Quick');
 	let schools = $state(
@@ -209,6 +213,23 @@
 					<input class="form-input" name="sourcedId" bind:value={districtId} />
 				</label>
 			</div>
+			{#if externalDefault !== undefined}
+				<label class="mt-4 block max-w-lg text-sm font-medium">
+					SFTP account mode
+					<select class="form-input" name="sftpMode">
+						<option value="managed" selected={!externalDefault}>
+							Managed · Create a local SFTPGo account
+						</option>
+						<option value="external" selected={externalDefault}>
+							External · Use an existing account
+						</option>
+					</select>
+				</label>
+				<p class="mt-1 text-sm text-slate-600">
+					External skips local account creation. Enter credentials in District settings after
+					saving.
+				</p>
+			{/if}
 			{@render formats(['district'])}
 		</section>
 		<section

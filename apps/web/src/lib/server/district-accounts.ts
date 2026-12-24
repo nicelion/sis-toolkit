@@ -11,13 +11,15 @@ import {
 import { mkdirSync, lstatSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-export function districtAccounts() {
+export function districtAccounts(includeInactive = false) {
 	return withDatabase((db) =>
 		db
 			.prepare(
-				'SELECT id, name, ready FROM district_profiles JOIN district_accounts ON id=district_id ORDER BY name,id'
+				`SELECT id, name, ready FROM district_profiles JOIN district_accounts ON id=district_id
+				 WHERE NOT EXISTS (SELECT 1 FROM external_sftp e WHERE e.district_id=id AND (?=0 OR previously_managed=0))
+				 ORDER BY name,id`
 			)
-			.all()
+			.all(Number(includeInactive))
 			// Legacy profiles can have non-UUID keys and never had managed inboxes.
 			.filter((row) => supportsDistrictInbox(String(row.id)))
 			.map((row) => ({
@@ -145,6 +147,7 @@ export async function retryInboxCleanup() {
 }
 
 export async function provisionDistrict(id: string) {
+	if (!districtAccount(id)) return false;
 	try {
 		const token = await adminToken();
 		return await withAccountLock(async () => {

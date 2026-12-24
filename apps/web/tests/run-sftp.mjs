@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +22,21 @@ Object.assign(process.env, {
 });
 
 try {
+	// Pin a second, disposable server before preview starts. Never use a developer's external host.
+	const identity = join(directory, 'external', 'identity');
+	mkdirSync(identity, { recursive: true });
+	const key = join(identity, 'id_ed25519');
+	execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', key]);
+	Object.assign(process.env, {
+		ONEROSTER_SFTP_MODE: 'managed',
+		ONEROSTER_EXTERNAL_SFTP_HOST: '127.0.0.1',
+		ONEROSTER_EXTERNAL_SFTP_PORT: await port(),
+		ONEROSTER_EXTERNAL_SFTP_PATH: '/incoming',
+		ONEROSTER_EXTERNAL_SFTP_FINGERPRINT: execFileSync('ssh-keygen', ['-lf', key + '.pub'], {
+			encoding: 'utf8'
+		}).split(' ')[1],
+		EXTERNAL_TEST_ADMIN_PORT: await port()
+	});
 	execFileSync('pnpm', ['exec', 'playwright', 'test', ...process.argv.slice(2)], {
 		stdio: 'inherit'
 	});

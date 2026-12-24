@@ -1,4 +1,4 @@
-import { deliveryAttempts } from '#lib/server/send-export.js';
+import { deliveryAttempts, deliveryDestination } from '#lib/server/send-export.js';
 import { generate, generationTiming } from '#lib/server/generation.js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
@@ -30,6 +30,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 		counts: source?.counts,
 		revision: source?.revision,
 		revisions: listRosterRevisions(params.id),
+		destination: deliveryDestination(params.id),
 		attempts: Object.groupBy(deliveryAttempts(params.id), (attempt) => attempt.exportId),
 		exports: listExports(params.id)
 	};
