@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": [".env"],
+  "globalEnv": [
+    "ONEROSTER_WEB_DB",
+    "ONEROSTER_SFTP_DIR",
+    "ONEROSTER_SFTP_PORT",
+    "ONEROSTER_ADMIN_PORT",
+    "ONEROSTER_SFTP_MODE",
+    "ONEROSTER_EXTERNAL_SFTP_*"
+  ],
+  "tasks": {
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    }
+  }
+}

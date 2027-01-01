@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "versions": {
+    "generator": "0.1.0",
+    "csvBinding": "0.1.0",
+    "faker": "9.9.0"
+  },
+  "start": {
+    "kind": "generate",
+    "config": {
+      "seed": 401,
+      "district": {
+        "name": "Cedar Schools",
+        "sourcedId": "001"
+      },
+      "defaults": {
+        "emails": {
+          "student": "{role}.{sourcedId}@{domain}"
+        },
+        "counts": {
+          "students": 1,
+          "teachers": 1,
+          "admins": 0,
+          "parentsPerStudent": 0,
+          "courses": 1,
+          "classes": 2
+        }
+      },
+      "schools": [
+        {
+          "name": "Cedar North",
+          "sourcedId": "002"
+        },
+        {
+          "name": "Cedar South",
+          "sourcedId": "003",
+          "counts": {
+            "students": 2
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "effectiveDate": "2025-10-01",
+      "modifiedAt": "2025-10-01T12:00:00.000Z",
+      "operations": [
+        {
+          "kind": "school-transfer",
+          "userId": "student-1",
+          "sourceSchoolId": "002",
+          "destinationSchoolId": "003",
+          "destinationClassIds": [
+            "class-2-1"
+          ]
+        }
+      ],
+      "expect": {
+        "users.csv": {
+          "updated": 1
+        },
+        "enrollments.csv": {
+          "updated": 1,
+          "added": 1
+        }
+      }
+    },
+    {
+      "effectiveDate": "2025-10-02",
+      "modifiedAt": "2025-10-02T12:00:00.000Z",
+      "operations": [
+        {
+          "kind": "arrival",
+          "group": "student",
+          "count": 1,
+          "grade": "09",
+          "school": "003",
+          "classIds": [
+            "class-2-1"
+          ]
+        }
+      ],
+      "expect": {
+        "users.csv": {
+          "added": 1
+        },
+        "roles.csv": {
+          "added": 1
+        }
+      }
+    }
+  ]
+}

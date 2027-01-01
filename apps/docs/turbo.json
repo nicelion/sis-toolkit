@@ -1,0 +1,22 @@
+{
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/*/docs/**",
+        "$TURBO_ROOT$/packages/*/docs/**",
+        "$TURBO_ROOT$/packages/oneroster-generator/src/**",
+        "$TURBO_ROOT$/packages/oneroster-generator/typedoc*",
+        "$TURBO_ROOT$/packages/oneroster-generator/tsconfig.json",
+        "$TURBO_ROOT$/packages/oneroster-generator/package.json",
+        "$TURBO_ROOT$/packages/oneroster/src/**",
+        "$TURBO_ROOT$/packages/oneroster/typedoc*",
+        "$TURBO_ROOT$/packages/oneroster/tsconfig.json",
+        "$TURBO_ROOT$/packages/oneroster/package.json"
+      ]
+    }
+  }
+}

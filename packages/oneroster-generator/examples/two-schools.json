@@ -1,0 +1,14 @@
+{
+  "seed": 401,
+  "systemName": "Cedar Schools",
+  "systemCode": "001",
+  "district": { "name": "Cedar Schools", "sourcedId": "001" },
+  "defaults": {
+    "emails": { "student": "{role}.{sourcedId}@{domain}" },
+    "counts": { "students": 1, "teachers": 1, "admins": 0, "parentsPerStudent": 0, "courses": 1, "classes": 2 }
+  },
+  "schools": [
+    { "name": "Cedar North", "sourcedId": "002" },
+    { "name": "Cedar South", "sourcedId": "003", "counts": { "students": 2 } }
+  ]
+}

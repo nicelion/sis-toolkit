@@ -1,0 +1,26 @@
+{
+  "extends": "../oneroster/typedoc.json",
+  "entryPoints": [
+    "src/index.ts"
+  ],
+  "tsconfig": "typedoc.tsconfig.json",
+  "out": "docs/api",
+  "name": "Generator API reference",
+  "intentionallyNotExported": [
+    "reroll", "GeneratedKind", "setup", "GradePlan",
+    "Row",
+    "idFormats",
+    "files",
+    "Space",
+    "district",
+    "school",
+    "ResolvedSettings",
+    "Dates", "family", "relationship", "familySettings", "explicitFamily", "familyChange"
+  ],
+  "externalSymbolLinkMappings": {
+    "@nicelion/oneroster": {
+      "Mode": "/library/api/type-aliases/Mode",
+      "AuthoredFileSet": "/library/api/type-aliases/AuthoredFileSet"
+    }
+  }
+}

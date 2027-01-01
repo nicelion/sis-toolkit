@@ -1,0 +1,34 @@
+{
+  "seed": 58,
+  "defaults": { "grades": ["03"], "counts": { "teachers": 1, "admins": 0, "courses": 1, "classes": 1 } },
+  "schools": [
+    {
+      "sourcedId": "lincoln", "name": "Lincoln", "counts": { "students": 4 },
+      "overrides": { "teachers": [{
+        "index": 0, "sourcedId": "sarah", "givenName": "Sarah", "familyName": "Lee",
+        "username": "slee", "email": "slee@example.org"
+      }] }
+    },
+    { "sourcedId": "washington", "name": "Washington", "counts": { "students": 1 } }
+  ],
+  "families": {
+    "mode": "realistic",
+    "explicit": [{
+      "id": "lee", "composition": "blended",
+      "students": [
+        { "schoolIndex": 0, "grade": "03", "sourcedId": "emma", "givenName": "Emma" },
+        { "schoolIndex": 0, "grade": "03", "sourcedId": "ethan", "givenName": "Ethan" },
+        { "schoolIndex": 0, "grade": "03", "sourcedId": "noah", "givenName": "Noah" },
+        { "schoolIndex": 1, "grade": "03", "sourcedId": "ava", "givenName": "Ava" },
+        { "schoolIndex": 0, "grade": "03", "sourcedId": "mia", "givenName": "Mia" }
+      ],
+      "adults": [{ "ref": "sarah" }],
+      "relationships": [
+        { "adultId": "sarah", "studentId": "emma", "relationship": "mother", "guardian": true },
+        { "adultId": "sarah", "studentId": "ethan", "relationship": "mother", "guardian": true },
+        { "adultId": "sarah", "studentId": "noah", "relationship": "legalGuardian", "guardian": true },
+        { "adultId": "sarah", "studentId": "ava", "relationship": "mother", "guardian": true }
+      ]
+    }]
+  }
+}

@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+
+@layer base {
+	body {
+		@apply min-h-screen bg-slate-50 text-slate-900 antialiased;
+	}
+
+	:where(a, button, summary):focus-visible {
+		@apply outline-2 outline-offset-4 outline-teal-700;
+	}
+}
+
+@layer components {
+	.primary-button {
+		@apply inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900 disabled:cursor-wait disabled:opacity-65;
+	}
+
+	.secondary-button {
+		@apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:border-teal-700 hover:text-teal-800;
+	}
+
+	.form-input {
+		@apply mt-1.5 block w-full min-w-0 rounded-lg border-slate-300 bg-white text-sm text-slate-950 placeholder:text-slate-500 focus:border-teal-700 focus:ring-teal-700;
+	}
+}

@@ -1,361 +1,45 @@
-# oneroster-ts
+# SIS Toolkit
 
-Type-safe OneRoster CSV generation, parsing, and validation for TypeScript.
+TypeScript libraries and tools for working with student information systems (SIS). Generate and validate OneRoster 1.2 CSV exports, test district imports, and look up SCED course codes.
 
-This package currently targets the OneRoster CSV Binding 1.2 rostering files:
+- [`packages/oneroster`](packages/oneroster/README.md) is the publishable `@nicelion/oneroster` library for parsing, validation, writing, and ZIP handling.
+- [`packages/oneroster-generator`](packages/oneroster-generator/README.md) generates seeded synthetic rosters with `@nicelion/oneroster-generator`.
+- [`packages/oneroster-cli`](packages/oneroster-cli/README.md) is the publishable `@nicelion/oneroster-cli` package that provides the `oneroster` command.
+- [`packages/sced-utils`](packages/sced-utils/README.md) is the publishable `@nicelion/sced-utils` package for SCED subject area and course title lookup.
+- [`apps/web`](apps/web) is the private SvelteKit app for the local ingestion test harness. It uses both the CSV library and generator.
+- [`apps/docs`](apps/docs/README.md) is the private Docusaurus app for the project's user documentation.
 
-- `manifest.csv`
-- `academicSessions.csv`
-- `orgs.csv`
-- `courses.csv`
-- `classes.csv`
-- `users.csv`
-- `roles.csv`
-- `enrollments.csv`
+## Development
 
-## Install
+Use Node.js 22.17+ (on the 22.x line), 24.x, or 26.x and pnpm 9.14.4 for workspace development. The published library and CLI still support Node.js 20. From the repository root, install dependencies and run typechecking, tests, and builds through Turborepo.
 
 ```bash
 pnpm install
-```
-
-## Build
-
-```bash
-pnpm build
-```
-
-The build creates the CLI at `dist/cli.js`.
-
-## Generate A OneRoster ZIP
-
-For local development, build first and then run the generated CLI:
-
-```bash
-pnpm build
-node dist/cli.js generate --out ./oneroster.zip
-```
-
-That command creates a deterministic bulk OneRoster ZIP using the default generator settings.
-
-Validate the generated ZIP:
-
-```bash
-node dist/cli.js validate ./oneroster.zip
-```
-
-Expected output:
-
-```text
-OneRoster dataset is valid
-```
-
-## Generator Flags
-
-Common generator options can be passed directly as CLI flags:
-
-```bash
-node dist/cli.js generate \
-  --out ./small-oneroster.zip \
-  --seed 123 \
-  --mode bulk \
-  --districts 1 \
-  --schools-per-district 1 \
-  --students-per-school 25 \
-  --teachers-per-school 4 \
-  --admins-per-school 1 \
-  --parents-per-student 2 \
-  --courses-per-school 6 \
-  --classes-per-school 8
-```
-
-Available flags:
-
-| Flag | Default | Description |
-| --- | ---: | --- |
-| `--out` | required | Output ZIP path. |
-| `--config` | none | Path to a JSON generator config file. |
-| `--mode` | `bulk` | OneRoster export mode: `bulk` or `delta`. |
-| `--files` | all rostering files | Comma-separated data files to generate, such as `users,enrollments`. |
-| `--seed` | `42` | Faker seed for deterministic generated data. |
-| `--districts` | `1` | Number of districts to generate. |
-| `--schools-per-district` | `2` | Number of schools in each district. |
-| `--students-per-school` | `100` | Number of students in each school. |
-| `--teachers-per-school` | `10` | Number of teachers in each school. |
-| `--admins-per-school` | `2` | Number of administrators in each school. |
-| `--parents-per-student` | `2` | Number of parent users linked to each student. |
-| `--courses-per-school` | `6` | Number of courses in each school. |
-| `--classes-per-school` | `12` | Number of classes in each school. |
-
-CLI count flags override values from the config file.
-
-## Generator Config File
-
-Use `--config` when you want repeatable named districts, schools, course names, grade bands, academic session dates, or ID prefixes.
-
-Named districts and schools are treated as minimum requested entities. For example, if `schoolNames` contains two schools but `counts.schoolsPerDistrict` would only create one school, the generator still creates both named schools. If the counts request more schools or districts than the named lists provide, the remaining entities are generated with faker data.
-
-Example `oneroster.config.json`:
-
-```json
-{
-  "mode": "bulk",
-  "seed": 2026,
-  "files": ["academicSessions", "orgs", "courses", "classes", "users", "roles", "enrollments"],
-  "systemName": "Example SIS",
-  "systemCode": "example-sis",
-  "districtDefaults": [
-    {
-      "name": "North Valley District",
-      "sourcedId": "north-valley-district"
-    }
-  ],
-  "schoolNames": ["North Valley High School", "North Valley Middle School"],
-  "schoolDefaults": [
-    {
-      "name": "North Valley High School",
-      "sourcedId": "north-valley-high",
-      "districtName": "North Valley District",
-      "domain": "northvalley.example.edu",
-      "counts": {
-        "studentsPerSchool": 1500,
-        "teachersPerSchool": 32,
-        "adminsPerSchool": 6,
-        "parentsPerStudent": 2,
-        "coursesPerSchool": 8,
-        "classesPerSchool": 12
-      }
-    }
-  ],
-  "gradeBands": ["06", "07", "08", "09"],
-  "courseNames": ["Mathematics", "Science", "English Language Arts"],
-  "schoolYear": {
-    "title": "2025-2026",
-    "year": "2026",
-    "startDate": "2025-08-01",
-    "endDate": "2026-06-30",
-    "termTitle": "Fall Term",
-    "termStartDate": "2025-08-01",
-    "termEndDate": "2025-12-20"
-  },
-  "counts": {
-    "districts": 1,
-    "schoolsPerDistrict": 2,
-    "studentsPerSchool": 50,
-    "teachersPerSchool": 6,
-    "adminsPerSchool": 2,
-    "parentsPerStudent": 2,
-    "coursesPerSchool": 8,
-    "classesPerSchool": 12
-  },
-  "idPrefixes": {
-    "district": "district",
-    "school": "school",
-    "student": "student",
-    "teacher": "teacher",
-    "admin": "admin",
-    "parent": "parent",
-    "course": "course",
-    "class": "class",
-    "enrollment": "enrollment",
-    "role": "role",
-    "schoolYear": "schoolYear",
-    "term": "term"
-  }
-}
-```
-
-Use `districtDefaults` when a district needs a stable sourcedId instead of the generated `district-1` style IDs. `districtNames` is still supported for simple named districts without fixed IDs.
-
-`schoolDefaults` entries are useful when specific schools should have their own roster sizes. A school default can include:
-
-- `name`
-- `sourcedId`
-- `districtName`
-- `domain`
-- `counts`
-- `gradeBands`
-- `courseNames`
-
-School-level `sourcedId`, `counts`, `gradeBands`, `courseNames`, and `domain` override the global config for that school only. When `domain` is set, generated users for that school receive email addresses on that domain.
-
-Run it:
-
-```bash
-node dist/cli.js generate --config ./oneroster.config.json --out ./oneroster.zip
-```
-
-Override config values with flags:
-
-```bash
-node dist/cli.js generate \
-  --config ./oneroster.config.json \
-  --out ./oneroster-small.zip \
-  --students-per-school 10
-```
-
-## Bulk And Delta Modes
-
-Bulk mode is the default:
-
-```bash
-node dist/cli.js generate --mode bulk --out ./bulk.zip
-```
-
-Bulk generated rows leave `status` and `dateLastModified` blank.
-
-Delta mode includes active statuses and timestamps:
-
-```bash
-node dist/cli.js generate --mode delta --out ./delta.zip
-```
-
-## Partial Delta Files
-
-SIS delta exports often contain only the records that changed. For example, a package might include new users and enrollments while referencing existing schools and classes that are not included in the ZIP.
-
-Use `--files` to generate exactly the data CSV files you want:
-
-```bash
-node dist/cli.js generate \
-  --mode delta \
-  --files users,enrollments \
-  --out ./new-users-and-enrollments.zip
-```
-
-The same option can be set in config:
-
-```json
-{
-  "mode": "delta",
-  "files": ["users", "enrollments"],
-  "counts": {
-    "studentsPerSchool": 25,
-    "teachersPerSchool": 2,
-    "parentsPerStudent": 0,
-    "coursesPerSchool": 1,
-    "classesPerSchool": 1
-  }
-}
-```
-
-Accepted file names are either dataset keys or CSV file names:
-
-- `academicSessions` or `academicSessions.csv`
-- `orgs` or `orgs.csv`
-- `courses` or `courses.csv`
-- `classes` or `classes.csv`
-- `users` or `users.csv`
-- `roles` or `roles.csv`
-- `enrollments` or `enrollments.csv`
-
-When a selected-file export omits referenced target files, validation allows those references to point to records that already exist in the receiving system. Full bulk snapshots still validate cross-file references strictly.
-
-## Validate A ZIP Or Directory
-
-Validate a ZIP:
-
-```bash
-node dist/cli.js validate ./oneroster.zip
-```
-
-Validate an extracted directory of CSV files:
-
-```bash
-node dist/cli.js validate ./oneroster-csv-directory
-```
-
-Validation checks:
-
-- CSV headers and required fields
-- OneRoster enum values
-- sourcedId formatting
-- bulk and delta status rules
-- manifest consistency
-- cross-file references between orgs, users, courses, classes, roles, enrollments, and academic sessions
-
-## Library Usage
-
-The package also exports TypeScript APIs for applications:
-
-```ts
-import {
-  generateOneRosterDataset,
-  parseOneRosterZip,
-  validateOneRosterDataset,
-  writeOneRosterZip
-} from "oneroster-ts";
-
-const dataset = generateOneRosterDataset({
-  seed: 123,
-  counts: {
-    districts: 1,
-    schoolsPerDistrict: 1,
-    studentsPerSchool: 10
-  }
-});
-
-const validation = validateOneRosterDataset(dataset);
-
-if (!validation.valid) {
-  console.error(validation.errors);
-}
-
-await writeOneRosterZip(dataset, "./oneroster.zip");
-
-const parsed = await parseOneRosterZip("./oneroster.zip");
-```
-
-Known OneRoster list fields are decoded as arrays for application code. For example, `orgSourcedIds`, `agentSourcedIds`, and `termSourcedIds` come back as arrays even though they are stored as comma-separated CSV cell values in the ZIP. When writing a dataset, array values are encoded back into CSV-safe comma-list cells automatically.
-
-For ingestion code, `parseOneRosterCsv` is the most flexible parser entry point. It accepts a ZIP path, extracted directory path, `Buffer`, `Uint8Array`, `ArrayBuffer`, Node stream, web stream, Blob-like object, AWS SDK byte-array body, or an S3-style `{ Body }` wrapper:
-
-```ts
-import { parseOneRosterCsv } from "oneroster-ts";
-
-const fromZipPath = await parseOneRosterCsv("./oneroster.zip");
-const fromDirectory = await parseOneRosterCsv("./oneroster-csv-directory");
-const fromBuffer = await parseOneRosterCsv(zipBuffer);
-const fromS3 = await parseOneRosterCsv(s3GetObjectResult);
-const fromS3Body = await parseOneRosterCsv(s3GetObjectResult.Body);
-```
-
-In browser apps such as SvelteKit client components, bundlers resolve a browser-specific build that accepts `File` and `Blob` ZIPs without importing Node-only modules:
-
-```ts
-import { parseOneRosterCsv } from "@nicelion/oneroster-ts";
-
-const result = await parseOneRosterCsv(file);
-```
-
-If `file` came from a Supabase Storage download, pass the returned `Blob` directly:
-
-```ts
-const { data: download } = await supabase.storage
-  .from("uploads")
-  .download(pathToZip);
-
-if (!download) {
-  throw new Error("No OneRoster ZIP downloaded");
-}
-
-const result = await parseOneRosterCsv(download);
-```
-
-Other exported helpers include:
-
-- `parseOneRosterDirectory(path)`
-- `parseOneRosterCsv(input)`
-- Zod schemas for supported CSV rows
-- inferred TypeScript row and dataset types
-- CSV parse/stringify helpers
-
-## Project Checks
-
-Run the full local verification suite:
-
-```bash
 pnpm check
 ```
 
-This runs TypeScript typechecking, Vitest tests, and the package build.
+Run an individual task with `pnpm build`, `pnpm test`, or `pnpm typecheck`. After building, run the CLI from the repository root with `node packages/oneroster-cli/dist/cli.js`.
+
+Run `pnpm dev` to build the library and start the web app on `http://127.0.0.1:5173` and the docs site on `http://127.0.0.1:3000`. To work on the docs alone, run `pnpm --filter @nicelion/oneroster-docs dev`. See the [web app README](apps/web/README.md) for browser tests.
+
+## Workspace environment
+
+Copy [`.env.example`](.env.example) to `.env` in the repository root to override the local defaults. The file is optional and Git ignores it. Restart running commands after editing it.
+
+Root scripts, including the SFTP commands, and individual app and package development, build and test scripts read this file. Existing environment variables take precedence. Turbo tracks the file for cache invalidation. When adding a setting that needs shell overrides through Turbo, include it in `globalEnv` in `turbo.json`.
+
+The web app and SFTP commands resolve relative storage paths from `apps/web`. Keep the default paths to reuse existing districts and SFTP credentials. The browser and SFTP test suites supply their own temporary storage.
+
+## Package tarballs
+
+Build and pack the workspace packages from the repository root.
+
+```bash
+pnpm build
+pnpm --dir packages/oneroster pack
+pnpm --dir packages/oneroster-generator pack
+pnpm --dir packages/oneroster-cli pack
+pnpm --dir packages/sced-utils pack
+```
+
+Publish the CSV library first, then the generator, then the CLI.

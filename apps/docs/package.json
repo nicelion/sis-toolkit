@@ -1,0 +1,26 @@
+{
+  "name": "@nicelion/oneroster-docs",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm docs:api && dotenv --no-expand -e ../../.env -- docusaurus start --host 127.0.0.1 --no-open",
+    "build": "pnpm docs:api && dotenv --no-expand -e ../../.env -- docusaurus build --out-dir dist",
+    "preview": "dotenv --no-expand -e ../../.env -- docusaurus serve --dir dist --host 127.0.0.1 --no-open",
+    "typecheck": "dotenv --no-expand -e ../../.env -- tsc --noEmit",
+    "docs:api": "pnpm --filter @nicelion/oneroster --filter @nicelion/oneroster-generator docs:api"
+  },
+  "dependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@mdx-js/react": "^3.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@docusaurus/plugin-content-docs": "3.10.2",
+    "@docusaurus/tsconfig": "3.10.2",
+    "@docusaurus/types": "3.10.2",
+    "@types/react": "^19.0.0",
+    "typescript": "^6.0.3"
+  }
+}

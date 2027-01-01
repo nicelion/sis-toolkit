@@ -1,0 +1,12 @@
+{
+  "district": { "abbreviation": "LD", "sourcedId": "001" },
+  "schools": [{ "abbreviation": "N", "sourcedId": "002" }],
+  "defaults": {
+    "counts": { "students": 1, "teachers": 1, "admins": 0, "parentsPerStudent": 0, "courses": 1, "classes": 1 }
+  },
+  "idFormats": {
+    "student": { "kind": "uuid" },
+    "teacher": { "kind": "sequence", "prefix": "T", "start": 7, "padding": 4 },
+    "class": { "kind": "template", "template": "{districtAbbreviation}-{schoolAbbreviation}-{year}-{sequence}" }
+  }
+}

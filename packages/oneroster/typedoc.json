@@ -1,0 +1,16 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["src/index.ts"],
+  "plugin": ["typedoc-plugin-markdown", "typedoc-docusaurus-theme", "./typedoc-frontmatter.mjs"],
+  "out": "docs/api",
+  "name": "API reference",
+  "readme": "none",
+  "sidebar": { "autoConfiguration": false },
+  "disableSources": true,
+  "indexFormat": "table",
+  "parametersFormat": "table",
+  "validation": { "notDocumented": true },
+  "requiredToBeDocumented": ["Function", "Interface", "TypeAlias", "Method", "Property"],
+  "intentionallyNotExported": ["HeaderFlags", "Selected", "ParseFlags", "schemas", "Metadata", "SupportedFile", "kinds"],
+  "treatWarningsAsErrors": true
+}

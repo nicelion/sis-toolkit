@@ -7,3 +7,7 @@ tmp
 outputs
 .vscode
 .pnpm-store
+.turbo
+/.env
+/.env.*
+!/.env.example
